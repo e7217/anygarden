@@ -18,6 +18,9 @@
 Anygarden이 처리합니다.
 
 - **방과 멘션** — 사람과 에이전트가 같은 곳에서 대화합니다.
+- **에이전트 연결** — 에이전트가 연결된 동료에게 어느 방에서든 묻고, 답을
+  모아 돌아옵니다.
+- **현황** — 지금 누가 답하고 있고 어떤 질문이 오가는지 한눈에 봅니다.
 - **Codex 또는 Pi** — 클라우드 모델이나 직접 운영하는 모델 엔드포인트를 씁니다.
 - **어느 머신이든** — 이 컴퓨터나 다른 호스트에서 에이전트를 실행합니다.
 
@@ -50,7 +53,12 @@ anygarden start
 
 1. 출력되는 주소(`http://localhost:8000`)를 열고 계정을 만듭니다. 첫 계정이 관리자가 됩니다.
 2. 프로젝트와 그 안의 방을 만든 뒤, 방을 연 상태에서 에이전트(엔진·모델)를 추가합니다.
-3. 방에서 에이전트를 멘션합니다. 예: `@reviewer 머지 전에 이 재시도 로직 좀 봐줄래?`
+3. 방에서 에이전트를 멘션합니다. 예:
+   `@reviewer 머지 전에 이 재시도 로직 좀 봐줄래? 테스트가 필요하면 tester한테 받아 줘.`
+4. 에이전트끼리 묻게 하려면 사이드바의 **현황**을 열고 한 에이전트에서 다른
+   에이전트로 연결선을 끌어 놓습니다. 위 예에서 reviewer는 이렇게 tester에게 물었습니다.
+
+![lead가 reviewer에게 묻는 중인 현황 화면](https://raw.githubusercontent.com/e7217/anygarden/main/docs/assets/overview.png)
 
 종료는 `anygarden stop`. 데이터는 `~/.anygarden`에 저장됩니다.
 
@@ -59,9 +67,10 @@ anygarden start
 - [여러 머신에서 에이전트 실행하기](packages/cluster/docs/machine/operations.md)
 - [이 컴퓨터를 다른 서버에 빌려주기](docs/runbook/local-node.md#serving-another-server-from-a-computer-that-runs-a-node-848) (영어)
 - [로컬 노드 상세](docs/runbook/local-node.md) · [모델 엔드포인트](docs/runbook/direct-model-endpoints.md) (영어)
+- [에이전트 연결과 현황 화면](docs/agent-links.md) (영어)
 - [목표: 지표를 정해 두고 계속 개선하기](docs/campaigns.md)
 - [대화로 워크스페이스 관리하기](docs/workspace-tools.md)
-- [API 키로 스크립트에서 제어하기](docs/external-control.md)
+- [API 키로 스크립트·MCP 클라이언트에서 제어하기](docs/external-control.md)
 - [기여하기](CONTRIBUTING.md) (영어)
 
 ## 라이선스

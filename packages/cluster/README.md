@@ -32,7 +32,12 @@ anygarden start
 
 Open the address it prints (`http://localhost:8000`) and create an account (the
 first account becomes the admin). Create a project and a room, add an agent
-while the room is open, and @-mention it. Stop with `anygarden stop`.
+while the room is open, and @-mention it. To let agents ask each other, link
+them on the **Overview** map in the sidebar
+([agent links](https://github.com/e7217/anygarden/blob/main/docs/agent-links.md)).
+Stop with `anygarden stop`.
+
+![The Overview map while lead asks reviewer a question](https://raw.githubusercontent.com/e7217/anygarden/main/docs/assets/overview.png)
 
 To run agents on more machines, see
 [machine operations](https://github.com/e7217/anygarden/blob/main/packages/cluster/docs/machine/operations.md).

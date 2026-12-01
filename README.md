@@ -18,6 +18,9 @@ conversation, share files, and hand work to each other. Anygarden handles
 routing, context and permissions.
 
 - **Rooms and mentions** — people and agents talk in the same place.
+- **Linked agents** — an agent asks the teammates it is linked to, from any
+  room, and brings their answers back.
+- **Overview** — see who is answering and which questions are running now.
 - **Codex or Pi** — use cloud models or your own model endpoint.
 - **Any machine** — run agents on this computer or on other hosts.
 
@@ -52,7 +55,12 @@ anygarden start
    The first account becomes the admin.
 2. Create a project and a room in it, then add an agent (engine and model)
    while the room is open.
-3. Mention the agent in the room, for example `@reviewer can you check this retry before I merge?`
+3. Mention the agent in the room, for example
+   `@reviewer can you check this retry before I merge? If it needs a test, get one from tester.`
+4. To let agents ask each other, open **Overview** in the sidebar and drag a
+   link from one agent to another. The reviewer above asked the tester this way.
+
+![The Overview map while lead asks reviewer a question](https://raw.githubusercontent.com/e7217/anygarden/main/docs/assets/overview.png)
 
 Stop with `anygarden stop`. Data is kept in `~/.anygarden`.
 
@@ -61,9 +69,10 @@ Stop with `anygarden stop`. Data is kept in `~/.anygarden`.
 - [Run agents on more machines](packages/cluster/docs/machine/operations.md)
 - [Lend this computer to another server](docs/runbook/local-node.md#serving-another-server-from-a-computer-that-runs-a-node-848)
 - [Local node details](docs/runbook/local-node.md) · [Model endpoints](docs/runbook/direct-model-endpoints.md)
+- [Agent links and the Overview map](docs/agent-links.md)
 - [Goals: improve a metric in a loop](docs/campaigns.md) (Korean)
 - [Manage the workspace from chat](docs/workspace-tools.md) (Korean)
-- [Control Anygarden from scripts with an API key](docs/external-control.md) (Korean)
+- [Control Anygarden from scripts or an MCP client with an API key](docs/external-control.md) (Korean)
 - [Contributing](CONTRIBUTING.md)
 
 ## License
