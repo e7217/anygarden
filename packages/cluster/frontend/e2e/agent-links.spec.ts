@@ -457,6 +457,27 @@ test.describe('agent links', () => {
     await expect(page.getByRole('complementary', { name: 'What is happening' })).toContainText('Running now')
   })
 
+  test('[COL-22] unlinked agents gather in a box under the map and leave it once linked', async ({ page }) => {
+    const posted: unknown[] = []
+    await stubWebSocket(page)
+    await stubApi(page, posted)
+    await signIn(page)
+    await page.goto('/agents/links')
+    const frame = page.getByTestId('agent-links-unlinked')
+    await expect(frame).toHaveText('No links · 1')
+    const box = (await frame.boundingBox())!
+    const sec = (await page.getByTestId('rf__node-a-sec').boundingBox())!
+    expect(sec.x >= box.x && sec.y >= box.y && sec.x + sec.width <= box.x + box.width && sec.y + sec.height <= box.y + box.height).toBe(true)
+    for (const id of ['a-dev', 'a-rev']) {
+      const linked = (await page.getByTestId(`rf__node-${id}`).boundingBox())!
+      expect(linked.y + linked.height).toBeLessThan(box.y)
+    }
+    // The box only sits behind: a drag through it still links, and the agent leaves it.
+    await dragLink(page, page.getByTestId('rf__node-a-rev'), page.getByTestId('rf__node-a-sec'))
+    await expect.poll(() => posted).toEqual([{ from_agent_id: 'a-rev', to_agent_id: 'a-sec' }])
+    await expect(frame).toHaveCount(0)
+  })
+
   test('[COL-20] agents carry one alert badge and a queued count, with the details in their card', async ({ page }) => {
     await stubWebSocket(page)
     await stubApi(page, [])
