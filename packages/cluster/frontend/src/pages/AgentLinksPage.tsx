@@ -8,7 +8,7 @@ import LinkCreateDialog, { linkErrorMessage, type LinkCreateTarget } from '@/com
 import { useFeedback } from '@/components/feedback/FeedbackProvider'
 import { useNavigate } from 'react-router-dom'
 import AgentConversationsPanel from '@/components/agent-links/AgentConversationsPanel'
-import AgentOverviewSummary from '@/components/agent-links/AgentOverviewSummary'
+import AgentOverviewChips from '@/components/agent-links/AgentOverviewSummary'
 import SidebarCreateAgentDialog from '@/components/SidebarCreateAgentDialog'
 import { useAgents } from '@/hooks/useAgents'
 import { useAuth } from '@/hooks/useAuth'
@@ -79,8 +79,9 @@ function AddAgentAction({ onCreated }: { onCreated: () => void }) {
  * may ask which, who is answering where right now, and which questions are
  * running. Any signed-in user may edit links. Drag between agents to add
  * one; select a link to delete it; select an agent to highlight everyone it
- * could pull in by following links. With nothing selected the side panel
- * sums up what needs the person.
+ * could pull in by following links. With nothing selected the map takes the
+ * whole width and a row of counts at its top left sums up what needs the
+ * person (#1067).
  */
 export default function AgentLinksPage() {
   const { t } = useLocale()
@@ -222,9 +223,10 @@ export default function AgentLinksPage() {
               alerts={alerts}
               onOpenHref={openHref}
               focusAgent={focusAgent}
+              summary={<AgentOverviewChips needsYou={needsYou} running={running} activeEdges={activeEdges} roomsWithNews={roomsWithNews} nameOf={nameOf} />}
               leadingActions={
                 <>
-                  <Button
+                  {(selectedLink || selectedAgent) && <Button
                     variant="outline"
                     size="icon"
                     className="hidden lg:inline-flex"
@@ -235,7 +237,7 @@ export default function AgentLinksPage() {
                     title={panel.collapsed ? t('agentLinks.showPanel') : t('agentLinks.hidePanel')}
                   >
                     {panel.collapsed ? <PanelRightOpen /> : <PanelRightClose />}
-                  </Button>
+                  </Button>}
                   <Button variant="outline" size="icon" onClick={() => void refresh()} disabled={loading} aria-label={t('common.refresh')} title={t('common.refresh')}>
                     <RefreshCcw className={loading ? 'motion-safe:animate-spin' : undefined} />
                   </Button>
@@ -277,11 +279,6 @@ export default function AgentLinksPage() {
             </div>
           )}
         </section>
-        {!selectedLink && !selectedAgent && (
-          <DetailsPanel label={t('agentLinks.overview')} layout={panel} panelRef={panelRef}>
-            <AgentOverviewSummary needsYou={needsYou} running={running} activeEdges={activeEdges} roomsWithNews={roomsWithNews} nameOf={nameOf} />
-          </DetailsPanel>
-        )}
         {(selectedLink || selectedAgent) && (
           <DetailsPanel label={t('agentLinks.details')} layout={panel} panelRef={panelRef} onClose={() => setSelection(null)}>
             {selectedLink && (
@@ -333,7 +330,7 @@ function DetailsPanel({ label, layout, panelRef, onClose, children }: {
   label: string
   layout: ReturnType<typeof useOverviewPanelLayout>
   panelRef: RefObject<HTMLElement | null>
-  onClose?: () => void
+  onClose: () => void
   children: ReactNode
 }) {
   const { t } = useLocale()
@@ -363,15 +360,11 @@ function DetailsPanel({ label, layout, panelRef, onClose, children }: {
         showClassName="lg:block"
       />
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {onClose ? (
-          <div className="mb-2 flex justify-end">
-            <Button variant="ghost" size="icon" onClick={onClose} aria-label={t('agentLinks.closeDetails')}>
-              <X />
-            </Button>
-          </div>
-        ) : (
-          <h2 className="mb-3 text-body font-semibold text-[var(--color-foreground)]">{label}</h2>
-        )}
+        <div className="mb-2 flex justify-end">
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label={t('agentLinks.closeDetails')}>
+            <X />
+          </Button>
+        </div>
         {children}
       </div>
     </aside>
