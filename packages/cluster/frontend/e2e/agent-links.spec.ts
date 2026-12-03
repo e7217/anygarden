@@ -635,26 +635,9 @@ test.describe('agent links', () => {
           await page.screenshot({ path })
           await testInfo.attach(name, { path, contentType: 'image/png' })
         }
-        for (const width of [375, 768, 1024, 1440]) {
-          await page.setViewportSize({ width, height: 1000 })
-          await page.evaluate(() => localStorage.removeItem('anygarden_agent_links_view_v1_e2e-user'))
-          await page.goto('/agents/links')
-          const hub = page.getByTestId('rf__node-a-dev')
-          await expect(hub).toBeVisible()
-          await expect(page.locator('.react-flow__edge')).toHaveCount(5)
-          await expect(page.getByTestId('rf__node-a-design').locator('.agent-link-node__name')).toHaveText(graphAgents[3].name)
-          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-          await capture(`${theme}-${locale}-${width}`)
-          await hub.click()
-          const details = page.getByRole('complementary', { name: locale === 'en' ? 'Details' : '상세', exact: true })
-          await expect(details).toBeVisible()
-          await expect(page.getByTestId('rf__node-a-sec')).toHaveCSS('opacity', '1')
-          await expect.poll(async () => {
-            const card = await hub.boundingBox(), panel = await details.boundingBox()
-            return !!card && !!panel && card.x >= 0 && card.y >= 0 && card.x + card.width <= width
-              && (width >= 1024 ? card.x + card.width <= panel.x : card.y + card.height <= panel.y)
-          }).toBe(true)
-          // Auto-fit must leave cards clear of the canvas's floating controls.
+        // Auto-fit must leave cards clear of the canvas's floating controls. #1067 — on desktop a
+        // picked agent opens the panel without changing the zoom, so this is checked before picking.
+        async function expectFitted() {
           const canvas = (await page.locator('.agent-links-root').boundingBox())!
           const controls = await page.locator('.agent-links-root button').all()
           for (const card of await page.locator('.react-flow__node').all()) {
@@ -671,6 +654,29 @@ test.describe('agent links', () => {
                 || box.y >= button.y + button.height || box.y + box.height <= button.y).toBe(true)
             }
           }
+        }
+        for (const width of [375, 768, 1024, 1440]) {
+          await page.setViewportSize({ width, height: 1000 })
+          await page.evaluate(() => localStorage.removeItem('anygarden_agent_links_view_v1_e2e-user'))
+          await page.goto('/agents/links')
+          const hub = page.getByTestId('rf__node-a-dev')
+          await expect(hub).toBeVisible()
+          await expect(page.locator('.react-flow__edge')).toHaveCount(5)
+          await expect(page.getByTestId('rf__node-a-design').locator('.agent-link-node__name')).toHaveText(graphAgents[3].name)
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+          await capture(`${theme}-${locale}-${width}`)
+          await expectFitted()
+          await hub.click()
+          const details = page.getByRole('complementary', { name: locale === 'en' ? 'Details' : '상세', exact: true })
+          await expect(details).toBeVisible()
+          await expect(page.getByTestId('rf__node-a-sec')).toHaveCSS('opacity', '1')
+          await expect.poll(async () => {
+            const card = await hub.boundingBox(), panel = await details.boundingBox()
+            return !!card && !!panel && card.x >= 0 && card.y >= 0 && card.x + card.width <= width
+              && (width >= 1024 ? card.x + card.width <= panel.x : card.y + card.height <= panel.y)
+          }).toBe(true)
+          // On phones the details sheet takes height, so the map fits again around every agent.
+          if (width < 1024) await expectFitted()
           await capture(`${theme}-${locale}-${width}-selected`)
         }
       })
