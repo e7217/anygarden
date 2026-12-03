@@ -419,16 +419,15 @@ test.describe('agent links', () => {
     await expect(dev.locator('.agent-link-node__aurora > .agent-link-node__aurora-arc')).toHaveCSS('animation-name', 'none')
   })
 
-  test('[COL-19] picking an agent reopens the panel without changing the zoom', async ({ page }) => {
+  test('[COL-19] picking an agent opens the panel without changing the zoom', async ({ page }) => {
     await stubWebSocket(page)
     await stubApi(page, [])
     await signIn(page)
     await page.goto('/agents/links')
     await expect(page.getByTestId('rf__node-a-dev')).toBeVisible()
-    await page.getByRole('button', { name: 'Hide side panel' }).click()
+    // #1067 — nothing picked means no panel; picking opens it beside the map.
     await expect(page.getByTestId('agent-reach-details')).toHaveCount(0)
     const scale = () => page.locator('.react-flow__viewport').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a)
-    // Folding the panel with nothing picked still fits the map; let it settle first.
     await expect.poll(scale).toBeGreaterThan(0)
     const before = await scale()
     await page.getByTestId('rf__node-a-dev').locator('.agent-link-node').click()
@@ -454,7 +453,32 @@ test.describe('agent links', () => {
     await expect(page.getByTestId('agent-link-card-a-dev')).toContainText('codex-cli')
     await page.getByTestId('rf__node-a-sec').locator('.agent-link-node').hover()
     await expect(page.getByTestId('agent-link-card-a-sec')).toContainText('Offline')
-    await expect(page.getByRole('complementary', { name: 'What is happening' })).toContainText('Running now')
+    // #1067 — no side panel until something is picked; the counts sit on the map.
+    await expect(page.locator('#agent-links-panel')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Running 1' }).click()
+    await expect(page.getByRole('region', { name: 'Running now' })).toContainText('Developer')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('region', { name: 'Running now' })).toHaveCount(0)
+  })
+
+  test('[COL-19] on a phone the counts and the tools wrap without overlapping', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await stubWebSocket(page)
+    await stubApi(page, [])
+    await page.route('**/api/v1/turns/active', route => fulfillJson(route, 200, [{ room_id: ROOM_ID, agent_ids: ['a-dev'] }]))
+    await signIn(page)
+    await page.goto('/agents/links')
+    const chip = page.getByRole('button', { name: 'Running 1' })
+    await expect(chip).toBeVisible()
+    const overlaps = await page.evaluate(() => {
+      const chips = [...document.querySelectorAll('[data-testid="agent-overview-chips"] button')].map(el => el.getBoundingClientRect())
+      const tools = [...document.querySelectorAll('.agent-links-root button')]
+        .filter(el => !el.closest('[data-testid="agent-overview-chips"]') && !el.closest('.react-flow__controls'))
+        .map(el => el.getBoundingClientRect()).filter(r => r.width > 0)
+      return chips.some(c => tools.some(r => c.left < r.right && r.left < c.right && c.top < r.bottom && r.top < c.bottom))
+    })
+    expect(overlaps).toBe(false)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   })
 
   test('[COL-22] unlinked agents gather in a box under the map and leave it once linked', async ({ page }) => {
@@ -611,26 +635,9 @@ test.describe('agent links', () => {
           await page.screenshot({ path })
           await testInfo.attach(name, { path, contentType: 'image/png' })
         }
-        for (const width of [375, 768, 1024, 1440]) {
-          await page.setViewportSize({ width, height: 1000 })
-          await page.evaluate(() => localStorage.removeItem('anygarden_agent_links_view_v1_e2e-user'))
-          await page.goto('/agents/links')
-          const hub = page.getByTestId('rf__node-a-dev')
-          await expect(hub).toBeVisible()
-          await expect(page.locator('.react-flow__edge')).toHaveCount(5)
-          await expect(page.getByTestId('rf__node-a-design').locator('.agent-link-node__name')).toHaveText(graphAgents[3].name)
-          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-          await capture(`${theme}-${locale}-${width}`)
-          await hub.click()
-          const details = page.getByRole('complementary', { name: locale === 'en' ? 'Details' : '상세', exact: true })
-          await expect(details).toBeVisible()
-          await expect(page.getByTestId('rf__node-a-sec')).toHaveCSS('opacity', '1')
-          await expect.poll(async () => {
-            const card = await hub.boundingBox(), panel = await details.boundingBox()
-            return !!card && !!panel && card.x >= 0 && card.y >= 0 && card.x + card.width <= width
-              && (width >= 1024 ? card.x + card.width <= panel.x : card.y + card.height <= panel.y)
-          }).toBe(true)
-          // Auto-fit must leave cards clear of the canvas's floating controls.
+        // Auto-fit must leave cards clear of the canvas's floating controls. #1067 — on desktop a
+        // picked agent opens the panel without changing the zoom, so this is checked before picking.
+        async function expectFitted() {
           const canvas = (await page.locator('.agent-links-root').boundingBox())!
           const controls = await page.locator('.agent-links-root button').all()
           for (const card of await page.locator('.react-flow__node').all()) {
@@ -647,6 +654,29 @@ test.describe('agent links', () => {
                 || box.y >= button.y + button.height || box.y + box.height <= button.y).toBe(true)
             }
           }
+        }
+        for (const width of [375, 768, 1024, 1440]) {
+          await page.setViewportSize({ width, height: 1000 })
+          await page.evaluate(() => localStorage.removeItem('anygarden_agent_links_view_v1_e2e-user'))
+          await page.goto('/agents/links')
+          const hub = page.getByTestId('rf__node-a-dev')
+          await expect(hub).toBeVisible()
+          await expect(page.locator('.react-flow__edge')).toHaveCount(5)
+          await expect(page.getByTestId('rf__node-a-design').locator('.agent-link-node__name')).toHaveText(graphAgents[3].name)
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+          await capture(`${theme}-${locale}-${width}`)
+          await expectFitted()
+          await hub.click()
+          const details = page.getByRole('complementary', { name: locale === 'en' ? 'Details' : '상세', exact: true })
+          await expect(details).toBeVisible()
+          await expect(page.getByTestId('rf__node-a-sec')).toHaveCSS('opacity', '1')
+          await expect.poll(async () => {
+            const card = await hub.boundingBox(), panel = await details.boundingBox()
+            return !!card && !!panel && card.x >= 0 && card.y >= 0 && card.x + card.width <= width
+              && (width >= 1024 ? card.x + card.width <= panel.x : card.y + card.height <= panel.y)
+          }).toBe(true)
+          // On phones the details sheet takes height, so the map fits again around every agent.
+          if (width < 1024) await expectFitted()
           await capture(`${theme}-${locale}-${width}-selected`)
         }
       })
@@ -752,11 +782,12 @@ test.describe('question chains', () => {
   })
 })
 
-/** #1042 — the overview's side panel folds and resizes like the chat rail, on its own. */
+/** #1042 — the details panel folds and resizes like the chat rail, on its own (#1067: only with a selection). */
 test.describe('overview side panel', () => {
-  const panel = (page: Page) => page.getByRole('complementary', { name: 'What is happening' })
+  const panel = (page: Page) => page.getByRole('complementary', { name: 'Details' })
   const handle = (page: Page) => page.getByTestId('agent-links-panel-resize-handle')
   const width = async (locator: Locator) => Math.round((await locator.boundingBox())!.width)
+  const pick = (page: Page, id = 'a-dev') => page.getByTestId(`rf__node-${id}`).locator('.agent-link-node').click()
 
   async function openOverview(page: Page, width = 1440) {
     await page.setViewportSize({ width, height: 800 })
@@ -768,6 +799,8 @@ test.describe('overview side panel', () => {
 
   test('[COL-21] dragging the edge resizes the panel and the width survives a reload', async ({ page }) => {
     await openOverview(page)
+    await expect(page.locator('#agent-links-panel')).toHaveCount(0)
+    await pick(page)
     await expect(panel(page)).toBeVisible()
     expect(await width(panel(page))).toBe(320)
 
@@ -782,6 +815,7 @@ test.describe('overview side panel', () => {
     expect(await width(panel(page))).toBe(440)
 
     await page.reload()
+    await pick(page)
     await expect(panel(page)).toBeVisible()
     expect(await width(panel(page))).toBe(440)
 
@@ -794,6 +828,8 @@ test.describe('overview side panel', () => {
     await page.addInitScript(() => localStorage.setItem('anygarden_right_sidebar_collapsed', 'true'))
     await openOverview(page)
     const canvas = page.getByRole('region', { name: 'Agent link map' })
+    await expect(page.getByRole('button', { name: 'Hide side panel' })).toHaveCount(0)
+    await pick(page)
     await expect(panel(page)).toBeVisible()
     const before = await width(canvas)
 
@@ -801,17 +837,15 @@ test.describe('overview side panel', () => {
     await expect(panel(page)).toBeHidden()
     await expect.poll(() => width(canvas)).toBeGreaterThan(before)
 
-    await page.reload()
-    await expect(page.getByRole('button', { name: 'Show side panel' })).toHaveAttribute('aria-expanded', 'false')
-    await expect(panel(page)).toBeHidden()
-
-    await page.getByTestId('rf__node-a-dev').locator('.agent-link-node').click()
-    await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible()
+    await pick(page, 'a-rev')
+    await expect(panel(page)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Hide side panel' })).toHaveAttribute('aria-expanded', 'true')
   })
 
   test('[COL-21] below the desktop breakpoint there is no fold button or handle', async ({ page }) => {
     await openOverview(page, 800)
+    await pick(page)
+    await expect(panel(page)).toBeVisible()
     await expect(page.getByRole('button', { name: 'Hide side panel' })).toBeHidden()
     await expect(handle(page)).toBeHidden()
   })

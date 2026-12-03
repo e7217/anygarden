@@ -35,6 +35,8 @@ interface Props {
   onOpenHref?: (href: string) => void
   /** #1035 — bring this agent into view; a new ``seq`` moves the map again. */
   focusAgent?: { id: string; seq: number } | null
+  /** #1067 — the overview's counts at the top left, opposite the tools. */
+  summary?: ReactNode
   /** Page actions around the layout buttons: secondary ones first, the primary one last. */
   leadingActions?: ReactNode
   actions?: ReactNode
@@ -136,7 +138,10 @@ const LinkEdge = memo(function LinkEdge({ id, sourceX, sourceY, targetX, targetY
   </>
 })
 // Reserve room for the top-right tools, the bottom-left zoom controls and the last row's names.
-const fitViewOptions = { padding: { top: '64px', bottom: '64px', left: '64px', right: '24px' }, maxZoom: 1 } as const
+// #1067 — the top clears the floating tools however many rows they wrap to.
+const fitViewOptions = (toolbar: HTMLElement | null) => ({
+  padding: { top: `${Math.max(64, (toolbar?.offsetHeight ?? 0) + 32)}px`, bottom: '64px', left: '64px', right: '24px' }, maxZoom: 1,
+} as const)
 const nodeTypes: NodeTypes = { agent: LinkAgentNode }
 const edgeTypes: EdgeTypes = { link: LinkEdge }
 
@@ -158,7 +163,7 @@ function alertLinesFor(alerts: AgentAlerts, room: (id: string) => string, t: Tra
   if (alerts.queued_tasks > 0) lines.push({ key: 'queued', kind: 'queued', text: t('agentLinks.alert.queued', { count: alerts.queued_tasks }) })
   return lines
 }
-function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, activity, activeEdges, roomName, onOpenRoom, alerts, onOpenHref, focusAgent, leadingActions, actions }: Props) {
+function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, activity, activeEdges, roomName, onOpenRoom, alerts, onOpenHref, focusAgent, summary, leadingActions, actions }: Props) {
   const { t } = useLocale()
   const rf = useReactFlow()
   const { view, savePosition, saveViewport, reset } = useAgentLinkView(userId)
@@ -168,6 +173,8 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
   const canvasWidth = useStore(state => state.width)
   const canvasHeight = useStore(state => state.height)
   const previousSize = useRef({ width: 0, height: 0 })
+  const toolbarRef = useRef<HTMLDivElement>(null)
+  const fitOptions = useCallback(() => fitViewOptions(toolbarRef.current), [])
   const selectionRef = useRef(selection)
   selectionRef.current = selection
   const select = useCallback((next: LinkSelection) => { selectionRef.current = next; onSelect(next) }, [onSelect])
@@ -202,15 +209,16 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
     if (!initialized || restored.current) return
     restored.current = true
     if (initialView.current.viewport) void rf.setViewport(initialView.current.viewport)
-    else void rf.fitView(fitViewOptions)
-  }, [initialized, rf])
+    else void rf.fitView(fitOptions())
+  }, [initialized, rf, fitOptions])
   useEffect(() => {
     const previous = previousSize.current
     previousSize.current = { width: canvasWidth, height: canvasHeight }
     // Details shrink the map horizontally on desktop and vertically on mobile.
     // Initial dimensions must not overwrite a restored user viewport.
+    // #1067 — a closing panel only grows the map; nothing went out of view, so keep the zoom.
     if (previous.width > 0 && previous.height > 0 && restored.current
-      && (previous.width !== canvasWidth || previous.height !== canvasHeight)) {
+      && (canvasWidth < previous.width || canvasHeight < previous.height)) {
       // #1047 — on desktop, picking an agent reopens the side panel; keep the zoom and only
       // pan when the picked circle would sit outside the map. On mobile the details stack
       // below and take height, so the map still refits there to keep every agent in view.
@@ -226,9 +234,9 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
         }
         return
       }
-      void rf.fitView(fitViewOptions)
+      void rf.fitView(fitOptions())
     }
-  }, [canvasWidth, canvasHeight, rf])
+  }, [canvasWidth, canvasHeight, rf, fitOptions])
   useEffect(() => {
     if (!focusAgent || !rf.getNode(focusAgent.id)) return
     // Pan only: keep the zoom the person chose.
@@ -297,8 +305,8 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
     reset()
     setLocalNodes(nodes => nodes.map(node => ({ ...node, position: positions.get(node.id) ?? node.position })))
     for (const [id, pos] of positions) savePosition(id, pos)
-    requestAnimationFrame(() => { void rf.fitView({ ...fitViewOptions, duration: viewportDuration() }) })
-  }, [reset, positions, savePosition, rf, setLocalNodes])
+    requestAnimationFrame(() => { void rf.fitView({ ...fitOptions(), duration: viewportDuration() }) })
+  }, [reset, positions, savePosition, rf, setLocalNodes, fitOptions])
   return <div className="agent-links-root relative h-full w-full" role="application" aria-label={t('agentLinks.canvasLabel')} onKeyDown={e => { if (e.key === 'Escape') select(null) }}>
     <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
       onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
@@ -317,11 +325,15 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
       </ViewportPortal>}
       <Controls showInteractive={false} showFitView={false} />
     </ReactFlow>
-    <div className="absolute right-3 top-3 z-10 flex flex-wrap justify-end gap-2">
-      {leadingActions}
-      <Button variant="outline" size="sm" onClick={rearrange} title={t('agentLinks.rearrangeHint')}><LayoutGrid />{t('agentLinks.rearrange')}</Button>
-      <Button variant="outline" size="icon" onClick={() => void rf.fitView({ ...fitViewOptions, duration: viewportDuration() })} aria-label={t('agentLinks.fitView')} title={t('agentLinks.fitView')}><Maximize2 /></Button>
-      {actions}
+    {/* Only the two groups take the pointer, so the strip between them still pans the map. */}
+    <div ref={toolbarRef} className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap items-start justify-between gap-2">
+      <div className="pointer-events-auto">{summary}</div>
+      <div className="pointer-events-auto ml-auto flex flex-wrap justify-end gap-2">
+        {leadingActions}
+        <Button variant="outline" size="sm" onClick={rearrange} title={t('agentLinks.rearrangeHint')}><LayoutGrid />{t('agentLinks.rearrange')}</Button>
+        <Button variant="outline" size="icon" onClick={() => void rf.fitView({ ...fitOptions(), duration: viewportDuration() })} aria-label={t('agentLinks.fitView')} title={t('agentLinks.fitView')}><Maximize2 /></Button>
+        {actions}
+      </div>
     </div>
   </div>
 }

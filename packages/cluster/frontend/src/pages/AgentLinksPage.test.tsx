@@ -23,9 +23,10 @@ vi.mock('@/components/PageShell', () => ({
   default: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }))
 vi.mock('@/components/agent-links/AgentLinksCanvas', () => ({
-  default: ({ agents, onSelect, onConnect, activity, activeEdges, alerts, focusAgent, leadingActions }: {
+  default: ({ agents, onSelect, onConnect, activity, activeEdges, alerts, focusAgent, leadingActions, summary }: {
     agents: { id: string; name: string }[]
     leadingActions?: ReactNode
+    summary?: ReactNode
     onSelect: (selection: { kind: 'agent'; id: string } | null) => void
     onConnect: (from: string, to: string) => void
     activity?: Map<string, { state: string; roomIds: string[] }>
@@ -34,6 +35,7 @@ vi.mock('@/components/agent-links/AgentLinksCanvas', () => ({
     focusAgent?: { id: string; seq: number } | null
   }) => (
     <div data-testid="canvas">
+      {summary}
       {leadingActions}
       {agents.map(agent => (
         <button key={agent.id} type="button" onClick={() => onSelect({ kind: 'agent', id: agent.id })}>
@@ -220,10 +222,17 @@ describe('AgentLinksPage', () => {
     await waitFor(() => expect(screen.getByTestId('canvas-activity')).toHaveTextContent('coder:busy sec:busy qa:unavailable docs:unavailable'))
     expect(screen.getByTestId('canvas-edges')).toHaveTextContent('coder>sec')
 
-    const summary = within(screen.getByTestId('agent-overview-summary'))
-    expect(summary.getByRole('link', { name: /#release/ })).toHaveAttribute('href', '/rooms/r1')
-    expect(summary.getByText('Coder → Security')).toBeInTheDocument()
-    expect(summary.getByRole('link', { name: '#design' })).toHaveAttribute('href', '/rooms/r2')
+    // #1067 — the summary is a row of counts on the map; each opens its list.
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Running 1' }))
+    const runningList = within(screen.getByRole('region', { name: 'Running now' }))
+    expect(runningList.getByRole('link', { name: /#release/ })).toHaveAttribute('href', '/rooms/r1')
+    expect(runningList.getByText('Coder → Security')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'News 1' }))
+    expect(screen.queryByRole('region', { name: 'Running now' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Rooms with news' })).getByRole('link', { name: '#design' })).toHaveAttribute('href', '/rooms/r2')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('region', { name: 'Rooms with news' })).not.toBeInTheDocument()
   })
 
   it('[COL-19] puts what needs the person first and links to the inbox', async () => {
@@ -232,24 +241,34 @@ describe('AgentLinksPage', () => {
       inbox: [{ id: 'i1', needs_action: true, task_title: 'Approve the release', task_room_name: 'release', task_href: '/rooms/r1?task=t1' }],
     })
     renderPage()
-    const summary = within(await screen.findByTestId('agent-overview-summary'))
-    expect(summary.getByRole('link', { name: /Approve the release/ })).toHaveAttribute('href', '/rooms/r1?task=t1')
-    expect(summary.getByRole('link', { name: 'Open inbox' })).toHaveAttribute('href', '/inbox')
+    const chip = await screen.findByRole('button', { name: 'Needs you 1' })
+    expect(screen.getByTestId('agent-overview-chips').firstElementChild).toBe(chip)
+    fireEvent.click(chip)
+    expect(chip).toHaveAttribute('aria-expanded', 'true')
+    const list = within(screen.getByRole('region', { name: 'Needs you' }))
+    expect(list.getByRole('link', { name: /Approve the release/ })).toHaveAttribute('href', '/rooms/r1?task=t1')
+    expect(list.getByRole('link', { name: 'Open inbox' })).toHaveAttribute('href', '/inbox')
+    fireEvent.mouseDown(document.body)
+    expect(chip).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('[COL-19] says so when nothing is happening, and hides the summary while an agent is selected', async () => {
+  it('[COL-19] shows no side panel and no counts when nothing is happening, and details once an agent is picked', async () => {
     serve({ graph: { agents, links: [] } })
     renderPage()
-    expect(await screen.findByTestId('agent-overview-quiet')).toBeInTheDocument()
+    await screen.findByTestId('canvas')
+    expect(screen.queryByTestId('agent-overview-chips')).not.toBeInTheDocument()
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hide side panel' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'select Coder' }))
-    expect(screen.queryByTestId('agent-overview-quiet')).not.toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: 'Details' })).toBeInTheDocument()
     expect(screen.getByTestId('agent-reach-details')).toBeInTheDocument()
   })
 
-  it('[COL-21] folds the side panel from the toolbar and opens it again when an agent is picked', async () => {
+  it('[COL-21] folds the details panel from the toolbar and opens it again when another agent is picked', async () => {
     serve({ graph: { agents, links: [] } })
     renderPage()
-    const panel = await screen.findByRole('complementary', { name: 'What is happening' })
+    fireEvent.click(await screen.findByRole('button', { name: 'select Coder' }))
+    const panel = screen.getByRole('complementary', { name: 'Details' })
     const toggle = screen.getByRole('button', { name: 'Hide side panel' })
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(toggle).toHaveAttribute('aria-controls', panel.id)
@@ -259,18 +278,18 @@ describe('AgentLinksPage', () => {
     expect(panel).toHaveAttribute('data-collapsed')
     expect(localStorage.getItem('anygarden_overview_panel_collapsed')).toBe('true')
 
-    fireEvent.click(screen.getByRole('button', { name: 'select Coder' }))
-    const details = screen.getByRole('complementary', { name: 'Details' })
-    expect(details).not.toHaveAttribute('data-collapsed')
+    fireEvent.click(screen.getByRole('button', { name: 'select Security' }))
+    expect(screen.getByRole('complementary', { name: 'Details' })).not.toHaveAttribute('data-collapsed')
     expect(screen.getByRole('button', { name: 'Hide side panel' })).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('[COL-21] resizes the side panel from the keyboard and keeps the width', async () => {
     serve({ graph: { agents, links: [] } })
     renderPage()
-    const handle = await screen.findByRole('separator', { name: 'Resize side panel' })
+    fireEvent.click(await screen.findByRole('button', { name: 'select Coder' }))
+    const handle = screen.getByRole('separator', { name: 'Resize side panel' })
     fireEvent.keyDown(handle, { key: 'ArrowLeft' })
     expect(localStorage.getItem('anygarden_overview_panel_width')).toBe('336')
-    expect(screen.getByRole('complementary', { name: 'What is happening' }).style.getPropertyValue('--overview-panel-w')).toBe('336px')
+    expect(screen.getByRole('complementary', { name: 'Details' }).style.getPropertyValue('--overview-panel-w')).toBe('336px')
   })
 })
