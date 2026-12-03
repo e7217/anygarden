@@ -481,6 +481,45 @@ test.describe('agent links', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   })
 
+  test('[COL-22] dragging the box moves its agents together and keeps the map still', async ({ page }) => {
+    await stubWebSocket(page)
+    await stubApi(page, [])
+    await signIn(page)
+    await page.goto('/agents/links')
+    const frame = page.getByTestId('agent-links-unlinked')
+    const sec = page.getByTestId('rf__node-a-sec')
+    await expect(frame).toBeVisible()
+    const viewport = () => page.locator('.react-flow__viewport').evaluate(el => getComputedStyle(el).transform)
+    const before = { view: await viewport(), sec: (await sec.boundingBox())!, dev: (await page.getByTestId('rf__node-a-dev').boundingBox())! }
+    const box = (await frame.boundingBox())!
+    // Grab an empty corner of the box, away from the agent in it.
+    const x = box.x + 6, y = box.y + box.height - 6
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 60, y + 20, { steps: 4 })
+    await page.mouse.move(x + 120, y + 40, { steps: 4 })
+    await page.mouse.up()
+    const after = (await sec.boundingBox())!
+    expect(after.x - before.sec.x).toBeCloseTo(120, 0)
+    expect(after.y - before.sec.y).toBeCloseTo(40, 0)
+    expect(await viewport()).toBe(before.view)
+    expect((await page.getByTestId('rf__node-a-dev').boundingBox())!).toEqual(before.dev)
+    const moved = (await frame.boundingBox())!
+    expect(moved.x - box.x).toBeCloseTo(120, 0)
+
+    // The new place is saved like a dragged agent.
+    await page.reload()
+    await expect(sec).toBeVisible()
+    await expect.poll(async () => Math.round((await sec.boundingBox())!.x)).toBe(Math.round(after.x))
+
+    // Outside the box a drag still pans the map.
+    await page.mouse.move(box.x + box.width + 120, box.y - 40)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width + 180, box.y - 20, { steps: 4 })
+    await page.mouse.up()
+    expect(await viewport()).not.toBe(before.view)
+  })
+
   test('[COL-22] unlinked agents gather in a box under the map and leave it once linked', async ({ page }) => {
     const posted: unknown[] = []
     await stubWebSocket(page)
