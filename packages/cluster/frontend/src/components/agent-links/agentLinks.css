@@ -120,13 +120,15 @@
   font-size: 0.75rem; font-weight: 600; line-height: 1rem; text-align: center; font-variant-numeric: tabular-nums;
 }
 .agent-link-card__alert.is-issue, .agent-link-card__alert.is-issue .agent-link-card__room { color: var(--color-danger); }
-/* #1065 — agents without links gather under the map in a quiet box. It only sits behind them:
-   clicks, drags and new links pass through, and a linked agent leaves it. */
+/* #1065 — agents without links gather under the map in a quiet box behind them, and a linked
+   agent leaves it. #1069 — grabbing the box itself moves them all; the agents on top still take
+   their own drags and links. */
 .agent-links-unlinked {
-  position: absolute; top: 0; left: 0; z-index: -1; pointer-events: none; box-sizing: border-box;
+  position: absolute; top: 0; left: 0; z-index: -1; box-sizing: border-box; pointer-events: auto; cursor: grab; touch-action: none;
   border: 1px dashed var(--color-border-strong); border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
+.agent-links-unlinked:active { cursor: grabbing; }
 .agent-links-unlinked__label {
   position: absolute; top: 0.375rem; left: 0.75rem;
   font-size: 0.75rem; font-weight: 500; line-height: 1rem; color: var(--color-foreground-muted);

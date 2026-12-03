@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import {
   BaseEdge, Controls, Background, Handle, NodeToolbar, Position, ReactFlow, ReactFlowProvider,
   applyNodeChanges, getBezierPath, useNodesInitialized, useNodesState,
@@ -245,6 +245,31 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
   }, [focusAgent, rf])
   // #1065 — follows the unlinked agents where they are now, so a new link takes one out.
   const frame = useMemo(() => unlinkedFrame(localNodes, unlinked), [localNodes, unlinked])
+  // #1069 — dragging the box carries every unlinked agent the same distance; the box follows them.
+  const groupDrag = useRef<{ x: number; y: number; moved: boolean; from: Map<string, { x: number; y: number }> } | null>(null)
+  const groupMove = useCallback((event: ReactPointerEvent) => {
+    const drag = groupDrag.current
+    if (!drag) return
+    const zoom = rf.getZoom(), dx = (event.clientX - drag.x) / zoom, dy = (event.clientY - drag.y) / zoom
+    drag.moved = drag.moved || dx !== 0 || dy !== 0
+    setLocalNodes(nodes => nodes.map(node => {
+      const from = drag.from.get(node.id)
+      return from ? { ...node, position: { x: from.x + dx, y: from.y + dy } } : node
+    }))
+    return { dx, dy }
+  }, [rf, setLocalNodes])
+  const groupStart = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    groupDrag.current = { x: event.clientX, y: event.clientY, moved: false,
+      from: new Map(localNodes.filter(node => unlinked.has(node.id)).map(node => [node.id, node.position])) }
+  }, [localNodes, unlinked])
+  const groupEnd = useCallback((event: ReactPointerEvent) => {
+    const drag = groupDrag.current, delta = groupMove(event)
+    groupDrag.current = null
+    if (!drag?.moved || !delta) return
+    for (const [id, from] of drag.from) savePosition(id, { x: from.x + delta.dx, y: from.y + delta.dy })
+  }, [groupMove, savePosition])
   const reach = useMemo(() => selection?.kind === 'agent' ? reachableFrom(selection.id, links) : null, [selection, links])
   const names = useMemo(() => new Map(agents.map(a => [a.id, a.name])), [agents])
   const nodes = useMemo(() => localNodes.map(node => {
@@ -318,7 +343,8 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
       minZoom={0.3} maxZoom={2} proOptions={{ hideAttribution: true }}>
       <Background color="var(--color-border-strong)" gap={20} size={1.25} />
       {frame && <ViewportPortal>
-        <div className="agent-links-unlinked" data-testid="agent-links-unlinked" aria-hidden="true"
+        <div className="agent-links-unlinked nopan" data-testid="agent-links-unlinked" aria-hidden="true"
+          onPointerDown={groupStart} onPointerMove={groupMove} onPointerUp={groupEnd} onPointerCancel={groupEnd}
           style={{ transform: `translate(${frame.x}px, ${frame.y}px)`, width: frame.width, height: frame.height }}>
           <span className="agent-links-unlinked__label">{t('agentLinks.unlinkedGroup', { count: frame.count })}</span>
         </div>
