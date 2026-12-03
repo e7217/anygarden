@@ -1,9 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import dagre from 'dagre'
 import {
   BaseEdge, Controls, Background, Handle, NodeToolbar, Position, ReactFlow, ReactFlowProvider,
   applyNodeChanges, getBezierPath, useNodesInitialized, useNodesState,
-  useReactFlow, useStore, useUpdateNodeInternals,
+  ViewportPortal, useReactFlow, useStore, useUpdateNodeInternals,
   type Connection, type Edge, type EdgeChange, type EdgeProps, type EdgeTypes, type FinalConnectionState,
   type Node, type NodeChange, type NodeProps, type NodeTypes,
 } from '@xyflow/react'
@@ -15,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { useAgentLinkView } from '@/hooks/useAgentLinkView'
 import { EngineGlyph } from '@/components/EngineGlyph'
-import { agentNodeBox, agentNodeDiameter, reachableFrom, topAlert, type ActivePeerEdge, type AgentActivity, type AgentAlertKind, type AgentAlerts, type AgentLink, type LinkAgent } from '@/lib/agentLinks'
+import { agentNodeDiameter, layoutAgentPositions, outgoingCounts, reachableFrom, unlinkedAgentIds, unlinkedFrame, topAlert, type ActivePeerEdge, type AgentActivity, type AgentAlertKind, type AgentAlerts, type AgentLink, type LinkAgent } from '@/lib/agentLinks'
 
 export type LinkSelection = { kind: 'agent'; id: string } | { kind: 'link'; id: string } | null
 interface Props {
@@ -141,19 +140,6 @@ const fitViewOptions = { padding: { top: '64px', bottom: '64px', left: '64px', r
 const nodeTypes: NodeTypes = { agent: LinkAgentNode }
 const edgeTypes: EdgeTypes = { link: LinkEdge }
 
-function layoutPositions(agents: LinkAgent[], links: AgentLink[], counts: Map<string, number>) {
-  const graph = new dagre.graphlib.Graph()
-  graph.setGraph({ rankdir: 'LR', nodesep: 48, ranksep: 96, marginx: 32, marginy: 32 })
-  graph.setDefaultEdgeLabel(() => ({}))
-  // Lay out the circle with its name under it so names never overlap a neighbour.
-  for (const a of agents) graph.setNode(a.id, agentNodeBox(counts.get(a.id) ?? 0))
-  for (const l of links) if (graph.hasNode(l.from_agent_id) && graph.hasNode(l.to_agent_id)) graph.setEdge(l.from_agent_id, l.to_agent_id)
-  dagre.layout(graph)
-  return new Map(agents.map(a => {
-    const n = counts.get(a.id) ?? 0, d = agentNodeDiameter(n), box = graph.node(a.id)
-    return [a.id, { x: box.x - d / 2, y: box.y - agentNodeBox(n).height / 2 }]
-  }))
-}
 type Translate = ReturnType<typeof useLocale>['t']
 /** COL-20 — the card lists every alert, each opening its room or item. */
 function alertLinesFor(alerts: AgentAlerts, room: (id: string) => string, t: Translate): AlertLine[] {
@@ -185,15 +171,9 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
   const selectionRef = useRef(selection)
   selectionRef.current = selection
   const select = useCallback((next: LinkSelection) => { selectionRef.current = next; onSelect(next) }, [onSelect])
-  const counts = useMemo(() => {
-    const ids = new Set(agents.map(a => a.id)), targets = new Map<string, Set<string>>()
-    for (const l of links) if (ids.has(l.from_agent_id) && ids.has(l.to_agent_id)) {
-      const set = targets.get(l.from_agent_id) ?? new Set<string>()
-      set.add(l.to_agent_id); targets.set(l.from_agent_id, set)
-    }
-    return new Map([...targets].map(([id, set]) => [id, set.size]))
-  }, [agents, links])
-  const positions = useMemo(() => layoutPositions(agents, links, counts), [agents, links, counts])
+  const counts = useMemo(() => outgoingCounts(agents, links), [agents, links])
+  const positions = useMemo(() => layoutAgentPositions(agents, links), [agents, links])
+  const unlinked = useMemo(() => unlinkedAgentIds(agents, links), [agents, links])
   const [localNodes, setLocalNodes] = useNodesState<Node<AgentNodeData>>([])
   useEffect(() => {
     setLocalNodes(previous => {
@@ -255,6 +235,8 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
     const zoom = rf.getZoom()
     void rf.fitView({ nodes: [{ id: focusAgent.id }], minZoom: zoom, maxZoom: zoom, duration: viewportDuration() })
   }, [focusAgent, rf])
+  // #1065 — follows the unlinked agents where they are now, so a new link takes one out.
+  const frame = useMemo(() => unlinkedFrame(localNodes, unlinked), [localNodes, unlinked])
   const reach = useMemo(() => selection?.kind === 'agent' ? reachableFrom(selection.id, links) : null, [selection, links])
   const names = useMemo(() => new Map(agents.map(a => [a.id, a.name])), [agents])
   const nodes = useMemo(() => localNodes.map(node => {
@@ -327,6 +309,12 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
       connectionLineStyle={{ stroke: 'var(--color-brand-text)', strokeWidth: 1.5 }}
       minZoom={0.3} maxZoom={2} proOptions={{ hideAttribution: true }}>
       <Background color="var(--color-border-strong)" gap={20} size={1.25} />
+      {frame && <ViewportPortal>
+        <div className="agent-links-unlinked" data-testid="agent-links-unlinked" aria-hidden="true"
+          style={{ transform: `translate(${frame.x}px, ${frame.y}px)`, width: frame.width, height: frame.height }}>
+          <span className="agent-links-unlinked__label">{t('agentLinks.unlinkedGroup', { count: frame.count })}</span>
+        </div>
+      </ViewportPortal>}
       <Controls showInteractive={false} showFitView={false} />
     </ReactFlow>
     <div className="absolute right-3 top-3 z-10 flex flex-wrap justify-end gap-2">

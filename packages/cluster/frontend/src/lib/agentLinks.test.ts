@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AgentLinkError, agentActivity, createAgentLink, deleteAgentLink, fetchActivePeerEdges, fetchAgentAlerts, fetchAgentLinkGraph, topAlert, findCycles, reachableFrom, agentNodeDiameter, agentNodeBox, type AgentLink, type LinkAgent } from './agentLinks'
+import { AgentLinkError, agentActivity, createAgentLink, deleteAgentLink, fetchActivePeerEdges, fetchAgentAlerts, fetchAgentLinkGraph, topAlert, findCycles, reachableFrom, agentNodeDiameter, agentNodeBox, layoutAgentPositions, unlinkedAgentIds, unlinkedFrame, type AgentLink, type LinkAgent } from './agentLinks'
 import { isLinkParticipant, roomMembers, type Participant } from './participants'
 import { apiFetch } from './api'
 
@@ -161,5 +161,49 @@ describe('agent alerts [COL-20]', () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ agents: [none] }), { status: 200 }))
     expect(await fetchAgentAlerts()).toEqual([none])
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/agent-links/alerts', expect.anything())
+  })
+})
+
+describe('#1065 unlinked agents', () => {
+  const agent = (id: string) => ({ id, name: id }) as LinkAgent
+  const ids = (n: number) => Array.from({ length: n }, (_, i) => agent(`u${i}`))
+
+  it('[COL-22] counts an agent as unlinked only without links in either direction among listed agents', () => {
+    const agents = [agent('a'), agent('b'), agent('c'), agent('d')]
+    const links = [link('a', 'b'), link('c', 'gone')]
+    expect([...unlinkedAgentIds(agents, links)].sort()).toEqual(['c', 'd'])
+  })
+
+  it('[COL-22] places unlinked agents in a grid below the linked graph, without overlaps', () => {
+    const agents = [agent('a'), agent('b'), agent('c'), ...ids(7)]
+    const links = [link('a', 'b'), link('a', 'c')]
+    const at = layoutAgentPositions(agents, links)
+    const linkedBottom = Math.max(...['a', 'b', 'c'].map(id => at.get(id)!.y + agentNodeBox(id === 'a' ? 2 : 0).height))
+    const box = agentNodeBox(0)
+    const cells = ids(7).map(a => at.get(a.id)!)
+    for (const p of cells) expect(p.y).toBeGreaterThan(linkedBottom)
+    for (const [i, p] of cells.entries()) for (const q of cells.slice(i + 1)) {
+      expect(Math.abs(p.x - q.x) >= box.width || Math.abs(p.y - q.y) >= box.height).toBe(true)
+    }
+    // A grid, not one column: the unlinked agents use at least three columns.
+    expect(new Set(cells.map(p => p.x)).size).toBeGreaterThanOrEqual(3)
+  })
+
+  it('[COL-22] lays out a map without links as a grid', () => {
+    const at = layoutAgentPositions(ids(9), [])
+    expect(new Set([...at.values()].map(p => p.y)).size).toBe(3)
+  })
+
+  it('[COL-22] frames the unlinked agents only when some agents are linked', () => {
+    const agents = [agent('a'), agent('b'), agent('c')]
+    const nodes = [{ id: 'a', position: { x: 0, y: 0 } }, { id: 'b', position: { x: 200, y: 0 } }, { id: 'c', position: { x: 0, y: 300 } }]
+    expect(unlinkedFrame(nodes, unlinkedAgentIds(agents, []))).toBeNull()
+    const frame = unlinkedFrame(nodes, unlinkedAgentIds(agents, [link('a', 'b')]))!
+    const d = agentNodeDiameter(0), box = agentNodeBox(0)
+    expect(frame.count).toBe(1)
+    expect(frame.x).toBeLessThanOrEqual(d / 2 - box.width / 2)
+    expect(frame.y).toBeLessThan(300)
+    expect(frame.x + frame.width).toBeGreaterThanOrEqual(d / 2 + box.width / 2)
+    expect(frame.y + frame.height).toBeGreaterThanOrEqual(300 + box.height)
   })
 })

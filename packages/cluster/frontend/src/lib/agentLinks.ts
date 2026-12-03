@@ -9,6 +9,7 @@
  * reachability highlight and cycle warning can be unit-tested without
  * a canvas.
  */
+import dagre from 'dagre'
 import { apiFetch } from '@/lib/api'
 import { deriveAgentOnline } from '@/lib/agent-liveness'
 
@@ -222,6 +223,83 @@ export const AGENT_NAME_HEIGHT = 40
 export function agentNodeBox(outgoingCount: number) {
   const d = agentNodeDiameter(outgoingCount)
   return { width: Math.max(d, AGENT_NAME_WIDTH), height: d + AGENT_NAME_HEIGHT }
+}
+
+/** Distinct agents each agent may ask, counting only links between listed agents. */
+export function outgoingCounts(agents: readonly Pick<LinkAgent, 'id'>[], links: readonly AgentLink[]) {
+  const ids = new Set(agents.map(a => a.id)), targets = new Map<string, Set<string>>()
+  for (const l of links) if (ids.has(l.from_agent_id) && ids.has(l.to_agent_id)) {
+    const set = targets.get(l.from_agent_id) ?? new Set<string>()
+    set.add(l.to_agent_id); targets.set(l.from_agent_id, set)
+  }
+  return new Map([...targets].map(([id, set]) => [id, set.size]))
+}
+
+/** #1065 — agents with no link either way among the listed agents. */
+export function unlinkedAgentIds(agents: readonly Pick<LinkAgent, 'id'>[], links: readonly AgentLink[]) {
+  const ids = new Set(agents.map(a => a.id)), linked = new Set<string>()
+  for (const l of links) if (ids.has(l.from_agent_id) && ids.has(l.to_agent_id)) { linked.add(l.from_agent_id); linked.add(l.to_agent_id) }
+  return new Set([...ids].filter(id => !linked.has(id)))
+}
+
+const LAYOUT_MARGIN = 32
+const GRID_GAP = 24
+/** Room inside the unlinked frame: its padding and the label above the first row. */
+const FRAME_PADDING = 16
+const FRAME_LABEL = 28
+
+/**
+ * Linked agents run left to right by who may ask whom; #1065 — unlinked
+ * agents sit in a grid under them instead of stacking in the first column.
+ * Positions are each circle's top-left corner.
+ */
+export function layoutAgentPositions(agents: readonly Pick<LinkAgent, 'id'>[], links: readonly AgentLink[]) {
+  const counts = outgoingCounts(agents, links), unlinked = unlinkedAgentIds(agents, links)
+  const at = new Map<string, { x: number; y: number }>()
+  let width = 0, bottom = 0
+  if (unlinked.size < agents.length) {
+    const graph = new dagre.graphlib.Graph()
+    graph.setGraph({ rankdir: 'LR', nodesep: 48, ranksep: 96, marginx: LAYOUT_MARGIN, marginy: LAYOUT_MARGIN })
+    graph.setDefaultEdgeLabel(() => ({}))
+    // Lay out the circle with its name under it so names never overlap a neighbour.
+    for (const a of agents) if (!unlinked.has(a.id)) graph.setNode(a.id, agentNodeBox(counts.get(a.id) ?? 0))
+    for (const l of links) if (graph.hasNode(l.from_agent_id) && graph.hasNode(l.to_agent_id)) graph.setEdge(l.from_agent_id, l.to_agent_id)
+    dagre.layout(graph)
+    for (const id of graph.nodes()) {
+      const n = counts.get(id) ?? 0, box = graph.node(id), size = agentNodeBox(n)
+      at.set(id, { x: box.x - agentNodeDiameter(n) / 2, y: box.y - size.height / 2 })
+      bottom = Math.max(bottom, box.y + size.height / 2)
+    }
+    width = graph.graph().width ?? 0
+  }
+  const rest = agents.filter(a => unlinked.has(a.id))
+  if (!rest.length) return at
+  const box = agentNodeBox(0), d = agentNodeDiameter(0)
+  const cellWidth = box.width + GRID_GAP, cellHeight = box.height + GRID_GAP
+  const columns = Math.min(rest.length, at.size
+    ? Math.max(3, Math.floor((width - 2 * LAYOUT_MARGIN + GRID_GAP) / cellWidth))
+    : Math.ceil(Math.sqrt(rest.length)))
+  const top = at.size ? bottom + LAYOUT_MARGIN + FRAME_LABEL + FRAME_PADDING : LAYOUT_MARGIN
+  rest.forEach((a, i) => at.set(a.id, {
+    x: LAYOUT_MARGIN + (i % columns) * cellWidth + (box.width - d) / 2,
+    y: top + Math.floor(i / columns) * cellHeight,
+  }))
+  return at
+}
+
+/**
+ * #1065 — the box drawn behind the unlinked agents where they are now, so
+ * an agent that gets a link leaves it. Only drawn beside linked agents.
+ */
+export function unlinkedFrame(nodes: readonly { id: string; position: { x: number; y: number } }[], unlinked: ReadonlySet<string>) {
+  const inside = nodes.filter(n => unlinked.has(n.id))
+  if (!inside.length || inside.length === nodes.length) return null
+  const box = agentNodeBox(0), d = agentNodeDiameter(0)
+  const left = Math.min(...inside.map(n => n.position.x + d / 2 - box.width / 2)) - FRAME_PADDING
+  const right = Math.max(...inside.map(n => n.position.x + d / 2 + box.width / 2)) + FRAME_PADDING
+  const top = Math.min(...inside.map(n => n.position.y)) - FRAME_PADDING - FRAME_LABEL
+  const bottom = Math.max(...inside.map(n => n.position.y + box.height)) + FRAME_PADDING
+  return { x: left, y: top, width: right - left, height: bottom - top, count: inside.length }
 }
 
 /** #1023 — an agent-to-agent question running now in a room the person can open. */
