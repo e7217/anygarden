@@ -8,7 +8,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import './agentLinks.css'
-import { Clock3, LayoutGrid, Maximize2 } from 'lucide-react'
+import { CircleAlert, Clock3, LayoutGrid, Maximize2 } from 'lucide-react'
 import type { MessageKey } from '@/i18n/messages'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n/LocaleProvider'
@@ -87,7 +87,7 @@ const LinkAgentNode = memo(function LinkAgentNode({ id, data, selected }: NodePr
     <span className="agent-link-node__icon" aria-hidden="true"><EngineGlyph engine={data.engine ?? undefined} size={Math.round(data.diameter / 2)} /></span>
     <span className="agent-link-node__name">{data.name}</span>
     {data.alert && <span className={`agent-link-alert is-${data.alert}`} aria-hidden="true">
-      {data.alert === 'issue' ? '!' : data.alert === 'waiting' ? <Clock3 strokeWidth={3} /> : null}
+      {data.alert === 'issue' ? <CircleAlert strokeWidth={2.5} /> : data.alert === 'waiting' ? <Clock3 strokeWidth={2.5} /> : null}
     </span>}
     {data.queued > 0 && <span className="agent-link-queue" aria-hidden="true">{data.queued}</span>}
     <NodeToolbar isVisible={hovered || selected} position={Position.Top} offset={10}>
@@ -293,7 +293,7 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
       return { id: l.id, source: l.from_agent_id, target: l.to_agent_id, type: 'link', animated: live, data: { live },
         selected: selection?.kind === 'link' && selection.id === l.id, focusable: true,
         ariaLabel: t(live ? 'agentLinks.linkLabelActive' : 'agentLinks.linkLabel', { from: names.get(l.from_agent_id) ?? '?', to: names.get(l.to_agent_id) ?? '?' }),
-        className: [emphasized && 'is-emphasized', live && 'is-active'].filter(Boolean).join(' ') || undefined,
+        className: [emphasized && 'is-emphasized', live && 'is-active', selection && !emphasized && !live && 'is-dimmed'].filter(Boolean).join(' ') || undefined,
         style: { stroke: color } }
     })
     // A question between room members needs no link; draw it dashed while it runs.

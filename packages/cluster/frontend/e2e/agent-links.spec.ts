@@ -386,7 +386,7 @@ test.describe('agent links', () => {
     await expect(edge.locator('.agent-link-edge-busy circle').first()).toHaveCSS('animation-name', 'none')
   })
 
-  test('[COL-19] an answering agent wears a comet; the selected one wears the slow gradient instead', async ({ page }) => {
+  test('[COL-19] an answering agent wears a comet; the selected one wears the turning gradient instead', async ({ page }) => {
     await stubWebSocket(page)
     await stubApi(page, [])
     await page.route('**/api/v1/turns/active', route => fulfillJson(route, 200, [{ room_id: ROOM_ID, agent_ids: ['a-dev'] }]))
@@ -403,7 +403,9 @@ test.describe('agent links', () => {
     await circle.click()
     await expect(sec.locator('.agent-link-node__aurora')).toHaveClass(/is-select/)
     await expect(circle).toHaveCSS('border-color', border)
-    await expect(sec.locator('.agent-link-node__aurora > .agent-link-node__aurora-arc')).toHaveCSS('animation-duration', '6s')
+    await expect(sec.locator('.agent-link-node__aurora > .agent-link-node__aurora-arc')).toHaveCSS('animation-duration', '3s')
+    // A link off the picked agent's paths steps back.
+    await expect(page.getByTestId('rf__edge-l-1')).toHaveClass(/is-dimmed/)
     await expect(dev.locator('.agent-link-node__aurora')).toHaveClass(/is-busy/)
 
     // One ring per circle: picking the answering agent swaps its comet for the gradient; the card still says it answers.
@@ -414,6 +416,7 @@ test.describe('agent links', () => {
     await expect(sec.locator('.agent-link-node__aurora')).toHaveCount(0)
     // Its paths are drawn in ink; teal stays for a question running now.
     await expect(page.getByTestId('rf__edge-l-1').locator('.react-flow__edge-path')).toHaveAttribute('style', /var\(--color-foreground\)/)
+    await expect(page.getByTestId('rf__edge-l-1')).not.toHaveClass(/is-dimmed/)
 
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await expect(dev.locator('.agent-link-node__aurora > .agent-link-node__aurora-arc')).toHaveCSS('animation-name', 'none')
