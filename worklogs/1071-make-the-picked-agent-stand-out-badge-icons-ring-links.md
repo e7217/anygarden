@@ -3,7 +3,7 @@
 - Commit: `38e3c1a` (38e3c1a7076cbfc266be982f875c669070cc6f9c)
 - Author: Changyong Um
 - Date: 2026-12-03T23:58:04+09:00
-- PR: #1071
+- PR: #1072 (issue #1071)
 
 ## Situation
 
