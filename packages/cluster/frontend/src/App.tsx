@@ -7,6 +7,7 @@ import { RightSidebarLayoutProvider } from '@/hooks/useRightSidebarLayout'
 import LoginPage from '@/pages/LoginPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import { useLocale } from '@/i18n/LocaleProvider'
+import MasterChatSlot from '@/components/master-chat/MasterChatSlot'
 
 // Chat and guest shells pull in react-markdown, remark-gfm, anser and
 // @dnd-kit; keeping them out of the entry chunk lets /login paint first.
@@ -139,6 +140,8 @@ export default function App() {
                 /__preview/federation in production) used to render blank. */}
             <Route path="*" element={<NotFoundPage />} />
             </Routes>
+            {/* #1073 — outside <Routes> so moving between pages keeps it. */}
+            <MasterChatSlot />
           </RightSidebarLayoutProvider>
         </SidebarLayoutProvider>
       </RoomsProvider>

@@ -19,5 +19,6 @@ import { apiKeysKo } from '../catalogs/apiKeys?locale=ko'
 import { usersKo } from '../catalogs/users?locale=ko'
 import { agentLinksKo } from '../catalogs/agentLinks?locale=ko'
 import { peerChainsKo } from '../catalogs/peerChains?locale=ko'
+import { masterChatKo } from '../catalogs/masterChat?locale=ko'
 
-export const ko: Record<MessageKey, string> = { ...agentSetupKo, ...coreKo, ...chatKo, ...adminKo, ...guestKo, ...federationKo, ...roomsKo, ...workflowsKo, ...inboxKo, ...projectExecutionsKo, ...taskRecoveryKo, ...budgetsKo, ...campaignsKo, ...apiKeysKo, ...usersKo, ...agentLinksKo, ...peerChainsKo }
+export const ko: Record<MessageKey, string> = { ...agentSetupKo, ...coreKo, ...chatKo, ...adminKo, ...guestKo, ...federationKo, ...roomsKo, ...workflowsKo, ...inboxKo, ...projectExecutionsKo, ...taskRecoveryKo, ...budgetsKo, ...campaignsKo, ...apiKeysKo, ...usersKo, ...agentLinksKo, ...peerChainsKo, ...masterChatKo }
