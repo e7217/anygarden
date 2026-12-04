@@ -43,6 +43,7 @@ from anygarden.engines.validation import (
     removed_engine_error,
 )
 from anygarden.rooms.authorization import Capability, require_capability
+from anygarden.rooms.dms import create_dm_room
 from anygarden.rooms.membership import ensure_agent_in_room
 from anygarden.rooms.roster import (
     broadcast_roster,
@@ -2011,33 +2012,11 @@ async def create_agent_dm(
         )
         dm_name = f"DM: {agent.name} #{len(existing) + 1}"
 
-    room = Room(
-        project_id=None,
-        name=dm_name,
-        is_dm=True,
-        representative_agent_id=agent_id,
+    # #1073 — shared with the master chat, which makes the same DM for
+    # users who cannot call this admin-only route.
+    room = await create_dm_room(
+        db, request, user_id=identity.id, agent_id=agent_id, name=dm_name
     )
-    db.add(room)
-    await db.flush()
-    db.add(Participant(room_id=room.id, user_id=identity.id, role="owner"))
-    await db.flush()
-
-    # Register the agent as a participant via the shared helper so the
-    # JoinRoomOut frame fires (same invariant ``create_agent`` relies
-    # on — the helper adds the row idempotently).
-    manager = getattr(request.app.state, "connection_manager", None)
-    await ensure_agent_in_room(
-        db,
-        manager,
-        room_id=room.id,
-        agent_id=agent_id,
-        role="member",
-    )
-
-    # Re-dispatch lifecycle so the machine picks up the new room.
-    lifecycle = getattr(request.app.state, "agent_lifecycle", None)
-    if lifecycle is not None:
-        await lifecycle.on_room_added(agent_id)
 
     await db.commit()
     await db.refresh(room)

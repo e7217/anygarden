@@ -582,6 +582,11 @@ code, pre, kbd, samp {
   animation: dialog-enter 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* ROOM-17 (#1073) — the master chat panel rises from its launcher. */
+.master-chat-panel {
+  animation: dialog-enter 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 /* MSG-09 (#912) — an agent is answering. The three dots step in turn;
    the presence pulse grows out past the dot's halo and fades. Under
    reduced motion both breathe in place instead (#921). */
@@ -638,7 +643,8 @@ code, pre, kbd, samp {
     transition-duration: 100ms;
   }
 
-  .dialog-content[data-state="open"] {
+  .dialog-content[data-state="open"],
+  .master-chat-panel {
     animation: dialog-fade-in 100ms ease-out;
   }
 

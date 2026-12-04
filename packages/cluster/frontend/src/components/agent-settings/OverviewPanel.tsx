@@ -29,6 +29,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { Copy, Check, AlertCircle } from 'lucide-react'
 import { EntityAvatar, type AvatarKind } from '@/components/EntityAvatar'
+import MasterDesignation from '@/components/agent-settings/MasterDesignation'
 import PresenceDot from '@/components/PresenceDot'
 import { agentStatusLabel, deriveAgentOnline } from '@/lib/agent-liveness'
 import type { Agent, EngineCatalog } from '@/hooks/useAgents'
@@ -673,6 +674,9 @@ export default function OverviewPanel({ agent, updateAgent, fetchEngineCatalog, 
             </div>
           </div>
         </dd>
+
+        {/* #1073 — the admin-chosen agent users reach from any page. */}
+        <MasterDesignation agent={agent} updateAgent={updateAgent} />
 
         <dt className="text-[var(--color-foreground-muted)]">{t('admin.overview.state')}</dt>
         <dd className="flex items-center gap-2">

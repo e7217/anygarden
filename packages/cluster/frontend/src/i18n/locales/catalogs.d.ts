@@ -19,6 +19,7 @@ declare module '*?locale=en' {
   export const usersEn: typeof import('../catalogs/users').usersEn
   export const agentLinksEn: typeof import('../catalogs/agentLinks').agentLinksEn
   export const peerChainsEn: typeof import('../catalogs/peerChains').peerChainsEn
+  export const masterChatEn: typeof import('../catalogs/masterChat').masterChatEn
 }
 declare module '*?locale=ko' {
   export const agentSetupKo: typeof import('../catalogs/agentSetup').agentSetupKo
@@ -38,4 +39,5 @@ declare module '*?locale=ko' {
   export const usersKo: typeof import('../catalogs/users').usersKo
   export const agentLinksKo: typeof import('../catalogs/agentLinks').agentLinksKo
   export const peerChainsKo: typeof import('../catalogs/peerChains').peerChainsKo
+  export const masterChatKo: typeof import('../catalogs/masterChat').masterChatKo
 }

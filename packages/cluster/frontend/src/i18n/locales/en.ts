@@ -18,5 +18,6 @@ import { apiKeysEn } from '../catalogs/apiKeys?locale=en'
 import { usersEn } from '../catalogs/users?locale=en'
 import { agentLinksEn } from '../catalogs/agentLinks?locale=en'
 import { peerChainsEn } from '../catalogs/peerChains?locale=en'
+import { masterChatEn } from '../catalogs/masterChat?locale=en'
 
-export const en = { ...agentSetupEn, ...coreEn, ...chatEn, ...adminEn, ...guestEn, ...federationEn, ...roomsEn, ...workflowsEn, ...inboxEn, ...projectExecutionsEn, ...taskRecoveryEn, ...budgetsEn, ...campaignsEn, ...apiKeysEn, ...usersEn, ...agentLinksEn, ...peerChainsEn } as const
+export const en = { ...agentSetupEn, ...coreEn, ...chatEn, ...adminEn, ...guestEn, ...federationEn, ...roomsEn, ...workflowsEn, ...inboxEn, ...projectExecutionsEn, ...taskRecoveryEn, ...budgetsEn, ...campaignsEn, ...apiKeysEn, ...usersEn, ...agentLinksEn, ...peerChainsEn, ...masterChatEn } as const
