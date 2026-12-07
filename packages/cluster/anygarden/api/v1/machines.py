@@ -81,6 +81,40 @@ class MachineCreateOut(MachineOut):
     machine_token: str
 
 
+# ── Helpers ──────────────────────────────────────────────────────────
+
+
+async def create_machine_with_token(
+    db: AsyncSession,
+    *,
+    owner_user_id: str,
+    name: str,
+    description: Optional[str] = None,
+    labels: Optional[dict] = None,
+) -> tuple[Machine, str]:
+    """Create a machine and its token; return the plaintext token once.
+
+    Shared by the web registration and LAN pairing approval (#1081).
+    """
+    machine = Machine(
+        name=name,
+        # hostname is daemon-detected on register; start empty (issue #523).
+        hostname="",
+        description=description,
+        owner_user_id=owner_user_id,
+        labels=labels,
+    )
+    db.add(machine)
+    await db.flush()
+
+    plaintext = generate_machine_token()
+    hashed, hint = hash_machine_token(plaintext)
+    db.add(MachineToken(machine_id=machine.id, token_hash=hashed, lookup_hint=hint))
+    await db.commit()
+    await db.refresh(machine)
+    return machine, plaintext
+
+
 # ── Endpoints ────────────────────────────────────────────────────────
 
 
@@ -100,28 +134,13 @@ async def register_machine(
             message="Only users can register machines",
         )
 
-    machine = Machine(
-        name=body.name,
-        # hostname is daemon-detected on register; start empty (issue #523).
-        hostname="",
-        description=body.description,
+    machine, plaintext = await create_machine_with_token(
+        db,
         owner_user_id=identity.id,
+        name=body.name,
+        description=body.description,
         labels=body.labels,
     )
-    db.add(machine)
-    await db.flush()
-
-    # Generate and store token
-    plaintext = generate_machine_token()
-    hashed, hint = hash_machine_token(plaintext)
-    token_record = MachineToken(
-        machine_id=machine.id,
-        token_hash=hashed,
-        lookup_hint=hint,
-    )
-    db.add(token_record)
-    await db.commit()
-    await db.refresh(machine)
 
     # Build from the ORM row (from_attributes) so new MachineOut fields are
     # picked up automatically instead of being enumerated here (issue #523).

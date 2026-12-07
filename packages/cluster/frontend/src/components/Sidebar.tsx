@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef, type CSSProperties, 
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useSystemVersion, useUpdateStatus } from '@/hooks/useSystemVersion'
+import { BADGE_POLL_MS, useMachinePairing } from '@/hooks/useMachinePairing'
 import { useAgents, type Agent } from '@/hooks/useAgents'
 import { useRooms, type Room } from '@/hooks/useRooms'
 import { useSidebarLayout } from '@/hooks/useSidebarLayout'
@@ -205,6 +206,9 @@ export default function Sidebar({
   const serverVersion = useSystemVersion()
   const { updates } = useUpdateStatus(isAdmin)
   const updateAvailable = updates.some((u) => u.update_available)
+  // #1081 — admins see when a LAN machine asks to connect.
+  const { requests: pairingRequests } = useMachinePairing(isAdmin, { pollMs: BADGE_POLL_MS })
+  const pairingWaiting = pairingRequests.filter((r) => !r.approved).length
 
   // Edit dialog state lives at the sidebar root (not inside
   // ``SidebarRoomMenu``) so closing the menu doesn't unmount the
@@ -967,6 +971,7 @@ export default function Sidebar({
             <SidebarAdminMenu
               pathname={location.pathname}
               updateAvailable={updateAvailable}
+              pairingWaiting={pairingWaiting}
               onGo={go}
             />
           )}

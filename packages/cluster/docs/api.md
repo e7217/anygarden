@@ -155,6 +155,13 @@ must not be used as a machine identifier.
 | `NODE_UPDATE_NO_TARGET` | 409 | node web update with no version given and no cached newer release |
 | `NODE_UPDATE_REJECTED` | 409 | node web update to an invalid or not-newer version |
 | `NODE_UPDATE_BUSY` | 409 | node web update while one is installing or restarting |
+| `PAIRING_DISABLED` | 404 | machine-facing pairing call while an admin has pairing off |
+| `PAIRING_REQUEST_NOT_FOUND` | 404 | unknown or expired pairing request, or no waiting request shows the code |
+| `PAIRING_LIMIT_EXCEEDED` | 429 | too many pairing requests from one address or in total |
+| `PAIRING_INVALID_STATE` | 409 | pairing step out of order, or a reveal that breaks the commitment |
+| `PAIRING_CODE_AMBIGUOUS` | 409 | approve-by-code matches several waiting requests |
+| `PAIRING_INVALID_VALUE` | 422 | malformed pairing key, commitment or nonce |
+| `PAIRING_PROTOCOL_UNSUPPORTED` | 400 | machine speaks a pairing protocol this server does not |
 | `TASK_ASSIGNEE_NOT_IN_ROOM` | 400 | assignee is absent from the task room |
 | `TASK_ROOM_NOT_FOUND` | 404 | task creation for a missing room |
 | `TASK_SOURCE_MESSAGE_NOT_FOUND` | 404 | message-to-task conversion with no same-room source |

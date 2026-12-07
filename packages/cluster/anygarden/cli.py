@@ -628,6 +628,12 @@ def stop_local_node(data_dir: Path, timeout: float) -> None:
     click.echo("AnyGarden node stopped; local process cleanup confirmed")
 
 
+# #1081 — approve LAN machine pairing from a terminal (HTTP client only).
+from anygarden.pairing_cli import pairing_group  # noqa: E402
+
+dispatch.add_command(pairing_group)
+
+
 @dispatch.group(name="federation")
 def federation_group() -> None:
     """Federation (peer) setup for an integrated node."""

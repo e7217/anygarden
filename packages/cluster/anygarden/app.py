@@ -15,6 +15,7 @@ from sqlalchemy import select, text
 from anygarden.api.v1.agents import router as agents_api_router
 from anygarden.api.v1.budgets import router as budgets_router
 from anygarden.api.v1.users import router as admin_users_router
+from anygarden.api.v1.machine_pairing import router as machine_pairing_router
 from anygarden.master_chat.router import router as master_chat_router
 from anygarden.api.v1.campaigns import router as campaigns_router
 from anygarden.workspace.router import drafts_router as workspace_drafts_router
@@ -702,10 +703,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             app.state.peer_listener = listener
         if getattr(app.state, "peer_service", None) is not None:
             leaf_renewal = asyncio.create_task(_renew_peer_leaf_periodically(app))
+        await _start_pairing_advertising(app)
         yield
     finally:
         if leaf_renewal is not None:
             leaf_renewal.cancel()
+        await _stop_pairing_advertising(app)
         try:
             try:
                 try:
@@ -725,6 +728,34 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             if owner is not None:
                 owner.release(clean=clean)
                 app.state.node_shutdown_complete = clean
+
+
+async def _start_pairing_advertising(app: FastAPI) -> None:
+    """#1081 — advertise on the LAN if an admin left machine pairing on."""
+    from anygarden.machine_pairing.advertiser import sync_advertising
+    from anygarden.machine_pairing.settings import pairing_enabled
+
+    try:
+        async with app.state.session_factory() as db:
+            enabled = await pairing_enabled(db)
+        if enabled:
+            await sync_advertising(app, True)
+    except Exception:  # Advertising is a convenience; never block startup.
+        import structlog
+
+        structlog.get_logger().warning("machine_pairing.advertise_start_failed", exc_info=True)
+
+
+async def _stop_pairing_advertising(app: FastAPI) -> None:
+    advertiser = getattr(app.state, "machine_pairing_advertiser", None)
+    if advertiser is None:
+        return
+    try:
+        await asyncio.wait_for(advertiser.stop(), timeout=3)
+    except Exception:
+        import structlog
+
+        structlog.get_logger().warning("machine_pairing.advertise_stop_failed", exc_info=True)
 
 
 # #843: how often a node with a root layout checks whether its TLS leaf is due
@@ -2062,6 +2093,7 @@ def create_app(
     app.include_router(budgets_router)
     app.include_router(admin_users_router)
     app.include_router(master_chat_router)
+    app.include_router(machine_pairing_router)
 
     # #420 — expose the Prometheus metrics defined in
     # ``observability.metrics`` (previously defined but never scrapeable

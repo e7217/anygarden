@@ -158,7 +158,13 @@ def test_machine_task_call_sites_match_public_error_registry() -> None:
     """Adding a migrated error requires an explicit snapshot and registry entry."""
     api_dir = Path(__file__).parents[1] / "anygarden" / "api" / "v1"
     observed: set[tuple[str, int]] = set()
-    for filename in ("machines.py", "tasks.py", "system.py", "campaigns.py"):
+    for filename in (
+        "machines.py",
+        "tasks.py",
+        "system.py",
+        "campaigns.py",
+        "machine_pairing.py",
+    ):
         tree = ast.parse((api_dir / filename).read_text())
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
@@ -181,6 +187,14 @@ def test_machine_task_call_sites_match_public_error_registry() -> None:
         ("NODE_UPDATE_NO_TARGET", 409),
         ("NODE_UPDATE_REJECTED", 409),
         ("NODE_UPDATE_UNAVAILABLE", 409),
+        # #1081 — LAN machine pairing (messages carry the service's reason).
+        ("PAIRING_CODE_AMBIGUOUS", 409),
+        ("PAIRING_DISABLED", 404),
+        ("PAIRING_INVALID_STATE", 409),
+        ("PAIRING_INVALID_VALUE", 422),
+        ("PAIRING_LIMIT_EXCEEDED", 429),
+        ("PAIRING_PROTOCOL_UNSUPPORTED", 400),
+        ("PAIRING_REQUEST_NOT_FOUND", 404),
     }
     assert {code for code, _status in observed} == set(PUBLIC_ERROR_CODES)
     assert observed == snapshotted
