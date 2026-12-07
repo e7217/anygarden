@@ -5,6 +5,7 @@ import '@testing-library/jest-dom/vitest'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { apiFetch } from '@/lib/api'
+import { AGENT_ACTION_EVENT, type AgentActionDetail } from '@/lib/agentActions'
 
 vi.mock('@/lib/api', () => ({ apiFetch: vi.fn() }))
 const authMock = vi.hoisted(() => ({ user: { id: 'u', is_admin: true } }))
@@ -23,8 +24,9 @@ vi.mock('@/components/PageShell', () => ({
   default: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }))
 vi.mock('@/components/agent-links/AgentLinksCanvas', () => ({
-  default: ({ agents, onSelect, onConnect, activity, activeEdges, alerts, focusAgent, leadingActions, summary }: {
+  default: ({ agents, onSelect, onConnect, onOpenSettings, activity, activeEdges, alerts, focusAgent, leadingActions, summary }: {
     agents: { id: string; name: string }[]
+    onOpenSettings?: (agentId: string) => void
     leadingActions?: ReactNode
     summary?: ReactNode
     onSelect: (selection: { kind: 'agent'; id: string } | null) => void
@@ -41,6 +43,9 @@ vi.mock('@/components/agent-links/AgentLinksCanvas', () => ({
         <button key={agent.id} type="button" onClick={() => onSelect({ kind: 'agent', id: agent.id })}>
           select {agent.name}
         </button>
+      ))}
+      {onOpenSettings && agents.map(agent => (
+        <button key={agent.id} type="button" onClick={() => onOpenSettings(agent.id)}>settings {agent.name}</button>
       ))}
       <p data-testid="canvas-activity">
         {agents.map(agent => `${agent.id}:${activity?.get(agent.id)?.state ?? '-'}`).join(' ')}
@@ -205,10 +210,32 @@ describe('AgentLinksPage', () => {
   it('[COL-20] hands each agent\'s alerts to the map', async () => {
     serve({
       graph: { agents, links: [] },
-      alerts: [{ agent_id: 'coder', failed_tasks: [], failed_tasks_count: 0, failed_rooms: [], waiting: [], waiting_count: 0, unread_rooms: [], queued_tasks: 2 }],
+      alerts: [{ agent_id: 'coder', failed_rooms: [], waiting: [], waiting_count: 0, unread_rooms: [], queued_tasks: 2 }],
     })
     renderPage()
     await waitFor(() => expect(screen.getByTestId('canvas-alerts')).toHaveTextContent('coder:2'))
+  })
+
+  it('[COL-23] an admin opens an agent\'s settings from the map through the sidebar', async () => {
+    serve({ graph: { agents, links: [] } })
+    const seen: AgentActionDetail[] = []
+    const onAction = (e: Event) => seen.push((e as CustomEvent<AgentActionDetail>).detail)
+    window.addEventListener(AGENT_ACTION_EVENT, onAction)
+    try {
+      renderPage()
+      fireEvent.click(await screen.findByRole('button', { name: 'settings Coder' }))
+      expect(seen).toEqual([{ agentId: 'coder', action: 'settings' }])
+    } finally {
+      window.removeEventListener(AGENT_ACTION_EVENT, onAction)
+    }
+  })
+
+  it('[COL-23] offers no settings to someone who is not an admin', async () => {
+    authMock.user = { id: 'u', is_admin: false }
+    serve({ graph: { agents, links: [] } })
+    renderPage()
+    expect(await screen.findByRole('button', { name: 'select Coder' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'settings Coder' })).not.toBeInTheDocument()
   })
 
   it('[COL-19] marks who is answering and who cannot, and the running questions', async () => {

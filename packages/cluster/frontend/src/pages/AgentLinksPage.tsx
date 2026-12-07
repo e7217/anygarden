@@ -21,6 +21,7 @@ import { useProjectInbox } from '@/hooks/useProjectInbox'
 import { RIGHT_RAIL_WIDTH } from '@/hooks/useRightSidebarLayout'
 import { useRooms } from '@/hooks/useRooms'
 import { useLocale } from '@/i18n/LocaleProvider'
+import { requestAgentAction } from '@/lib/agentActions'
 import { agentActivity, findCycles, reachableFrom, type AgentLink, type LinkAgent } from '@/lib/agentLinks'
 
 /** Keeps a React Flow crash from blanking the whole SPA (as on Topology). */
@@ -127,6 +128,8 @@ export default function AgentLinksPage() {
   )
   const openRoom = useCallback((id: string) => navigate(`/rooms/${id}`), [navigate])
   const openHref = useCallback((href: string) => navigate(href), [navigate])
+  // #1077 — the sidebar owns the agent settings dialog; ask it to open, as a chat sender's menu does.
+  const openSettings = useCallback((agentId: string) => requestAgentAction(agentId, 'settings'), [])
 
   // Drop a selection whose agent or link disappeared (deleted, refetched).
   useEffect(() => {
@@ -222,6 +225,7 @@ export default function AgentLinksPage() {
               onOpenRoom={openRoom}
               alerts={alerts}
               onOpenHref={openHref}
+              onOpenSettings={user?.is_admin ? openSettings : undefined}
               focusAgent={focusAgent}
               summary={<AgentOverviewChips needsYou={needsYou} running={running} activeEdges={activeEdges} roomsWithNews={roomsWithNews} nameOf={nameOf} />}
               leadingActions={

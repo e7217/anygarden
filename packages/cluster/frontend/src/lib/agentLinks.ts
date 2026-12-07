@@ -329,8 +329,6 @@ export interface AgentWaitingItem {
 /** #1032 — what needs the person, per agent, across the rooms they can open. */
 export interface AgentAlerts {
   agent_id: string
-  failed_tasks: { id: string; title: string; room_id: string }[]
-  failed_tasks_count: number
   failed_rooms: string[]
   waiting: AgentWaitingItem[]
   waiting_count: number
@@ -350,7 +348,7 @@ export type AgentAlertKind = 'issue' | 'waiting' | 'unread'
 /** The one alert the circle shows: a problem, then a request waiting on you, then an unread answer. */
 export function topAlert(alerts: AgentAlerts | undefined): AgentAlertKind | null {
   if (!alerts) return null
-  if (alerts.failed_tasks_count > 0 || alerts.failed_rooms.length > 0) return 'issue'
+  if (alerts.failed_rooms.length > 0) return 'issue'
   if (alerts.waiting_count > 0) return 'waiting'
   if (alerts.unread_rooms.length > 0) return 'unread'
   return null

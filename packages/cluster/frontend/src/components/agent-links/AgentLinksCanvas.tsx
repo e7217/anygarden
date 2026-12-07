@@ -8,7 +8,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import './agentLinks.css'
-import { CircleAlert, Clock3, LayoutGrid, Maximize2 } from 'lucide-react'
+import { CircleAlert, Clock3, LayoutGrid, Maximize2, Settings } from 'lucide-react'
 import type { MessageKey } from '@/i18n/messages'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n/LocaleProvider'
@@ -33,6 +33,8 @@ interface Props {
   /** COL-20 — what needs the person, per agent id. */
   alerts?: ReadonlyMap<string, AgentAlerts>
   onOpenHref?: (href: string) => void
+  /** #1077 — admins open an agent's settings from its circle. */
+  onOpenSettings?: (agentId: string) => void
   /** #1035 — bring this agent into view; a new ``seq`` moves the map again. */
   focusAgent?: { id: string; seq: number } | null
   /** #1067 — the overview's counts at the top left, opposite the tools. */
@@ -51,6 +53,8 @@ interface AgentNodeData extends Record<string, unknown> {
   queued: number
   alertLines: AlertLine[]
   onOpenHref?: (href: string) => void
+  onOpenSettings?: (agentId: string) => void
+  settingsLabel: string
 }
 interface AlertLine { key: string; kind: AgentAlertKind | 'queued'; text: string; roomId?: string | null; href?: string | null }
 const ALERT_LABELS: Record<AgentAlertKind, MessageKey> = {
@@ -90,6 +94,9 @@ const LinkAgentNode = memo(function LinkAgentNode({ id, data, selected }: NodePr
       {data.alert === 'issue' ? <CircleAlert strokeWidth={2.5} /> : data.alert === 'waiting' ? <Clock3 strokeWidth={2.5} /> : null}
     </span>}
     {data.queued > 0 && <span className="agent-link-queue" aria-hidden="true">{data.queued}</span>}
+    {/* #1077 — top left, the one free spot on the circle; it shows on hover, selection or focus. */}
+    {data.onOpenSettings && <button type="button" className="agent-link-settings nodrag nopan" aria-label={data.settingsLabel} title={data.settingsLabel}
+      onClick={event => { event.stopPropagation(); data.onOpenSettings!(id) }}><Settings aria-hidden="true" /></button>}
     <NodeToolbar isVisible={hovered || selected} position={Position.Top} offset={10}>
       <div className="agent-link-card nodrag nopan" data-testid={`agent-link-card-${id}`}>
         <span className="agent-link-card__name">{data.name}</span>
@@ -152,8 +159,6 @@ function alertLinesFor(alerts: AgentAlerts, room: (id: string) => string, t: Tra
   const more = (key: string, kind: AlertLine['kind'], shown: number, total: number) => {
     if (total > shown) lines.push({ key: `${key}:more`, kind, text: t('agentLinks.alert.more', { count: total - shown }) })
   }
-  for (const task of alerts.failed_tasks) lines.push({ key: `task:${task.id}`, kind: 'issue', text: t('agentLinks.alert.failedTask', { title: task.title }), roomId: task.room_id })
-  more('task', 'issue', alerts.failed_tasks.length, alerts.failed_tasks_count)
   for (const id of alerts.failed_rooms.slice(0, CARD_ROOMS)) lines.push({ key: `failed:${id}`, kind: 'issue', text: t('agentLinks.alert.failedRoom', { room: room(id) }), roomId: id })
   more('failed', 'issue', Math.min(CARD_ROOMS, alerts.failed_rooms.length), alerts.failed_rooms.length)
   for (const item of alerts.waiting) lines.push({ key: `wait:${item.id}`, kind: 'waiting', text: t('agentLinks.alert.waitingItem', { title: item.title }), roomId: item.room_id, href: item.href })
@@ -163,7 +168,7 @@ function alertLinesFor(alerts: AgentAlerts, room: (id: string) => string, t: Tra
   if (alerts.queued_tasks > 0) lines.push({ key: 'queued', kind: 'queued', text: t('agentLinks.alert.queued', { count: alerts.queued_tasks }) })
   return lines
 }
-function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, activity, activeEdges, roomName, onOpenRoom, alerts, onOpenHref, focusAgent, summary, leadingActions, actions }: Props) {
+function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, activity, activeEdges, roomName, onOpenRoom, alerts, onOpenHref, onOpenSettings, focusAgent, summary, leadingActions, actions }: Props) {
   const { t } = useLocale()
   const rf = useReactFlow()
   const { view, savePosition, saveViewport, reset } = useAgentLinkView(userId)
@@ -201,10 +206,11 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
         return { ...existing, id: a.id, type: 'agent', position: existing?.position ?? initialView.current.positions[a.id] ?? positions.get(a.id)!,
           style: { width: diameter, height: diameter }, data: { name: a.name, engine: a.engine ?? null, diameter, status: now.state, statusText,
             room: firstRoom ? { id: firstRoom, label } : null, onOpenRoom,
-            alert: topAlert(mine), queued: mine?.queued_tasks ?? 0, alertLines, onOpenHref } }
+            alert: topAlert(mine), queued: mine?.queued_tasks ?? 0, alertLines, onOpenHref,
+            onOpenSettings, settingsLabel: t('agentLinks.agentSettings', { name: a.name }) } }
       })
     })
-  }, [agents, counts, positions, setLocalNodes, activity, roomName, onOpenRoom, alerts, onOpenHref, t])
+  }, [agents, counts, positions, setLocalNodes, activity, roomName, onOpenRoom, alerts, onOpenHref, onOpenSettings, t])
   useEffect(() => {
     if (!initialized || restored.current) return
     restored.current = true
