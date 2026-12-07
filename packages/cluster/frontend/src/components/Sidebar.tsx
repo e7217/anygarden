@@ -1580,7 +1580,6 @@ function AgentDMListAdmin({
         startAgent={startAgent}
         fetchInstructionRevisions={fetchInstructionRevisions}
         restoreInstructionRevision={restoreInstructionRevision}
-        onRoomsChange={() => { fetchAgentDMs() }}
         onDelete={
           settingsAgent
             ? async () => {
