@@ -1,4 +1,4 @@
-"""CLI entry point: register, run, status, install-systemd-unit, update, bootstrap."""
+"""CLI entry point: register, connect, pair, run, status, install-systemd-unit, update, bootstrap."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import asyncio
 import getpass
 import hashlib
 import os
+import socket
 import subprocess
 import sys
 from collections.abc import Iterable, MutableMapping
@@ -17,6 +18,7 @@ import httpx
 import structlog
 
 from anygarden.machine import install_manifest
+from anygarden.machine import pairing_crypto as pc
 from anygarden.machine.agent_root_lock import AgentRootInUseError, AgentRootLock
 from anygarden.machine.config import (
     DATA_DIR_ENV,
@@ -28,10 +30,17 @@ from anygarden.machine.config import (
 )
 from anygarden.machine.daemon import MachineDaemon
 from anygarden.machine.detector import detect_engines
+from anygarden.machine.discovery import discover
 from anygarden.machine.link_code import (
     InvalidMachineConnection,
     check_machine_token,
     machine_ws_url,
+)
+from anygarden.machine.pairing_client import (
+    PairingClientError,
+    PairingResult,
+    PairingSession,
+    save_paired_connection,
 )
 from anygarden.machine.updater import run_update
 from anygarden.machine.workspace_registry import WorkspaceRegistry
@@ -296,6 +305,130 @@ def _data_dir_arg(paths: MachinePaths) -> str:
     return f" --data-dir {paths.data_dir}" if paths.data_dir else ""
 
 
+# ── LAN pairing (#1081) ──────────────────────────────────────────────
+
+PAIRING_POLL_SECONDS = 2.0
+
+
+def _stdin_is_tty() -> bool:
+    return sys.stdin.isatty()
+
+
+def _choose_server(server: str | None) -> str:
+    """The base URL to pair with: *server* as given, else one found on the LAN."""
+    if server:
+        try:
+            machine_ws_url(server, "probe")
+        except InvalidMachineConnection as exc:
+            raise click.BadParameter(str(exc), param_hint="--server") from exc
+        return server.strip().rstrip("/")
+    click.echo("Looking for anygarden servers on this network...")
+    found = asyncio.run(discover())
+    if not found:
+        raise click.ClickException(
+            "No anygarden server found on this network. An admin can turn on "
+            "pairing under Admin > Machines (or run `anygarden pairing enable`). "
+            "If the server is on another network, pass --server http://HOST:PORT."
+        )
+    if len(found) == 1:
+        only = found[0]
+        if not click.confirm(
+            f"Found {only.name} ({only.address}:{only.port}). Send a connection request?",
+            default=True,
+        ):
+            raise click.ClickException("Cancelled.")
+        return only.base_url
+    for index, item in enumerate(found, 1):
+        click.echo(f"  {index}. {item.name} ({item.address}:{item.port})")
+    choice = click.prompt("Server number", type=click.IntRange(1, len(found)))
+    return found[choice - 1].base_url
+
+
+async def _pair_with(base_url: str, name: str, hostname: str) -> PairingResult:
+    async with httpx.AsyncClient(timeout=10) as http:
+        session = PairingSession(http, base_url)
+        code = await session.begin(name=name, hostname=hostname)
+        try:
+            server = session.server_name or base_url
+            click.echo(f"\nConnection request sent to {server}.")
+            click.echo(f"\n    Confirmation code: {pc.format_code(code)}\n")
+            click.echo(
+                "Check that the server shows the same code: Admin > Machines in the "
+                "web UI, or `anygarden pairing list` on the server."
+            )
+            same = await asyncio.to_thread(
+                click.confirm, "Does the server show the same code?", default=False
+            )
+            if not same:
+                raise click.ClickException(
+                    "Cancelled: the code was not confirmed. Nothing was saved."
+                )
+            await session.confirm()
+            click.echo("Waiting for an admin to approve this machine... (Ctrl+C cancels)")
+            while True:
+                result = await session.poll()
+                if result is not None:
+                    return result
+                await asyncio.sleep(PAIRING_POLL_SECONDS)
+        except BaseException:
+            await session.cancel()
+            raise
+
+
+def _pair_and_save(
+    server: str | None, name: str, replace: bool, paths: MachinePaths
+) -> None:
+    try:
+        existing = MachineConfig.load(paths.config)
+    except Exception as exc:
+        raise click.ClickException(
+            "The saved machine configuration could not be read; repair it before pairing"
+        ) from exc
+    if existing.machine_id and not replace:
+        raise click.ClickException(
+            "A machine connection is already saved. Use --replace only if this "
+            "computer should replace that connection."
+        )
+    if not _stdin_is_tty():
+        raise click.ClickException(
+            "Pairing asks you to compare a code, so it needs an interactive terminal."
+        )
+    base_url = _choose_server(server)
+    hostname = socket.gethostname()
+    display_name = name.strip() or hostname
+    try:
+        result = asyncio.run(_pair_with(base_url, display_name, hostname))
+    except PairingClientError as exc:
+        raise click.ClickException(str(exc)) from exc
+    try:
+        save_paired_connection(result, base_url, display_name, paths)
+    except OSError as exc:
+        raise click.ClickException(
+            "Could not save the machine connection. Check local configuration directory permissions."
+        ) from exc
+    click.echo(f"Approved. Connection saved to {paths.config} and {paths.token} (private files).")
+
+
+@main.command()
+@click.option(
+    "--server",
+    default=None,
+    help="HTTP(S) URL of the server; without it, look for one on this network",
+)
+@click.option("--name", default="", help="Machine display name (default: hostname)")
+@click.option(
+    "--replace",
+    is_flag=True,
+    help="Replace a different connection saved for this OS account",
+)
+@_data_dir_option
+def pair(server: str | None, name: str, replace: bool, data_dir: Path | None) -> None:
+    """Connect to a server by comparing a code instead of copying a token."""
+    paths = _paths(data_dir)
+    _pair_and_save(server, name, replace, paths)
+    click.echo(f"Start or restart with: anygarden machine run{_data_dir_arg(paths)}")
+
+
 @main.command()
 @click.option(
     "--config",
@@ -346,6 +479,16 @@ def run(
     final_server = server or config.server_url
     final_token = token or file_token
 
+    # #1081 — nothing saved or given: pair on the spot when someone is at
+    # the terminal; a service manager still gets the error below.
+    # (``server_url`` has a default, so only explicit inputs count.)
+    if not (final_id or server or final_token or config_path) and _stdin_is_tty():
+        click.echo("This machine is not connected to a server yet.")
+        _pair_and_save(None, "", False, paths)
+        config = MachineConfig.load(paths.config)
+        final_id, final_server = config.machine_id, config.server_url
+        final_token = load_token(paths.token)
+
     # Build WS URL if HTTP URL given
     if final_server and final_server.startswith("http"):
         final_server = final_server.replace("https://", "wss://").replace(
@@ -357,7 +500,7 @@ def run(
 
     if not final_id:
         click.echo(
-            "Error: No machine_id. Run 'anygarden machine register' or pass --machine-id.",
+            "Error: No machine_id. Run 'anygarden machine pair' or pass --machine-id.",
             err=True,
         )
         sys.exit(1)

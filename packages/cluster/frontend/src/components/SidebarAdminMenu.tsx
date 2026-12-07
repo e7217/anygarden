@@ -8,6 +8,8 @@ import type { MessageKey } from '@/i18n/messages'
 interface SidebarAdminMenuProps {
   pathname: string
   updateAvailable: boolean
+  /** #1081 — LAN machines waiting for an admin's approval. */
+  pairingWaiting?: number
   onGo: (path: string) => void
 }
 
@@ -35,7 +37,7 @@ function ExperimentalNavBadge() {
   )
 }
 
-export default function SidebarAdminMenu({ pathname, updateAvailable, onGo }: SidebarAdminMenuProps) {
+export default function SidebarAdminMenu({ pathname, updateAvailable, pairingWaiting = 0, onGo }: SidebarAdminMenuProps) {
   const { t } = useLocale()
   const [open, setOpen] = useState(false)
   const menuId = useId()
@@ -69,7 +71,7 @@ export default function SidebarAdminMenu({ pathname, updateAvailable, onGo }: Si
       <button
         ref={triggerRef}
         type="button"
-        aria-label={updateAvailable ? t('navigation.adminUpdate') : t('navigation.adminSettings')}
+        aria-label={pairingWaiting > 0 ? t('navigation.adminPairing') : updateAvailable ? t('navigation.adminUpdate') : t('navigation.adminSettings')}
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         title={t('navigation.adminSettings')}
@@ -77,7 +79,7 @@ export default function SidebarAdminMenu({ pathname, updateAvailable, onGo }: Si
         className="relative flex h-[var(--control-icon-size)] w-[var(--control-icon-size)] items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-focus)]"
       >
         <Settings className="h-4 w-4" />
-        {updateAvailable && (
+        {(updateAvailable || pairingWaiting > 0) && (
           <span aria-hidden="true" className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full border border-[var(--color-surface-alt)] bg-[var(--color-brand)]" />
         )}
       </button>
@@ -114,7 +116,16 @@ export default function SidebarAdminMenu({ pathname, updateAvailable, onGo }: Si
               >
                 <Icon className="mr-2 h-4 w-4 shrink-0 text-[var(--color-foreground-subtle)]" />
                 <span className="min-w-0 truncate">{t(link.labelKey)}</span>
-                {link.path === '/admin/machines' && updateAvailable && (
+                {link.path === '/admin/machines' && pairingWaiting > 0 && (
+                  <span
+                    className="ml-auto rounded-full bg-[var(--color-warning-soft)] px-2 py-0.5 text-badge font-semibold text-[var(--color-foreground)] tabular-nums"
+                    title={t('navigation.pairingWaiting', { count: pairingWaiting })}
+                  >
+                    <span aria-hidden="true">{pairingWaiting}</span>
+                    <span className="sr-only">{t('navigation.pairingWaiting', { count: pairingWaiting })}</span>
+                  </span>
+                )}
+                {link.path === '/admin/machines' && updateAvailable && pairingWaiting === 0 && (
                   <span className="ml-auto rounded-full bg-[var(--color-brand-tint-bg)] px-2 py-0.5 text-badge font-semibold text-[var(--color-brand-tint-text)]" title={t('navigation.updateAvailable')}>
                     {t('navigation.update')}
                   </span>

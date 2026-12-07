@@ -5,7 +5,13 @@ from __future__ import annotations
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from anygarden.auth.api_key import API_KEY_PREFIX, SCOPE_READ, SCOPE_WRITE, scope_allows
+from anygarden.auth.api_key import (
+    API_KEY_PREFIX,
+    SCOPE_ADMIN,
+    SCOPE_READ,
+    SCOPE_WRITE,
+    scope_allows,
+)
 from anygarden.auth.dependencies import Identity, get_identity
 from anygarden.auth.limiter import FailureLimiter
 from anygarden.rooms.authorization import room_authorization_session
@@ -129,6 +135,24 @@ async def get_admin_identity(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin access required",
+        )
+    return identity
+
+
+async def get_infra_admin_identity(
+    identity: Identity = Depends(get_admin_identity),
+) -> Identity:
+    """An admin whose API key, if any, carries the ``admin`` scope (#1081).
+
+    For actions that create infrastructure credentials (approving a machine
+    pairing), a ``write`` key of an admin account is not enough.
+    """
+    if identity.api_key_scope is not None and not scope_allows(
+        identity.api_key_scope, SCOPE_ADMIN
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"This API key does not have the {SCOPE_ADMIN} scope",
         )
     return identity
 

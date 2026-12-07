@@ -30,6 +30,7 @@ import { shouldShowFallbackCrashWarning } from '@/lib/admin-agent-warning'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { useFeedback } from '@/components/feedback/FeedbackProvider'
 import MachineLinksSection from '@/components/MachineLinksSection'
+import MachinePairingSection from '@/components/MachinePairingSection'
 import ServerVersionPanel from '@/components/ServerVersionPanel'
 import type { Agent } from '@/hooks/useAgents'
 
@@ -453,6 +454,7 @@ export default function AdminMachines() {
             </>
           )}
         </div>
+        <MachinePairingSection />
         <MachineLinksSection />
       </div>
 

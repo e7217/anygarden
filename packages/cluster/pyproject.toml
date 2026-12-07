@@ -78,6 +78,9 @@ machine = [
     "cryptography>=42",
     # #550 — PEP 440 validation of the optional self-update target version.
     "packaging>=23",
+    # #1081 — LAN pairing: the server advertises itself over mDNS and a new
+    # machine browses for it. The server extra pulls this in via machine.
+    "zeroconf>=0.131",
     # #832 — the daemon runs every agent with its own interpreter
     # (``python -m anygarden.agent.cli``), so a machine install carries the
     # agent runtime instead of fetching it with uvx.
