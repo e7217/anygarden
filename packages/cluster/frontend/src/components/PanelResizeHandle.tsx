@@ -12,14 +12,15 @@ interface PanelResizeHandleProps {
   panelRef: RefObject<HTMLElement | null>
   /** ``id`` of that panel, for ``aria-controls``. */
   controls: string
-  /** Custom property holding the panel's desktop width, e.g. ``--sidebar-w``. */
+  /** Custom property holding the panel's desktop size, e.g. ``--sidebar-w``. */
   cssVar: string
   /** The panel edge the handle sits on. A handle on the left edge (the
    *  right rail) widens its panel when dragged left; one on the right
-   *  edge (the sidebar) widens it when dragged right. */
-  edge: 'left' | 'right'
+   *  edge (the sidebar) widens it when dragged right. A top-edge handle
+   *  (#1075, the master chat) sets the height and grows when dragged up. */
+  edge: 'left' | 'right' | 'top'
   bounds: PanelWidthBounds
-  /** Persisted width in px. */
+  /** Persisted width (or height, for ``top``) in px. */
   value: number
   /** Clamp + persist. Called once per gesture or key press. */
   onCommit: (px: number) => void
@@ -50,11 +51,17 @@ export default function PanelResizeHandle({
 }: PanelResizeHandleProps) {
   const drag = useRef<{ startX: number; startWidth: number; current: number } | null>(null)
   const clamp = (px: number) => Math.round(Math.min(bounds.max, Math.max(bounds.min, px)))
+  const vertical = edge === 'top'
+  const cursor = vertical ? 'row-resize' : 'col-resize'
+  const measure = (panel: HTMLElement | null | undefined) => {
+    const rect = panel?.getBoundingClientRect()
+    return (vertical ? rect?.height : rect?.width) ?? 0
+  }
 
   // jsdom and a panel that is not laid out report 0; fall back to the
   // stored width then.
   const shownWidth = () => {
-    const rendered = panelRef.current?.getBoundingClientRect().width ?? 0
+    const rendered = measure(panelRef.current)
     return rendered > 0 ? Math.min(value, Math.round(rendered)) : value
   }
 
@@ -70,7 +77,7 @@ export default function PanelResizeHandle({
       panel?.style.setProperty(cssVar, `${value}px`)
       return
     }
-    const rendered = panel?.getBoundingClientRect().width ?? 0
+    const rendered = measure(panel)
     onCommit(rendered > 0 ? Math.min(state.current, Math.round(rendered)) : state.current)
   }
 
@@ -91,26 +98,26 @@ export default function PanelResizeHandle({
     e.preventDefault()
     e.currentTarget.setPointerCapture(e.pointerId)
     const startWidth = shownWidth()
-    drag.current = { startX: e.clientX, startWidth, current: startWidth }
+    drag.current = { startX: vertical ? e.clientY : e.clientX, startWidth, current: startWidth }
     const panel = panelRef.current
     if (panel) panel.dataset.resizing = 'true'
     // Keep the cursor and suppress text selection while the pointer is
     // over the chat column mid-drag.
-    document.body.style.cursor = 'col-resize'
+    document.body.style.cursor = cursor
     document.body.style.userSelect = 'none'
   }
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const state = drag.current
     if (!state) return
-    const delta = e.clientX - state.startX
-    state.current = clamp(state.startWidth + (edge === 'left' ? -delta : delta))
+    const delta = (vertical ? e.clientY : e.clientX) - state.startX
+    state.current = clamp(state.startWidth + (edge === 'right' ? delta : -delta))
     panelRef.current?.style.setProperty(cssVar, `${state.current}px`)
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const widen = edge === 'left' ? 'ArrowLeft' : 'ArrowRight'
-    const narrow = edge === 'left' ? 'ArrowRight' : 'ArrowLeft'
+    const widen = edge === 'left' ? 'ArrowLeft' : edge === 'right' ? 'ArrowRight' : 'ArrowUp'
+    const narrow = edge === 'left' ? 'ArrowRight' : edge === 'right' ? 'ArrowLeft' : 'ArrowDown'
     const next =
       e.key === widen ? shownWidth() + bounds.step
       : e.key === narrow ? shownWidth() - bounds.step
@@ -125,7 +132,7 @@ export default function PanelResizeHandle({
   return (
     <div
       role="separator"
-      aria-orientation="vertical"
+      aria-orientation={vertical ? 'horizontal' : 'vertical'}
       aria-controls={controls}
       aria-label={label}
       aria-valuemin={bounds.min}
@@ -146,13 +153,17 @@ export default function PanelResizeHandle({
       // first and ``<main>`` is a container (its own stacking context),
       // so an overhang there would sit under the chat column; that
       // handle stays inside the sidebar, ending on its border.
-      className={`group absolute inset-y-0 z-10 hidden w-2 cursor-col-resize touch-none focus-visible:outline-none ${showClassName} ${edge === 'left' ? '-left-1' : '-right-px'}`}
+      className={`group absolute z-10 hidden touch-none focus-visible:outline-none ${showClassName} ${
+        vertical ? 'inset-x-0 -top-1 h-2 cursor-row-resize' : `inset-y-0 w-2 cursor-col-resize ${edge === 'left' ? '-left-1' : '-right-px'}`
+      }`}
     >
       {/* Sits over the panel's 1px border; only the accent shows on hover,
           focus and drag, so the resting edge stays whisper-weight. */}
       <span
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-y-0 w-0.5 ${edge === 'left' ? 'left-1/2 -translate-x-1/2' : 'right-0'} bg-transparent transition-colors group-hover:bg-[var(--color-brand)] group-focus-visible:bg-[var(--color-brand)] group-active:bg-[var(--color-brand)]`}
+        className={`pointer-events-none absolute ${
+          vertical ? 'inset-x-0 top-1/2 h-0.5 -translate-y-1/2' : `inset-y-0 w-0.5 ${edge === 'left' ? 'left-1/2 -translate-x-1/2' : 'right-0'}`
+        } bg-transparent transition-colors group-hover:bg-[var(--color-brand)] group-focus-visible:bg-[var(--color-brand)] group-active:bg-[var(--color-brand)]`}
       />
     </div>
   )

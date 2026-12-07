@@ -6,7 +6,7 @@ import PanelResizeHandle from './PanelResizeHandle'
 
 const BOUNDS = { default: 256, min: 208, max: 480, step: 16 }
 
-function setup(edge: 'left' | 'right', { initial = 256, rendered = 0 } = {}) {
+function setup(edge: 'left' | 'right' | 'top', { initial = 256, rendered = 0 } = {}) {
   const panelRef = createRef<HTMLElement>()
   const commits: number[] = []
   function Harness() {
@@ -37,7 +37,7 @@ function setup(edge: 'left' | 'right', { initial = 256, rendered = 0 } = {}) {
   render(<Harness />)
   const panel = panelRef.current!
   // jsdom has no layout; stand in for the width flex leaves on screen.
-  panel.getBoundingClientRect = () => ({ width: rendered }) as DOMRect
+  panel.getBoundingClientRect = () => ({ width: rendered, height: rendered }) as DOMRect
   return { handle: screen.getByRole('separator'), panel, commits }
 }
 
@@ -124,5 +124,35 @@ describe('PanelResizeHandle', () => {
     cleanup()
     expect(document.body.style.cursor).toBe('')
     expect(document.body.style.userSelect).toBe('')
+  })
+
+  it('[ROOM-18] a top-edge handle is a horizontal separator that grows when dragged up', () => {
+    const { handle, panel, commits } = setup('top')
+    expect(handle.getAttribute('aria-orientation')).toBe('horizontal')
+    expect(handle.className).toMatch(/-top-1/)
+    expect(handle.className).toMatch(/cursor-row-resize/)
+    fireEvent.pointerDown(handle, { button: 0, clientY: 500, pointerId: 1 })
+    expect(document.body.style.cursor).toBe('row-resize')
+    fireEvent.pointerMove(handle, { clientY: 400, pointerId: 1 })
+    expect(panel.style.getPropertyValue('--panel-w')).toBe('356px')
+    act(() => { fireEvent.pointerUp(handle, { clientY: 400, pointerId: 1 }) })
+    expect(commits).toEqual([356])
+  })
+
+  it('[ROOM-18] a top-edge handle maps ArrowUp to taller and ArrowDown to shorter', () => {
+    const { handle } = setup('top')
+    fireEvent.keyDown(handle, { key: 'ArrowUp' })
+    expect(handle.getAttribute('aria-valuenow')).toBe('272')
+    fireEvent.keyDown(handle, { key: 'ArrowDown' })
+    fireEvent.keyDown(handle, { key: 'ArrowDown' })
+    expect(handle.getAttribute('aria-valuenow')).toBe('240')
+    fireEvent.keyDown(handle, { key: 'ArrowLeft' })
+    expect(handle.getAttribute('aria-valuenow')).toBe('240')
+  })
+
+  it('[ROOM-18] a top-edge handle starts from the height on screen', () => {
+    const { handle, commits } = setup('top', { initial: 480, rendered: 300 })
+    fireEvent.keyDown(handle, { key: 'ArrowDown' })
+    expect(commits).toEqual([284])
   })
 })

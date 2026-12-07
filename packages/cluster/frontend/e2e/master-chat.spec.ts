@@ -162,4 +162,81 @@ test.describe('master chat (#1073)', () => {
     await expect(page).toHaveURL(/\/inbox$/)
     await expect(launcher(page)).toHaveCount(0)
   })
+
+  test('[ROOM-18] resizes from the left edge, top edge and corner, and keeps the size', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await stubWebSocket(page)
+    await stubApi(page)
+    await signIn(page)
+    await launcher(page).click()
+    await expect.poll(() => size(page)).toEqual({ width: 416, height: 640 })
+
+    await drag(page, page.getByTestId('master-chat-resize-width'), -120, 0)
+    await expect.poll(() => size(page)).toEqual({ width: 536, height: 640 })
+    await drag(page, page.getByTestId('master-chat-resize-height'), 0, -60)
+    await expect.poll(() => size(page)).toEqual({ width: 536, height: 700 })
+    await drag(page, page.getByTestId('master-chat-resize-corner'), 40, 40)
+    await expect.poll(() => size(page)).toEqual({ width: 496, height: 660 })
+
+    await page.reload()
+    await expect.poll(() => size(page)).toEqual({ width: 496, height: 660 })
+
+    const widthHandle = page.getByRole('separator', { name: 'Resize chat width' })
+    await widthHandle.focus()
+    await page.keyboard.press('ArrowLeft')
+    await expect.poll(() => size(page)).toEqual({ width: 512, height: 660 })
+    await page.keyboard.press('Home')
+    await expect.poll(() => size(page)).toEqual({ width: 320, height: 660 })
+
+    await widthHandle.dblclick()
+    await expect.poll(() => size(page)).toEqual({ width: 416, height: 640 })
+  })
+
+  test('[ROOM-18] a window smaller than the saved size holds the panel inside it', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.addInitScript(() => {
+      localStorage.setItem('anygarden_master_chat_width', '1200')
+      localStorage.setItem('anygarden_master_chat_height', '800')
+    })
+    await stubWebSocket(page)
+    await stubApi(page)
+    await signIn(page)
+    await launcher(page).click()
+    await page.setViewportSize({ width: 1024, height: 700 })
+    await expect.poll(async () => {
+      const box = await panel(page).boundingBox()
+      return box !== null && box.x >= 0 && box.y >= 0 && box.x + box.width <= 1024 && box.y + box.height <= 700
+    }).toBe(true)
+    expect(await page.evaluate(() => localStorage.getItem('anygarden_master_chat_width'))).toBe('1200')
+  })
+
+  test('[ROOM-18] has no resize handles on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 740 })
+    await stubWebSocket(page)
+    await stubApi(page)
+    await signIn(page)
+    await launcher(page).click()
+    await expect(panel(page)).toBeVisible()
+    await expect(page.getByTestId('master-chat-resize-width')).toBeHidden()
+    await expect(page.getByTestId('master-chat-resize-height')).toBeHidden()
+    await expect(page.getByTestId('master-chat-resize-corner')).toBeHidden()
+  })
 })
+
+async function size(page: Page) {
+  const box = await panel(page).boundingBox()
+  return box && { width: Math.round(box.width), height: Math.round(box.height) }
+}
+
+async function drag(page: Page, handle: ReturnType<Page['getByTestId']>, dx: number, dy: number) {
+  const box = await handle.boundingBox()
+  expect(box).not.toBeNull()
+  const x = box!.x + box!.width / 2
+  const y = box!.y + box!.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + dx / 2, y + dy / 2)
+  await page.mouse.move(x + dx, y + dy)
+  await page.mouse.up()
+}
+
