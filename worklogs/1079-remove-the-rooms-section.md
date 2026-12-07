@@ -3,7 +3,7 @@
 - Commit: `ebbb06a` (ebbb06a030a5458e49b134e5d00ac9ee1b8f8b9d)
 - Author: Changyong Um
 - Date: 2026-12-07T14:45:11+09:00
-- PR: #1079
+- PR: — (issue #1079)
 
 ## Situation
 
@@ -27,15 +27,19 @@ Agent Settings 의 Work 탭에는 에이전트가 속한 룸을 조회·변경�
 - **`AdminMachines.tsx`**: `onRoomsChange` prop 전달 제거 (line 1057)
 - **`Sidebar.tsx`**: `onRoomsChange` prop 전달 제거 (line 1583)
 - **`topology/DetailPanel.tsx`**: "View rooms" 버튼 및 `AgentRoomsDialog` 렌더링 제거 (15줄 순감)
-- **`i18n/catalogs/admin.ts`**: `agentRooms.*`, `admin.agentSettings.rooms` 키 14개 제거
-- **`i18n/catalogs/federation.ts`**: `agentRooms` 번역 키 1개 제거
+- **`i18n/catalogs/admin.ts`**: `admin.rooms.assigned/noneAssigned/available/noneAvailable/remove/add`, `admin.agentSettings.rooms` (en·ko 14줄) 제거. `admin.rooms.loading` 은 `CreateAgentDialog` 가 쓰므로 유지
+- **`i18n/catalogs/federation.ts`**: `topology.viewRooms` 1줄 제거
 
 ## Decisions
 
-- **AgentRoomsDialog 도 함께 삭제**: DetailPanel 의 "View rooms" 진입점까지 같이 제거함으로써 룸 멤버십 관리를 단일 경로(ManageRoomAgentsDialog)로 집중. 절반만 지우면 사용자가 두 가지 UI에서 서로 다른 동작을 경험할 수 있어 혼란이 커진다고 판단.
-- **onRoomsChange prop 제거**: 더 이상 패널이 없으므로 콜백이 불필요. 호출처를 함께 정리해 prop drilling 잔재를 남기지 않음.
-- **i18n 키 즉시 삭제**: 쓰이지 않는 카탈로그 키를 남기면 번역 도구 경고와 불필요한 번들 크기가 발생하므로 같은 커밋에 정리.
-- **대안으로 고려한 것**: RoomsPanel 을 비활성화(hidden)만 하되 코드는 유지하는 방식 — 미사용 코드가 테스트·번들에 남아 유지 비용만 발생하므로 채택하지 않음.
+출처: `.tmp/plan-1079-remove-agent-rooms-section.md`, 이슈 #1079.
+
+- **축소가 아니라 전면 제거**: (A) 전면 제거, (B) "참여 중인 방" 칩 한 줄 + 검색형 추가 선택기, (C) 읽기 전용 목록을 비교했다. B 는 새 선택기를 만들어야 하고 방 쪽 다이얼로그와 기능이 계속 겹치며, C 는 관계도와 중복이다. 사용자가 통째로 없애기로 결정해 A 를 택했다. 결정적 관찰: 배정된 방 0개·연결 3개인 에이전트가 정상 운용 중이었다.
+- **관계도의 "View rooms" 버튼도 제거**: `AgentRoomsDialog` 는 `RoomsPanel` 의 껍데기뿐이라 패널을 지우면 남길 내용이 없다. 관계도가 이미 에이전트–방 연결을 그린다.
+- **`onRoomsChange` prop 삭제**: `RoomsPanel` 만 호출하던 콜백이라 남기면 호출되지 않는 prop 이 된다.
+- **서버 API·방별 메모리는 유지**: `GET/POST/DELETE /api/v1/agents/{id}/rooms` 는 `ManageRoomAgentsDialog` 와 `MemoryPanel` 이 계속 쓴다. 방별 메모리는 에이전트의 장기 기억이라 이 섹션과 무관하다.
+- **재검토 신호**: 관리자가 에이전트 하나를 여러 방에서 한꺼번에 빼야 하는 일이 잦아지면 B 를 다시 검토한다. 방 배정 개념 자체를 없애려면 방별 메모리 단위부터 다시 정해야 한다.
+- 미확인: 방이 없는 에이전트는 스케줄러가 기동을 거부하는데(`lifecycle.spawn_refused_no_rooms`), 1:1 대화 방만으로 이 조건이 충족되는지는 확인하지 않았다.
 
 ## Result
 
@@ -43,4 +47,6 @@ Agent Settings 의 Work 탭에는 에이전트가 속한 룸을 조회·변경�
 - 에이전트 설정 대화상자의 `onRoomsChange` prop이 사라져 호출부 코드가 단순해진다.
 - Topology DetailPanel 에서 "View rooms" 버튼이 사라진다.
 - `RoomsPanel.test.tsx` 삭제, `AgentSettingsDialog.test.tsx` 갱신으로 테스트 suite 가 새 UI 구조를 반영한다.
-- 관련 i18n 키 15개 제거로 카탈로그가 정리된다.
+- 관련 번역 15줄 제거.
+- 검증: `npm run build` 통과, vitest 181 파일 1393건 통과. 실제 화면 확인과 e2e 는 로컬에서 돌리지 않았다(CI 에 맡김).
+- 알려진 영향: 에이전트 한 명이 속한 방을 한 화면에서 보고 한꺼번에 빼는 곳이 사라졌다.
