@@ -130,6 +130,33 @@
   border: 1px solid var(--color-border); background: var(--color-surface-elevated); color: var(--color-foreground-muted);
   font-size: 0.75rem; font-weight: 600; line-height: 1rem; text-align: center; font-variant-numeric: tabular-nums;
 }
+/* #1077 — admins reach an agent's settings from the top left of its circle, the spot the badge,
+   queue and ports leave free. Hidden until the circle is hovered, picked or focused. */
+.agent-link-settings {
+  position: absolute; z-index: 2; top: calc(14.6% - 0.75rem); left: calc(14.6% - 0.75rem);
+  width: 1.5rem; height: 1.5rem; padding: 0; border-radius: 9999px; cursor: pointer;
+  display: grid; place-items: center; line-height: 0;
+  border: 1px solid var(--color-border); background: var(--color-surface-elevated); color: var(--color-foreground-muted);
+  box-shadow: var(--shadow-whisper);
+  opacity: 0; pointer-events: none; transition: opacity 120ms ease;
+}
+.agent-link-settings svg { width: 0.875rem; height: 0.875rem; }
+.agent-link-node:hover .agent-link-settings, .agent-link-node.is-selected .agent-link-settings,
+.agent-links-root .react-flow__node:focus-visible .agent-link-settings, .agent-link-settings:focus-visible {
+  opacity: 1; pointer-events: auto;
+}
+.agent-link-settings:hover { background: var(--color-surface-hover); color: var(--color-foreground); }
+.agent-link-settings:focus-visible { outline: 2px solid var(--color-brand-focus); outline-offset: 2px; }
+/* Touch gets a 44px target that grows up and left, away from the circle, so a tap on the
+   circle still picks the agent. */
+@media (pointer: coarse) {
+  .agent-link-settings::after {
+    content: ''; position: absolute; left: 50%; top: 50%; width: 2.75rem; height: 2.75rem; transform: translate(-75%, -75%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-link-settings { transition: none; }
+}
 .agent-link-card__alert.is-issue, .agent-link-card__alert.is-issue .agent-link-card__room { color: var(--color-danger); }
 /* #1065 — agents without links gather under the map in a quiet box behind them, and a linked
    agent leaves it. #1069 — grabbing the box itself moves them all; the agents on top still take

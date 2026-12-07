@@ -3,7 +3,6 @@
 The overview map puts these on each agent's circle. Nothing is stored here:
 every alert is read from the rows that cause it, so it goes away with them.
 
-- failed_tasks: tasks assigned to the agent that failed and were not requeued.
 - failed_rooms: rooms where the agent's latest finished turn failed. A later
   completed turn in the same room clears it; a cancelled one does not.
 - waiting: requests from the agent waiting on a person — workspace action
@@ -11,6 +10,10 @@ every alert is read from the rows that cause it, so it goes away with them.
 - unread_rooms: rooms with a finished answer of the agent the person has not
   read yet (skipped turns do not count).
 - queued_tasks: tasks assigned to the agent that have not started.
+
+Failed tasks are not alerts (#1077): their titles are the person's own
+words, so they said nothing, and they stayed until requeued. The task
+list still shows them.
 """
 
 from __future__ import annotations
@@ -29,7 +32,7 @@ LIST_LIMIT = 5
 
 
 def _empty() -> dict[str, Any]:
-    return {"failed_tasks": [], "failed_rooms": [], "waiting": [], "unread_rooms": [], "queued_tasks": 0}
+    return {"failed_rooms": [], "waiting": [], "unread_rooms": [], "queued_tasks": 0}
 
 
 async def agent_alerts(
@@ -50,15 +53,6 @@ async def agent_alerts(
 
     assignee = Participant.id == Task.assignee_participant_id
     visible_task = and_(Task.room_id.in_(room_ids), Task.is_silent.is_(False), Participant.agent_id.is_not(None))
-    failed = (await db.execute(
-        select(Participant.agent_id, Task.id, Task.title, Task.room_id)
-        .join(Participant, assignee)
-        .where(visible_task, Task.status == "failed")
-        .order_by(Task.finished_at.desc(), Task.id)
-    )).all()
-    for agent_id, task_id, title, room_id in failed:
-        entry(agent_id)["failed_tasks"].append({"id": task_id, "title": title, "room_id": room_id})
-
     queued = (await db.execute(
         select(Participant.agent_id, func.count(Task.id))
         .join(Participant, assignee)
@@ -125,7 +119,6 @@ async def agent_alerts(
         entry(agent_id)["unread_rooms"].append(room_id)
 
     for alerts in out.values():
-        for key in ("failed_tasks", "waiting"):
-            alerts[f"{key}_count"] = len(alerts[key])
-            alerts[key] = alerts[key][:LIST_LIMIT]
+        alerts["waiting_count"] = len(alerts["waiting"])
+        alerts["waiting"] = alerts["waiting"][:LIST_LIMIT]
     return out

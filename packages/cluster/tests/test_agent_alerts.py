@@ -80,20 +80,14 @@ def _auth(token: str) -> dict:
 class TestProblem:
     @pytest.mark.asyncio
     @pytest.mark.req("COL-20")
-    async def test_failed_task_shows_until_it_is_requeued(self, ws_env) -> None:
+    async def test_failed_task_is_not_an_alert(self, ws_env) -> None:
+        # #1077 — a failed task stays in the task list; it does not badge the agent.
         sf, room, user = ws_env["session_factory"], ws_env["room"], ws_env["user"]
         agent_id, pid = await _agent_in(sf, room.id)
-        task_id = await _task(sf, room.id, pid, "failed")
+        await _task(sf, room.id, pid, "failed")
 
         alerts = await _alerts(sf, {room.id}, user.id)
-        assert [t["id"] for t in alerts[agent_id]["failed_tasks"]] == [task_id]
-
-        async with sf() as db:
-            (await db.get(Task, task_id)).status = "todo"
-            await db.commit()
-        alerts = await _alerts(sf, {room.id}, user.id)
-        assert alerts[agent_id]["failed_tasks"] == []
-        assert alerts[agent_id]["queued_tasks"] == 1
+        assert agent_id not in alerts
 
     @pytest.mark.asyncio
     @pytest.mark.req("COL-20")
@@ -219,5 +213,5 @@ class TestVisibility:
         assert listed.status_code == 200
         by_agent = {a["agent_id"]: a for a in listed.json()["agents"]}
         assert by_agent[agent_id]["queued_tasks"] == 2
-        assert by_agent[agent_id]["failed_tasks"] == []
+        assert "failed_tasks" not in by_agent[agent_id]
         assert refused.status_code == 403

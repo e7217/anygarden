@@ -547,9 +547,9 @@ test.describe('agent links', () => {
   test('[COL-20] agents carry one alert badge and a queued count, with the details in their card', async ({ page }) => {
     await stubWebSocket(page)
     await stubApi(page, [])
-    const none = { failed_tasks: [], failed_tasks_count: 0, failed_rooms: [], waiting: [], waiting_count: 0, unread_rooms: [], queued_tasks: 0 }
+    const none = { failed_rooms: [], waiting: [], waiting_count: 0, unread_rooms: [], queued_tasks: 0 }
     await page.route('**/api/v1/agent-links/alerts', route => fulfillJson(route, 200, { agents: [
-      { ...none, agent_id: 'a-dev', failed_tasks: [{ id: 't1', title: 'Deploy', room_id: ROOM_ID }], failed_tasks_count: 1,
+      { ...none, agent_id: 'a-dev', failed_rooms: [ROOM_ID],
         waiting: [{ kind: 'workspace_action', id: 'w1', title: 'Create a room', room_id: ROOM_ID, href: null }], waiting_count: 1, queued_tasks: 3 },
       { ...none, agent_id: 'a-rev', waiting: [{ kind: 'approval', id: 'ap1', title: 'Publish', room_id: ROOM_ID, href: '/inbox' }], waiting_count: 1, unread_rooms: [ROOM_ID] },
       { ...none, agent_id: 'a-sec', unread_rooms: [ROOM_ID], queued_tasks: 1 },
@@ -566,9 +566,69 @@ test.describe('agent links', () => {
     await expect(page.getByTestId('rf__node-a-sec').locator('.agent-link-alert, .agent-link-queue')).toHaveCount(0)
     await dev.locator('.agent-link-node').hover()
     const card = page.getByTestId('agent-link-card-a-dev')
-    await expect(card).toContainText('Failed: Deploy')
+    await expect(card).toContainText('Last answer failed in')
+    // #1077 — failed tasks are not listed in the card.
+    await expect(card).not.toContainText('Failed:')
     await expect(card).toContainText('Waiting for you: Create a room')
     await expect(card).toContainText('3 queued tasks')
+  })
+
+  test('[COL-23] an admin opens an agent\'s settings from the gear on its circle', async ({ page }) => {
+    await stubWebSocket(page)
+    await stubApi(page, [])
+    // The sidebar opens the dialog only for an agent it knows.
+    const devAgent = {
+      id: 'a-dev', name: 'Developer', engine: 'codex-cli', desired_state: 'running', actual_state: 'running',
+      restart_policy: 'never', placed_on_machine_id: 'm-home', machine_online: true, permission_level: 'trusted',
+      placement: { machine_id: 'm-home', machine_name: 'home', machine_hostname: 'home', is_local: true },
+    }
+    await page.route('**/api/v1/agents', route => fulfillJson(route, 200, [devAgent]))
+    await page.route('**/api/v1/agents/a-dev', route => fulfillJson(route, 200, devAgent))
+    await page.route('**/api/v1/**/models', route => fulfillJson(route, 200, { engine: 'codex-cli', models: [], default_model: '', reasoning_levels: [] }))
+    await signIn(page)
+    await page.goto('/agents/links')
+    const dev = page.getByTestId('rf__node-a-dev')
+    const gear = dev.getByRole('button', { name: 'Settings for Developer' })
+    await expect(gear).toHaveCSS('opacity', '0')
+    await dev.locator('.agent-link-node').hover()
+    await expect(gear).toHaveCSS('opacity', '1')
+    await gear.click()
+    await expect(page.getByRole('dialog').getByText('Developer', { exact: true })).toBeVisible()
+    // The click belongs to the gear: the agent is not picked, so no details panel opens.
+    await expect(page.getByTestId('agent-reach-details')).toHaveCount(0)
+  })
+
+  test('[COL-23] on touch, tapping an agent shows its gear with a 44px target', async ({ browser }) => {
+    const context = await browser.newContext({ hasTouch: true, viewport: { width: 375, height: 900 } })
+    try {
+      const page = await context.newPage()
+      await stubWebSocket(page)
+      await stubApi(page, [])
+      await signIn(page)
+      await page.goto('/agents/links')
+      const node = page.getByTestId('rf__node-a-dev')
+      const gear = node.getByRole('button', { name: 'Settings for Developer' })
+      await expect(gear).toHaveCSS('opacity', '0')
+      await node.tap()
+      await expect(page.getByTestId('agent-reach-details')).toBeVisible()
+      await expect(gear).toHaveCSS('opacity', '1')
+      const hit = await gear.evaluate(element => {
+        const after = getComputedStyle(element, '::after')
+        return Math.min(parseFloat(after.width), parseFloat(after.height))
+      })
+      expect(hit).toBeGreaterThanOrEqual(44)
+    } finally { await context.close() }
+  })
+
+  test('[COL-23] someone who is not an admin gets no gear', async ({ page }) => {
+    await stubWebSocket(page)
+    await stubApi(page, [], [], false)
+    await signIn(page)
+    await page.goto('/agents/links')
+    const dev = page.getByTestId('rf__node-a-dev')
+    await dev.locator('.agent-link-node').hover()
+    await expect(page.getByTestId('agent-link-card-a-dev')).toBeVisible()
+    await expect(page.locator('.agent-link-settings')).toHaveCount(0)
   })
 
   test('[ROOM-16] home keeps the welcome screen with fewer than two agents', async ({ page }) => {
@@ -681,7 +741,8 @@ test.describe('agent links', () => {
         // picked agent opens the panel without changing the zoom, so this is checked before picking.
         async function expectFitted() {
           const canvas = (await page.locator('.agent-links-root').boundingBox())!
-          const controls = await page.locator('.agent-links-root button').all()
+          // #1077 — the gear lives inside its agent's circle; only the floating controls count.
+          const controls = await page.locator('.agent-links-root button:not(.react-flow__node button)').all()
           for (const card of await page.locator('.react-flow__node').all()) {
             const box = (await card.boundingBox())!
             expect(box.x).toBeGreaterThanOrEqual(canvas.x)
