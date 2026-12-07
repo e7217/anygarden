@@ -1054,7 +1054,6 @@ export default function AdminMachines() {
         startAgent={startAgent}
         fetchInstructionRevisions={fetchInstructionRevisions}
         restoreInstructionRevision={restoreInstructionRevision}
-        onRoomsChange={() => selectedId && fetchDetail(selectedId)}
         onDelete={
           settingsAgent
             ? async () => {

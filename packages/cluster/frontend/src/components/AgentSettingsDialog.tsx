@@ -2,7 +2,7 @@
  * AgentSettingsDialog — unified agent settings (#158, #165, #715).
  *
  * Four tabs group the destinations by purpose: Settings (overview,
- * model connection, instructions), Work (rooms, responsibilities,
+ * model connection, instructions), Work (links, memory, responsibilities,
  * tasks), Workspace (files) and Activity. The tabs really switch views;
  * inside Settings a separate list of links scrolls to its sections.
  *
@@ -11,8 +11,8 @@
  * edits survive switching tabs.
  *
  * Save semantics are section-scoped: Overview auto-saves on blur
- * (name) and on pick (avatar), Rooms mutates on click, Activity is
- * read-only, Manifest keeps its own bulk Save button.
+ * (name) and on pick (avatar), Activity is read-only, Manifest keeps
+ * its own bulk Save button.
  *
  * Style: follows DESIGN.md's teal tokens and light/dark surfaces.
  */
@@ -31,7 +31,6 @@ import OverviewPanel from '@/components/agent-settings/OverviewPanel'
 import type { EngineChange } from '@/components/agent-settings/EngineChangeDialog'
 import ModelConnectionPanel, { type ConnectionState } from '@/components/agent-settings/ModelConnectionPanel'
 import ManifestPanel from '@/components/agent-settings/ManifestPanel'
-import RoomsPanel from '@/components/agent-settings/RoomsPanel'
 import AgentLinksPanel from '@/components/agent-settings/AgentLinksPanel'
 import MemoryPanel from '@/components/agent-settings/MemoryPanel'
 import ActivityPanel from '@/components/agent-settings/ActivityPanel'
@@ -91,10 +90,6 @@ interface Props {
   /** #908 — instruction history (Instructions → History). */
   fetchInstructionRevisions?: (id: string) => Promise<InstructionRevision[]>
   restoreInstructionRevision?: (id: string, revision: number) => Promise<unknown>
-  /** Fired when Rooms panel mutates so the caller can refresh its
-   *  own derived state (e.g. comma-joined room names in a machine
-   *  detail view). */
-  onRoomsChange?: () => void
   /** #435 — option parity with ``AgentSettingsMenu``. When supplied, a
    *  footer surfaces the same per-agent admin actions the row menu has,
    *  so the action set no longer differs by entry point. Each renders
@@ -149,7 +144,6 @@ const SECTION_TAB: Record<string, SettingsTab> = {
   'model-connection': 'settings',
   // #908 — instructions live with the agent's files on its machine.
   manifest: 'workspace',
-  rooms: 'work',
   links: 'work',
   memory: 'work',
   goals: 'work',
@@ -179,7 +173,6 @@ export default function AgentSettingsDialog({
   startAgent,
   fetchInstructionRevisions,
   restoreInstructionRevision,
-  onRoomsChange,
   onDelete,
   contextWindowOptOut,
   onToggleContextWindowOptOut,
@@ -357,10 +350,6 @@ export default function AgentSettingsDialog({
             </TabsContent>
 
             <TabsContent value="work" forceMount className={TAB_PANEL_CLASS}>
-              <Section id="rooms" title={t('admin.agentSettings.rooms')}>
-                <RoomsPanel agentId={agent?.id ?? null} onChange={onRoomsChange} />
-              </Section>
-
               {/* #1006 — outgoing agent links: who this agent may ask, and when. */}
               {agent && <Section id="links" title={t('agentLinks.settingsTitle')}>
                 <AgentLinksPanel

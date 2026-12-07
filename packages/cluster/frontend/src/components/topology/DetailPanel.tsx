@@ -1,9 +1,7 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { X, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import AgentRoomsDialog from '@/components/AgentRoomsDialog'
 import type { GraphNode, NodeKind } from './types'
 import { TEXT_MUTED, TEXT_PRIMARY, TEXT_SUBTLE } from './constants'
 import { useLocale } from '@/i18n/LocaleProvider'
@@ -24,8 +22,7 @@ interface Props {
 /**
  * Right-side slide-in detail panel. Dispatches on ``selected.kind``
  * so each node type gets its own field layout. All actions reuse
- * existing navigation / dialog components (AgentRoomsDialog,
- * ``/admin/machines``, ``/rooms/<id>``).
+ * existing navigation targets (``/admin/machines``, ``/rooms/<id>``).
  */
 export default function DetailPanel({ selected, onClose, isAdmin }: Props) {
   const { t } = useLocale()
@@ -165,8 +162,6 @@ function MachineDetail({ selected, isAdmin }: { selected: GraphNode; isAdmin: bo
 function AgentDetail({ selected }: { selected: GraphNode }) {
   const { t } = useLocale()
   const d = selected.data as Record<string, unknown>
-  const [roomsOpen, setRoomsOpen] = useState(false)
-  const rawId = selected.id.startsWith('a_') ? selected.id.slice(2) : selected.id
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <Field label={t('topology.engine')} value={d.engine as string} />
@@ -178,14 +173,6 @@ function AgentDetail({ selected }: { selected: GraphNode }) {
       <Field label={t('topology.desired')} value={d.desired_state as string} />
       <Field label={t('topology.lastHeartbeat')} value={d.last_heartbeat_at as string} />
       <Field label={t('topology.lastCrash')} value={d.last_crash_reason as string} />
-      <Button variant="outline" onClick={() => setRoomsOpen(true)}>
-        {t('topology.viewRooms')}
-      </Button>
-      <AgentRoomsDialog
-        open={roomsOpen}
-        onOpenChange={setRoomsOpen}
-        agentId={rawId}
-      />
     </div>
   )
 }

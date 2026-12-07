@@ -345,7 +345,6 @@ const copy = {
   'topology.desired': ['Desired', '요청 상태'],
   'topology.lastHeartbeat': ['Last heartbeat', '마지막 신호'],
   'topology.lastCrash': ['Last crash', '마지막 충돌'],
-  'topology.viewRooms': ['View rooms', '방 보기'],
   'topology.type': ['Type', '유형'],
   'topology.directMessage': ['Direct message', '일대일 대화'],
   'topology.channel': ['Channel', '채널'],

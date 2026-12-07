@@ -12,7 +12,7 @@ vi.mock('@/components/EngineGlyph', () => ({
 }))
 
 // The dialog keeps every tab panel mounted (#165, #715), so the
-// Activity and Rooms panels fire their data-fetch effects on render. jsdom's URL parser chokes on relative paths in
+// Activity panel fires its data-fetch effects on render. jsdom's URL parser chokes on relative paths in
 // ``fetch(/api/...)``, so stub apiFetch to resolve with empty
 // payloads — these tests don't assert on panel contents.
 vi.mock('@/lib/api', () => ({
@@ -77,12 +77,13 @@ describe('AgentSettingsDialog', () => {
     setup()
     expect(screen.getByTestId('agent-settings-section-overview')).toBeInTheDocument()
     expect(screen.getByTestId('agent-settings-section-manifest')).toBeInTheDocument()
-    expect(screen.getByTestId('agent-settings-section-rooms')).toBeInTheDocument()
+    // #1079 — room membership is managed from the room, not from here.
+    expect(screen.queryByTestId('agent-settings-section-rooms')).toBeNull()
+    expect(screen.getByTestId('agent-settings-section-links')).toBeInTheDocument()
     expect(screen.getByTestId('agent-settings-section-workspace')).toBeInTheDocument()
     expect(screen.getByTestId('agent-settings-section-activity')).toBeInTheDocument()
     expect(screen.getByTestId('overview-panel')).toBeInTheDocument()
     expect(await screen.findByTestId('manifest-panel')).toBeInTheDocument()
-    expect(screen.getByTestId('rooms-panel')).toBeInTheDocument()
     expect(screen.getByTestId('activity-panel')).toBeInTheDocument()
   })
 
@@ -95,9 +96,9 @@ describe('AgentSettingsDialog', () => {
     expect(panelOf('overview')).toHaveAttribute('data-state', 'active')
     // #908 — instructions sit with the agent's files on its machine.
     expect(panelOf('manifest')).toBe(panelOf('workspace'))
-    expect(panelOf('rooms')).toHaveAttribute('data-state', 'inactive')
-    expect(panelOf('goals')).toBe(panelOf('rooms'))
-    expect(panelOf('tasks')).toBe(panelOf('rooms'))
+    expect(panelOf('links')).toHaveAttribute('data-state', 'inactive')
+    expect(panelOf('goals')).toBe(panelOf('links'))
+    expect(panelOf('tasks')).toBe(panelOf('links'))
     expect(panelOf('workspace')).toHaveAttribute('data-state', 'inactive')
     expect(panelOf('activity')).toHaveAttribute('data-state', 'inactive')
   })
@@ -129,7 +130,6 @@ describe('AgentSettingsDialog', () => {
     setup(false)
     expect(screen.queryByTestId('overview-panel')).toBeNull()
     expect(screen.queryByTestId('manifest-panel')).toBeNull()
-    expect(screen.queryByTestId('rooms-panel')).toBeNull()
     expect(screen.queryByTestId('activity-panel')).toBeNull()
   })
 
