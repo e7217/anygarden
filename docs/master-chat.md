@@ -21,6 +21,7 @@ A useful AGENTS.md for a master says what it is for. For example: "You are the g
 ## How it behaves
 
 - The first time a user opens the chat, the server finds that user's oldest open DM with the master or creates one (`POST /api/v1/master-chat/room`). The DM also appears in the sidebar, and **Open in full view** opens it as a normal room.
+- On desktop, drag the panel's left edge, top edge or top-left corner to resize it. The size is kept in the browser, and double-clicking a handle restores the default. The edge handles also take the arrow keys, Home and End.
 - The chat connects only while the panel is open. If the same DM is open as the page itself, the panel says so instead of opening a second connection.
 - If the master's machine is offline, the panel says the agent cannot answer until it is back.
 

@@ -111,4 +111,21 @@ describe('[ROOM-17] MasterChatWidget', () => {
     expect(await screen.findByTestId('conversation')).toHaveTextContent('dm-2')
     expect(openMasterRoom).toHaveBeenCalledTimes(2)
   })
+
+  it('[ROOM-18] gives the open panel width and height handles from the desktop breakpoint', async () => {
+    fetchMasterChat.mockResolvedValue({ agent: AGENT, room_id: 'dm-1', can_designate: false })
+    localStorage.setItem('anygarden_master_chat_width', '600')
+    renderAt('/inbox')
+    fireEvent.click(await screen.findByTestId('master-chat-launcher'))
+    const width = screen.getByRole('separator', { name: 'Resize chat width' })
+    const height = screen.getByRole('separator', { name: 'Resize chat height' })
+    expect(width).toHaveAttribute('aria-valuenow', '600')
+    expect(height).toHaveAttribute('aria-orientation', 'horizontal')
+    for (const handle of [width, height, screen.getByTestId('master-chat-resize-corner')]) {
+      expect(handle.className).toMatch(/\bhidden\b/)
+      expect(handle.className).toMatch(/md:block/)
+    }
+    expect(screen.getByTestId('master-chat-panel').style.getPropertyValue('--master-chat-w')).toBe('600px')
+  })
 })
+

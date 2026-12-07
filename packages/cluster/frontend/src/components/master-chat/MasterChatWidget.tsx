@@ -22,7 +22,7 @@ export default function MasterChatWidget() {
   // MasterChatSlot gates sign-in and pages; the token keys the reload when
   // another account signs in without this widget unmounting.
   const { info, roomError, ensureRoom, retryRoom } = useMasterChat(getAuthToken())
-  const { open, setOpen } = useMasterChatLayout()
+  const { open, setOpen, ...size } = useMasterChatLayout()
   const launcherRef = useRef<HTMLButtonElement>(null)
 
   const agent = info?.agent ?? null
@@ -82,6 +82,7 @@ export default function MasterChatWidget() {
       {shown && (
         <MasterChatPanel
           agent={agent}
+          size={size}
           onClose={close}
           onOpenFull={roomId && !openHere ? () => { setOpen(false); navigate(`/rooms/${roomId}`) } : undefined}
         >
