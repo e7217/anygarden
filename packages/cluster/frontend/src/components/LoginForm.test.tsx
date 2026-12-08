@@ -53,3 +53,20 @@ it('[AUTH-20] keeps Create account for the first account even if sign-up is clos
   render(<LoginForm />)
   await waitFor(() => expect(selectedTab()).toHaveTextContent('Create account'))
 })
+
+it('[NODE-27] points a node that joined another server there instead of sign-up', async () => {
+  mocks.setup.mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      needs_first_account: true,
+      joined: { name: 'home-server', url: 'http://192.168.0.10:8000' },
+    }),
+  })
+  render(<LoginForm />)
+  expect(await screen.findByText('This computer runs agents for home-server')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Open home-server' })).toHaveAttribute('href', 'http://192.168.0.10:8000')
+  expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+
+  screen.getByRole('button', { name: /Also use this computer on its own/ }).click()
+  await waitFor(() => expect(selectedTab()).toHaveTextContent('Create account'))
+})

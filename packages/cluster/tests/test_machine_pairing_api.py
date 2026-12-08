@@ -134,23 +134,21 @@ async def test_settings_toggle_drives_advertising(env):
 
 @pytest.mark.req("NODE-21")
 @pytest.mark.req("NODE-23")
-async def test_full_pairing_creates_a_machine_owned_by_the_approver(env, tmp_path):
+async def test_one_approval_creates_a_machine_owned_by_the_approver(env, tmp_path):
     await _enable(env)
     session = await _begin(env)
 
     pending = (await env["client"].get(f"{BASE}/pending", headers=env["admin_auth"])).json()
     assert len(pending) == 1
     assert pending[0]["code"] == session.code  # both screens show the same code
-    assert pending[0]["name"] == "gpu-box" and pending[0]["machine_confirmed"] is False
+    assert pending[0]["name"] == "gpu-box"
+    assert await session.poll() is None  # waiting for the admin
+    assert await _machines(env) == []
 
     resp = await env["client"].post(
         f"{BASE}/pending/{pending[0]['id']}/approve", headers=env["admin_auth"]
     )
     assert resp.status_code == 200 and resp.json()["approved"] is True
-    assert await session.poll() is None  # the machine has not confirmed yet
-    assert await _machines(env) == []
-
-    await session.confirm()
     result = await session.poll()
     assert result is not None and result.server_name == "test-server"
 
@@ -226,7 +224,6 @@ async def test_approve_by_code_with_an_admin_api_key(env):
         headers=keys["admin"],
     )
     assert approved.status_code == 200 and approved.json()["id"] == session.request_id
-    await session.confirm()
     assert await session.poll() is not None
 
     unknown = await client.post(
@@ -277,3 +274,15 @@ async def test_malformed_keys_are_rejected(env):
     )
     assert resp.status_code == 422
     assert resp.json()["code"] == "PAIRING_INVALID_VALUE"
+
+
+@pytest.mark.req("NODE-19")
+async def test_an_integrated_node_accepts_requests_until_turned_off(env, tmp_path):
+    env["app"].state.config.local_node_data_dir = tmp_path / "node"
+    settings = (await env["client"].get(f"{BASE}/settings", headers=env["admin_auth"])).json()
+    assert settings["enabled"] is True
+    session = await _begin(env)
+    assert session.code
+    await env["client"].put(f"{BASE}/settings", json={"enabled": False}, headers=env["admin_auth"])
+    with pytest.raises(PairingClientError, match="does not accept"):
+        await _begin(env, name="other")

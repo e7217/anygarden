@@ -5,7 +5,7 @@ from __future__ import annotations
 from unittest.mock import AsyncMock
 
 import pytest
-from anygarden.machine import cli, config
+from anygarden.machine import cli, config, pairing_client
 from anygarden.machine.discovery import DiscoveredServer, parse_service
 from anygarden.machine.pairing_client import PairingClientError, PairingResult
 from click.testing import CliRunner
@@ -33,6 +33,7 @@ class FakeSession:
     def __init__(self, http, base_url):
         self.base_url = base_url
         self.server_name = "home-server"
+        self.code = ""
         self.confirmed = False
         self.cancelled = False
         self.begin_args = None
@@ -43,7 +44,8 @@ class FakeSession:
         if FakeSession.fail_begin:
             raise PairingClientError(FakeSession.fail_begin)
         self.begin_args = (name, hostname)
-        return "482913"
+        self.code = "482913"
+        return self.code
 
     async def confirm(self):
         self.confirmed = True
@@ -64,7 +66,7 @@ def pairing(monkeypatch, saved_files):
     FakeSession.polls_before_approval = 1
     FakeSession.fail_begin = None
     found = [SERVER]
-    monkeypatch.setattr(cli, "PairingSession", FakeSession)
+    monkeypatch.setattr(pairing_client, "PairingSession", FakeSession)
     monkeypatch.setattr(cli, "discover", AsyncMock(side_effect=lambda: list(found)))
     monkeypatch.setattr(cli, "_stdin_is_tty", lambda: True)
     monkeypatch.setattr(cli, "PAIRING_POLL_SECONDS", 0)
@@ -72,10 +74,11 @@ def pairing(monkeypatch, saved_files):
     return found
 
 
-def test_pair_finds_the_server_and_saves_after_both_confirm(pairing):
-    result = CliRunner().invoke(cli.main, ["pair"], input="y\ny\n")
+@pytest.mark.req("NODE-23")
+def test_pair_finds_the_one_server_and_saves_after_approval(pairing):
+    result = CliRunner().invoke(cli.main, ["pair"])
     assert result.exit_code == 0, result.output
-    assert "482 913" in result.output
+    assert "482 913" in result.output and "[y/N]" not in result.output
     (session,) = FakeSession.instances
     assert session.base_url == "http://192.168.0.10:8000"
     assert session.begin_args == ("gpu-box", "gpu-box")
@@ -87,25 +90,23 @@ def test_pair_finds_the_server_and_saves_after_both_confirm(pairing):
     assert TOKEN not in result.output
 
 
-@pytest.mark.req("NODE-23")
-def test_answering_no_cancels_and_saves_nothing(pairing):
-    result = CliRunner().invoke(cli.main, ["pair"], input="y\nn\n")
+def test_interrupting_the_wait_cancels_and_saves_nothing(pairing, monkeypatch):
+    FakeSession.polls_before_approval = 10**6
+
+    async def interrupt(_):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(pairing_client.asyncio, "sleep", interrupt)
+    result = CliRunner().invoke(cli.main, ["pair"])
     assert result.exit_code != 0
-    assert "Nothing was saved" in result.output
     (session,) = FakeSession.instances
-    assert session.cancelled and not session.confirmed
+    assert session.cancelled
     assert not config.CONFIG_PATH.exists() and not config.TOKEN_PATH.exists()
-
-
-def test_the_default_answer_is_no(pairing):
-    result = CliRunner().invoke(cli.main, ["pair"], input="y\n\n")
-    assert result.exit_code != 0
-    assert FakeSession.instances[0].cancelled
 
 
 def test_pair_with_server_skips_discovery(pairing):
     result = CliRunner().invoke(
-        cli.main, ["pair", "--server", "http://10.8.0.2:8100/", "--name", "lab"], input="y\n"
+        cli.main, ["pair", "--server", "http://10.8.0.2:8100/", "--name", "lab"]
     )
     assert result.exit_code == 0, result.output
     cli.discover.assert_not_called()
@@ -118,7 +119,7 @@ def test_choose_among_several_servers(pairing):
         name="office", address="192.168.0.20", port=8000, scheme="http", instance_id="def"
     )
     pairing.append(other)
-    result = CliRunner().invoke(cli.main, ["pair"], input="2\ny\n")
+    result = CliRunner().invoke(cli.main, ["pair"], input="2\n")
     assert result.exit_code == 0, result.output
     assert FakeSession.instances[0].base_url == "http://192.168.0.20:8000"
 
@@ -132,7 +133,7 @@ def test_nothing_found_explains_how_to_continue(pairing):
 
 def test_server_errors_are_shown_plainly(pairing):
     FakeSession.fail_begin = "This server does not accept pairing requests."
-    result = CliRunner().invoke(cli.main, ["pair"], input="y\n")
+    result = CliRunner().invoke(cli.main, ["pair"])
     assert result.exit_code != 0
     assert "does not accept pairing requests" in result.output
 
@@ -146,7 +147,7 @@ def test_pair_needs_a_terminal(pairing, monkeypatch):
 
 def test_pair_refuses_to_replace_an_existing_connection(pairing):
     config.MachineConfig(machine_id="old", name="old", server_url="ws://x/ws/machines/old").save()
-    result = CliRunner().invoke(cli.main, ["pair"], input="y\ny\n")
+    result = CliRunner().invoke(cli.main, ["pair"])
     assert result.exit_code != 0 and "--replace" in result.output
     assert FakeSession.instances == []
 
@@ -162,7 +163,7 @@ def test_run_without_a_connection_pairs_then_starts(pairing, monkeypatch):
             return None
 
     monkeypatch.setattr(cli, "MachineDaemon", FakeDaemon)
-    result = CliRunner().invoke(cli.main, ["run"], input="y\ny\n")
+    result = CliRunner().invoke(cli.main, ["run"])
     assert result.exit_code == 0, result.output
     assert started["machine_id"] == "m-1"
     assert started["server_url"] == "ws://192.168.0.10:8000/ws/machines/m-1"

@@ -53,13 +53,12 @@ afterEach(() => {
 })
 
 describe('MachinePairingSection', () => {
-  it('[NODE-22] shows a waiting machine with its code, confirmation state and time left', async () => {
+  it('[NODE-22] shows a waiting machine with its code and time left', async () => {
     state.pending = [waiting]
     render(<MachinePairingSection />)
     expect(await screen.findByText('482 913')).toBeInTheDocument()
     expect(screen.getByText('gpu-box')).toBeInTheDocument()
     expect(screen.getByText('gpu-box.local · 192.168.0.42')).toBeInTheDocument()
-    expect(screen.getByText('Waiting for the machine to confirm')).toBeInTheDocument()
     expect(screen.getByText('Expires in 4:05')).toBeInTheDocument()
     expect(screen.getByText('Visible on this network at 192.168.0.10:8000')).toBeInTheDocument()
   })
@@ -68,7 +67,7 @@ describe('MachinePairingSection', () => {
     state.pending = [waiting]
     render(<MachinePairingSection />)
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
-    expect(await screen.findByText('Approved. It connects once the machine confirms the code.')).toBeInTheDocument()
+    expect(await screen.findByText('Approved. It connects within a few seconds.')).toBeInTheDocument()
     expect(state.calls.some(c => c.url.endsWith('/pending/req-1/approve') && c.method === 'POST')).toBe(true)
   })
 

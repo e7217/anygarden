@@ -650,6 +650,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.local_machine_id = owner.identity["machine_id"]
         app.state.node_owner = owner
         app.state.node_shutdown_complete = False
+        # #1083 — `anygarden pairing` on this computer approves with this.
+        from anygarden.machine_pairing import local_admin
+
+        app.state.local_admin_token = local_admin.issue(owner.data_dir)
     clean = False
     try:
         await _startup_server(app)
@@ -716,6 +720,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                         await listener.stop()
                 finally:
                     try:
+                        join_jobs = getattr(app.state, "node_join_jobs", None)
+                        if join_jobs is not None:
+                            await join_jobs.close()
                         if machine_links is not None:
                             await machine_links.close()
                     finally:
@@ -733,11 +740,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 async def _start_pairing_advertising(app: FastAPI) -> None:
     """#1081 — advertise on the LAN if an admin left machine pairing on."""
     from anygarden.machine_pairing.advertiser import sync_advertising
-    from anygarden.machine_pairing.settings import pairing_enabled
+    from anygarden.machine_pairing.settings import default_enabled, pairing_enabled
 
     try:
         async with app.state.session_factory() as db:
-            enabled = await pairing_enabled(db)
+            enabled = await pairing_enabled(db, default_enabled(app.state.config))
         if enabled:
             await sync_advertising(app, True)
     except Exception:  # Advertising is a convenience; never block startup.

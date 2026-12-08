@@ -14,6 +14,7 @@ from anygarden.auth.api_key import (
 )
 from anygarden.auth.dependencies import Identity, get_identity
 from anygarden.auth.limiter import FailureLimiter
+from anygarden.machine_pairing.local_admin import HEADER as LOCAL_ADMIN_HEADER
 from anygarden.rooms.authorization import room_authorization_session
 
 
@@ -140,13 +141,20 @@ async def get_admin_identity(
 
 
 async def get_infra_admin_identity(
-    identity: Identity = Depends(get_admin_identity),
+    request: Request,
+    db: AsyncSession = Depends(get_db),
 ) -> Identity:
     """An admin whose API key, if any, carries the ``admin`` scope (#1081).
 
     For actions that create infrastructure credentials (approving a machine
-    pairing), a ``write`` key of an admin account is not enough.
+    pairing), a ``write`` key of an admin account is not enough. #1083 — on
+    an integrated node, the local admin token from its data directory also
+    counts and acts as the node's first admin.
     """
+    presented = request.headers.get(LOCAL_ADMIN_HEADER)
+    if presented is not None:
+        return await _local_admin_identity(request, db, presented)
+    identity = await get_admin_identity(await get_current_identity(request, db))
     if identity.api_key_scope is not None and not scope_allows(
         identity.api_key_scope, SCOPE_ADMIN
     ):
@@ -155,6 +163,40 @@ async def get_infra_admin_identity(
             detail=f"This API key does not have the {SCOPE_ADMIN} scope",
         )
     return identity
+
+
+async def _local_admin_identity(
+    request: Request, db: AsyncSession, presented: str
+) -> Identity:
+    from sqlalchemy import select
+
+    from anygarden.auth.jwt import UserClaims
+    from anygarden.db.models import User
+    from anygarden.machine_pairing.local_admin import matches
+
+    if not matches(getattr(request.app.state, "local_admin_token", None), presented):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="The local admin token does not match this node",
+        )
+    admin = (
+        await db.execute(
+            select(User)
+            .where(User.is_admin.is_(True), User.disabled_at.is_(None))
+            .order_by(User.created_at)
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if admin is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Create the first account in the web UI before approving machines",
+        )
+    return Identity(
+        kind="user",
+        id=admin.id,
+        claims=UserClaims(user_id=admin.id, email=admin.email or "", is_admin=True),
+    )
 
 
 async def forbid_guest(

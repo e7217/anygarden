@@ -11,7 +11,7 @@ You need [uv](https://docs.astral.sh/uv/); it brings Python 3.12+ if you don't
 have it.
 
 ```bash
-uv tool install "anygarden[server,agent]"
+uv tool install anygarden
 ```
 
 Agents run on an engine CLI. Install one with npm (Node.js) and sign in:
@@ -39,16 +39,16 @@ Stop with `anygarden stop`.
 
 ![The Overview map while lead asks reviewer a question](https://raw.githubusercontent.com/e7217/anygarden/main/docs/assets/overview.png)
 
-To run agents on more machines, see
+To add another computer on the same network, install anygarden there and run
+`anygarden start`; it finds this server and asks to join, and you approve it
+once under **Machines**. For other setups, see
 [machine operations](https://github.com/e7217/anygarden/blob/main/packages/cluster/docs/machine/operations.md).
 
 ## Extras
 
-| Extra | What it is |
-|---|---|
-| `anygarden[server]` | server, REST/WebSocket API and web UI |
-| `anygarden[machine]` | machine daemon for extra hosts, with the agent runtime it launches |
-| `anygarden[agent]` | agent runtime and engine adapters (`anygarden agent`, `anygarden client`) |
+One install carries the server, the machine daemon and the agent runtime. The
+old extras (`anygarden[server]`, `anygarden[machine]`, `anygarden[agent]`)
+still install and add nothing.
 
 Other entry points share the same `anygarden` command:
 

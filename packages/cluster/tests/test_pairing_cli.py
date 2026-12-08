@@ -71,8 +71,8 @@ def env(config: AnygardenSettings, tmp_path, monkeypatch):
     class SharedClient:
         """The CLI closes its client; keep the shared TestClient open."""
 
-        def __init__(self, api_key):
-            self.auth = {"Authorization": f"Bearer {api_key}"}
+        def __init__(self, headers):
+            self.auth = headers
 
         def request(self, method, url, **kwargs):
             return client.request(method, url, headers=self.auth, **kwargs)
@@ -80,11 +80,11 @@ def env(config: AnygardenSettings, tmp_path, monkeypatch):
         def close(self):
             pass
 
-    def fake_client(server, api_key):
-        return SharedClient(api_key)
+    def fake_client(server, headers):
+        return SharedClient(headers)
 
     monkeypatch.setattr(pairing_cli, "_client", fake_client)
-    yield {"client": client, "keys": keys}
+    yield {"client": client, "keys": keys, "app": app}
     asyncio.run(engine.dispose())
 
 
@@ -139,7 +139,6 @@ def test_enable_list_approve_by_code(env):
     approved = _run(env, "approve", pc.format_code(code), input="y\n")
     assert approved.exit_code == 0, approved.output
     assert "Approved gpu-box" in approved.output
-    assert "confirms the code" in approved.output
     pending = env["client"].get(f"{BASE}/pending", headers=_admin(env)).json()
     assert pending[0]["id"] == request_id and pending[0]["approved"] is True
 
@@ -172,7 +171,7 @@ def test_unknown_code_and_disable(env):
 
 
 def test_unreachable_server_is_explained(monkeypatch):
-    def broken(server, api_key):
+    def broken(server, headers):
         return httpx.Client(
             base_url=server,
             transport=httpx.MockTransport(lambda request: (_ for _ in ()).throw(httpx.ConnectError("refused"))),
@@ -182,3 +181,40 @@ def test_unreachable_server_is_explained(monkeypatch):
     result = CliRunner().invoke(pairing_cli.pairing_group, ["status", "--api-key", "agu_x"])
     assert result.exit_code != 0
     assert "Could not reach the server" in result.output
+
+
+@pytest.mark.req("NODE-28")
+def test_no_key_on_the_nodes_computer_uses_the_local_token(env, tmp_path):
+    from anygarden.machine_pairing import local_admin
+
+    data_dir = tmp_path / "node"
+    env["app"].state.local_admin_token = local_admin.issue(data_dir)
+    _run(env, "enable")
+    request_id, code = _machine_request(env["client"])
+
+    result = CliRunner().invoke(
+        pairing_cli.pairing_group, ["approve", code, "--yes", "--data-dir", str(data_dir)]
+    )
+    assert result.exit_code == 0, result.output
+    assert env["client"].get(f"{BASE}/pending", headers=_admin(env)).json()[0]["approved"]
+
+
+@pytest.mark.req("NODE-28")
+def test_a_stale_local_token_is_refused(env, tmp_path):
+    from anygarden.machine_pairing import local_admin
+
+    data_dir = tmp_path / "node"
+    local_admin.issue(data_dir)  # written by an earlier start
+    env["app"].state.local_admin_token = "current-token"
+    result = CliRunner().invoke(
+        pairing_cli.pairing_group, ["list", "--data-dir", str(data_dir)]
+    )
+    assert result.exit_code != 0 and "did not accept" in result.output
+
+
+def test_no_key_and_no_node_explains(tmp_path, monkeypatch):
+    monkeypatch.delenv("ANYGARDEN_API_KEY", raising=False)
+    result = CliRunner().invoke(
+        pairing_cli.pairing_group, ["list", "--data-dir", str(tmp_path / "none")]
+    )
+    assert result.exit_code != 0 and "--api-key" in result.output

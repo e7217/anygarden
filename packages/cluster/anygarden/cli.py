@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -229,10 +230,10 @@ def _load_or_hint(extra: str, import_fn):
     """
     try:
         return import_fn()
-    except ImportError as exc:  # optional extra not installed
+    except ImportError as exc:  # broken install
         raise SystemExit(
-            f'"anygarden {extra}" requires the {extra} extra. '
-            f'Install it with:\n\n    pip install "anygarden[{extra}]"\n\n'
+            f'"anygarden {extra}" could not load its dependencies. '
+            'Reinstall with:\n\n    pip install --upgrade anygarden\n\n'
             f"(import failed: {exc})"
         )
 
@@ -267,11 +268,11 @@ def _server_extra_installed() -> bool:
 @dispatch.command(name="server", context_settings=_PASSTHROUGH, add_help_option=False)
 @click.pass_context
 def _server(ctx: click.Context) -> None:
-    """Run the chat server (requires ``anygarden[server]``)."""
+    """Run the chat server."""
     if not _server_extra_installed():
         raise SystemExit(
-            '"anygarden server" requires the server extra. '
-            'Install it with:\n\n    pip install "anygarden[server]"\n'
+            '"anygarden server" could not load its dependencies. '
+            'Reinstall with:\n\n    pip install --upgrade anygarden\n'
         )
     # ``main`` lives in this same module; FastAPI/uvicorn are imported lazily
     # inside ``_run_server`` / ``migrate``.
@@ -399,6 +400,11 @@ def _browser_url(host: str, port: int) -> str:
     help="Federation listener bind address (default: 0.0.0.0 when --peer-port is given)",
 )
 @click.option(
+    "--no-join",
+    is_flag=True,
+    help="On a new node, do not look for a server on this network to join",
+)
+@click.option(
     "--peer-public-url",
     default=None,
     help=(
@@ -415,6 +421,7 @@ def start_node(
     reload: bool,
     peer_port: int | None,
     peer_host: str | None,
+    no_join: bool,
     peer_public_url: str | None,
 ) -> None:
     """Run the API and owned local execution together, in the foreground."""
@@ -434,7 +441,7 @@ def start_node(
         )
     if not _server_extra_installed():
         raise click.ClickException(
-            'Install the node with: pip install "anygarden[server,agent]"'
+            "Reinstall the node with: pip install --upgrade anygarden"
         )
     try:
         import anygarden.agent.cli  # noqa: F401 — needs the [agent] extra's dependencies
@@ -443,7 +450,7 @@ def start_node(
         from anygarden.config import AnygardenSettings
     except ImportError as exc:
         raise click.ClickException(
-            'Install the node with: pip install "anygarden[server,agent]"'
+            "Reinstall the node with: pip install --upgrade anygarden"
         ) from exc
     data_dir = data_dir.absolute()
     if data_dir.is_symlink():
@@ -519,11 +526,23 @@ def start_node(
             config.peer_listen_host = peer_host or "0.0.0.0"
     if host is not None:
         config.host = host
+    elif "host" not in config.model_fields_set:
+        # #1083 — another computer on the network can find and join this
+        # node without extra options. Signing in is still required.
+        config.host = "0.0.0.0"
     if port is not None:
         config.port = port
+    if config.db_url == f"sqlite+aiosqlite:///{data_dir / 'anygarden.db'}":
+        # #1083 — a brand-new node may join a server found on this network.
+        from anygarden.node.join import first_run
+
+        first_run(data_dir, interactive=not no_join and sys.stdin.isatty())
     _apply_runtime_env(config.host, config.port, config.db_url, config.log_level)
     app = create_app(config)
     browser_url = _browser_url(config.host, config.port)
+    from anygarden.machine_pairing.advertiser import advertise_addresses
+
+    lan_urls = [f"http://{ip}:{config.port}" for ip in advertise_addresses(config.host)]
 
     class _NodeServer(uvicorn.Server):
         async def startup(self, sockets=None) -> None:
@@ -532,6 +551,8 @@ def start_node(
             # sees where to go instead of a bind address and JSON logs.
             if self.started:
                 click.echo(f"Open {browser_url} in your browser.")
+                if lan_urls:
+                    click.echo(f"Other computers on this network: {', '.join(lan_urls)}")
 
     server = _NodeServer(
         uvicorn.Config(

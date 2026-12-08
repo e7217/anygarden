@@ -38,8 +38,8 @@ from anygarden.machine.link_code import (
 )
 from anygarden.machine.pairing_client import (
     PairingClientError,
-    PairingResult,
     PairingSession,
+    run_pairing,
     save_paired_connection,
 )
 from anygarden.machine.updater import run_update
@@ -332,11 +332,7 @@ def _choose_server(server: str | None) -> str:
         )
     if len(found) == 1:
         only = found[0]
-        if not click.confirm(
-            f"Found {only.name} ({only.address}:{only.port}). Send a connection request?",
-            default=True,
-        ):
-            raise click.ClickException("Cancelled.")
+        click.echo(f"Found {only.name} ({only.address}:{only.port}).")
         return only.base_url
     for index, item in enumerate(found, 1):
         click.echo(f"  {index}. {item.name} ({item.address}:{item.port})")
@@ -344,35 +340,12 @@ def _choose_server(server: str | None) -> str:
     return found[choice - 1].base_url
 
 
-async def _pair_with(base_url: str, name: str, hostname: str) -> PairingResult:
-    async with httpx.AsyncClient(timeout=10) as http:
-        session = PairingSession(http, base_url)
-        code = await session.begin(name=name, hostname=hostname)
-        try:
-            server = session.server_name or base_url
-            click.echo(f"\nConnection request sent to {server}.")
-            click.echo(f"\n    Confirmation code: {pc.format_code(code)}\n")
-            click.echo(
-                "Check that the server shows the same code: Admin > Machines in the "
-                "web UI, or `anygarden pairing list` on the server."
-            )
-            same = await asyncio.to_thread(
-                click.confirm, "Does the server show the same code?", default=False
-            )
-            if not same:
-                raise click.ClickException(
-                    "Cancelled: the code was not confirmed. Nothing was saved."
-                )
-            await session.confirm()
-            click.echo("Waiting for an admin to approve this machine... (Ctrl+C cancels)")
-            while True:
-                result = await session.poll()
-                if result is not None:
-                    return result
-                await asyncio.sleep(PAIRING_POLL_SECONDS)
-        except BaseException:
-            await session.cancel()
-            raise
+def _show_code(session: PairingSession) -> None:
+    server = session.server_name or session.base_url
+    click.echo(f"Connection request sent to {server}.")
+    click.echo(f"Approve this machine in {server}'s web UI (Admin > Machines).")
+    click.echo(f"Code shown there for this machine: {pc.format_code(session.code)}")
+    click.echo("Waiting for approval... (Ctrl+C cancels)")
 
 
 def _pair_and_save(
@@ -391,13 +364,22 @@ def _pair_and_save(
         )
     if not _stdin_is_tty():
         raise click.ClickException(
-            "Pairing asks you to compare a code, so it needs an interactive terminal."
+            "Pairing waits for an approval and may ask you to pick a server, so it "
+            "needs an interactive terminal."
         )
     base_url = _choose_server(server)
     hostname = socket.gethostname()
     display_name = name.strip() or hostname
     try:
-        result = asyncio.run(_pair_with(base_url, display_name, hostname))
+        result = asyncio.run(
+            run_pairing(
+                base_url,
+                name=display_name,
+                hostname=hostname,
+                on_code=_show_code,
+                poll_seconds=PAIRING_POLL_SECONDS,
+            )
+        )
     except PairingClientError as exc:
         raise click.ClickException(str(exc)) from exc
     try:
@@ -423,7 +405,7 @@ def _pair_and_save(
 )
 @_data_dir_option
 def pair(server: str | None, name: str, replace: bool, data_dir: Path | None) -> None:
-    """Connect to a server by comparing a code instead of copying a token."""
+    """Connect to a server with one approval instead of copying a token."""
     paths = _paths(data_dir)
     _pair_and_save(server, name, replace, paths)
     click.echo(f"Start or restart with: anygarden machine run{_data_dir_arg(paths)}")

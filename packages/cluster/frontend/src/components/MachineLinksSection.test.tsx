@@ -55,7 +55,7 @@ describe('serve another server (#848)', () => {
       return respond(200, [])
     })
     render(<MachineLinksSection />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Add' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect with a code instead' }))
     const field = screen.getByLabelText('Connection code')
     fireEvent.change(field, { target: { value: 'agmachine1.self' } })
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }))

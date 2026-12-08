@@ -32,7 +32,7 @@ Anygarden이 처리합니다.
 알아서 준비합니다.
 
 ```bash
-uv tool install "anygarden[server,agent]"
+uv tool install anygarden
 ```
 
 에이전트는 엔진 CLI로 실행됩니다. npm(Node.js)으로 하나를 설치하고 로그인하세요.
@@ -61,6 +61,13 @@ anygarden start
 ![lead가 reviewer에게 묻는 중인 현황 화면](https://raw.githubusercontent.com/e7217/anygarden/main/docs/assets/overview.png)
 
 종료는 `anygarden stop`. 데이터는 `~/.anygarden`에 저장됩니다.
+
+## 다른 컴퓨터 추가
+
+같은 네트워크라면 다른 컴퓨터에도 anygarden을 설치하고 `anygarden start`를
+실행하세요. 이 서버를 찾아 합류를 요청하고, 여기 **머신** 화면에서 한 번 승인하면
+그 컴퓨터에서도 에이전트가 실행됩니다. 이미 자기 노드를 쓰는 컴퓨터는 자기
+**머신** 화면에서 합류할 수 있고, 기존 에이전트와 방은 그대로 남습니다.
 
 ## 더 알아보기
 

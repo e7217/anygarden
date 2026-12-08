@@ -13,21 +13,15 @@ readme = "README.md"
 # it with its own interpreter, so the whole distribution needs 3.12.
 requires-python = ">=3.12"
 
-# #396 — the bare ``anygarden`` core is just the unified ``anygarden``
-# dispatcher (``anygarden.cli:dispatch``), which only needs click. The
-# heavy server stack, the machine daemon, and the agent runtime are
-# pulled in by the ``[server]`` / ``[machine]`` / ``[agent]`` extras so a
-# worker host can ``pip install "anygarden[machine]"`` without dragging in
-# FastAPI/SQLAlchemy. Each subcommand lazy-imports its target and prints an
-# install hint when the matching extra is absent.
+# #1083 — one install for every computer: ``uv tool install anygarden``
+# runs the server, the machine daemon and the agent runtime. Every computer
+# is a node (``anygarden start``) that can also join another server, so the
+# light worker-only install no longer pays for its extra command. The old
+# extras stay as empty aliases so ``anygarden[server,agent]`` and
+# ``anygarden[machine]`` (self-update, install manifests, existing docs)
+# keep installing the same thing.
 dependencies = [
     "click>=8.1",
-]
-
-[project.optional-dependencies]
-# Full chat server (``anygarden server``). Everything the FastAPI app and
-# its CLI (init/migrate/run) import lives here.
-server = [
     "jsonschema>=4.23,<5",
     "fastapi>=0.110,<0.120",
     "uvicorn[standard]>=0.29",
@@ -57,47 +51,19 @@ server = [
     # #420 — OpenTelemetry tracing exported over OTLP/HTTP to Langfuse.
     "opentelemetry-sdk>=1.27",
     "opentelemetry-exporter-otlp-proto-http>=1.27",
-    # #397 — the server imports ``anygarden.machine.safefs.secure_chmod``
-    # at module load (app.py) and the integrated node runs the machine
-    # daemon in-process, so the server extra carries the machine extra.
-    "anygarden[machine]",
-]
-# Machine daemon only (``anygarden machine``). Kept light — no server stack.
-# #754 — the daemon ships inside this distribution; it was the separate
-# ``anygarden-machine`` package before.
-machine = [
+    # Machine daemon (#754) and agent runtime (#832).
     "websockets>=12.0",
-    "httpx>=0.27",
-    "pydantic>=2.6,<3.0",
-    "pydantic-settings>=2.2",
-    "click>=8.1",
-    "structlog>=24.1",
     "psutil>=5.9",
     "pyyaml>=6.0",
-    "argon2-cffi>=23.1",
-    "cryptography>=42",
-    # #550 — PEP 440 validation of the optional self-update target version.
-    "packaging>=23",
     # #1081 — LAN pairing: the server advertises itself over mDNS and a new
-    # machine browses for it. The server extra pulls this in via machine.
+    # machine browses for it.
     "zeroconf>=0.131",
-    # #832 — the daemon runs every agent with its own interpreter
-    # (``python -m anygarden.agent.cli``), so a machine install carries the
-    # agent runtime instead of fetching it with uvx.
-    "anygarden[agent]",
 ]
-# Agent + interactive client (``anygarden agent`` / ``anygarden client``).
-# #832 — the runtime ships inside this distribution at ``anygarden.agent``;
-# it was the separate ``anygarden-agent`` package before.
-agent = [
-    "websockets>=12.0",
-    "httpx>=0.27",
-    "pydantic>=2.6,<3.0",
-    "click>=8.1",
-    "structlog>=24.1",
-    "pyyaml>=6.0",
-    "psutil>=5.9",
-]
+
+[project.optional-dependencies]
+server = []
+machine = []
+agent = []
 dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.23",

@@ -2,13 +2,16 @@
 
 ``begin`` sends this machine's public key and a commitment to its nonce,
 receives the server's key and nonce, then reveals the nonce; both sides now
-show the same six-digit code. The person at this machine ``confirm``s that
-the server's screen shows that code, an admin approves on the server, and
-``poll`` returns the machine ID and the token, opened with the agreed key.
+show the same six-digit code. An admin approves on the server and ``poll``
+returns the machine ID and the token, opened with the agreed key. #1083 —
+the machine no longer asks its user to confirm; ``run_pairing`` sends the
+confirmation itself for servers that still wait for it.
 """
 
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -145,6 +148,39 @@ class PairingSession:
         return PairingResult(
             machine_id=str(body["machine_id"]), token=token, server_name=self.server_name
         )
+
+
+async def run_pairing(
+    base_url: str,
+    *,
+    name: str,
+    hostname: str,
+    on_code: Callable[[PairingSession], None],
+    poll_seconds: float = 2.0,
+    http: httpx.AsyncClient | None = None,
+) -> PairingResult:
+    """Ask *base_url* to pair and wait for an admin; cancel on any exit but success.
+
+    ``on_code`` runs once the code is known, to show it to the person.
+    """
+    client = http or httpx.AsyncClient(timeout=10)
+    try:
+        session = PairingSession(client, base_url)
+        await session.begin(name=name, hostname=hostname)
+        try:
+            await session.confirm()
+            on_code(session)
+            while True:
+                result = await session.poll()
+                if result is not None:
+                    return result
+                await asyncio.sleep(poll_seconds)
+        except BaseException:
+            await session.cancel()
+            raise
+    finally:
+        if http is None:
+            await client.aclose()
 
 
 def save_paired_connection(

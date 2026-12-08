@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Loader2, Plus, Unplug } from 'lucide-react'
+import { ExternalLink, KeyRound, Loader2, Plus, Unplug } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -8,6 +8,7 @@ import { useFeedback } from '@/components/feedback/FeedbackProvider'
 import { useLocale } from '@/i18n/LocaleProvider'
 import type { MessageKey } from '@/i18n/messages'
 import { MachineLinkError, useMachineLinks, type MachineLink } from '@/hooks/useMachineLinks'
+import JoinServerDialog from '@/components/JoinServerDialog'
 
 const ERROR_KEYS: Record<string, MessageKey> = {
   MACHINE_LINK_CODE_INVALID: 'admin.machineLinks.codeInvalid',
@@ -29,8 +30,9 @@ function dot(status: MachineLink['status']) {
 export default function MachineLinksSection() {
   const { t } = useLocale()
   const { confirm, notify } = useFeedback()
-  const { links, available, addLink, removeLink } = useMachineLinks()
+  const { links, available, addLink, removeLink, findNearby, startJoin, readJoin, cancelJoin } = useMachineLinks()
   const [open, setOpen] = useState(false)
+  const [joinOpen, setJoinOpen] = useState(false)
   const [code, setCode] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -80,9 +82,9 @@ export default function MachineLinksSection() {
     <section aria-labelledby="machine-links-title" className="border-t border-[var(--color-border)] px-4 py-3">
       <div className="flex items-center justify-between gap-2">
         <h2 id="machine-links-title" className="text-caption font-semibold text-[var(--color-foreground)]">{t('admin.machineLinks.title')}</h2>
-        <Button variant="ghost" size="sm" onClick={() => { setError(null); setOpen(true) }}>
+        <Button variant="ghost" size="sm" onClick={() => setJoinOpen(true)}>
           <Plus />
-          {t('admin.machineLinks.add')}
+          {t('admin.machineLinks.join.open')}
         </Button>
       </div>
       <p className="mt-1 text-badge leading-relaxed text-[var(--color-foreground-muted)]">{t('admin.machineLinks.purpose')}</p>
@@ -97,9 +99,16 @@ export default function MachineLinksSection() {
                   <div className="truncate text-caption font-medium text-[var(--color-foreground)]">{link.name}</div>
                   <div className="truncate text-badge text-[var(--color-foreground-muted)]" title={link.server}>{link.server}</div>
                 </div>
-                <Button variant="ghost" size="icon" onClick={() => void remove(link)} aria-label={t('admin.machineLinks.removeLabel', { name: link.name })}>
-                  <Unplug />
-                </Button>
+                <div className="flex shrink-0 items-center">
+                  <Button variant="ghost" size="icon" asChild>
+                    <a href={link.server} target="_blank" rel="noreferrer" aria-label={t('admin.machineLinks.openServer', { server: link.server })} title={t('admin.machineLinks.openServer', { server: link.server })}>
+                      <ExternalLink />
+                    </a>
+                  </Button>
+                  <Button variant="ghost" size="icon" onClick={() => void remove(link)} aria-label={t('admin.machineLinks.removeLabel', { name: link.name })}>
+                    <Unplug />
+                  </Button>
+                </div>
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-badge">
                 <span className="flex items-center gap-1 text-[var(--color-foreground-muted)]">
@@ -116,6 +125,24 @@ export default function MachineLinksSection() {
           ))}
         </ul>
       )}
+
+      <button
+        type="button"
+        onClick={() => { setError(null); setOpen(true) }}
+        className="mt-2 inline-flex min-h-[var(--control-sm-height)] items-center gap-1.5 rounded-[var(--radius-sm)] px-1 text-badge font-medium text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-focus)]"
+      >
+        <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+        {t('admin.machineLinks.add')}
+      </button>
+
+      <JoinServerDialog
+        open={joinOpen}
+        onOpenChange={setJoinOpen}
+        findNearby={findNearby}
+        startJoin={startJoin}
+        readJoin={readJoin}
+        cancelJoin={cancelJoin}
+      />
 
       <Dialog open={open} onOpenChange={value => { if (!saving) setOpen(value) }}>
         <DialogContent className="max-w-lg">

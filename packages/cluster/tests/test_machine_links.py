@@ -256,3 +256,107 @@ def test_links_need_an_integrated_node(tmp_path, monkeypatch):
         )
     assert response.status_code == 404
     assert response.json()["detail"]["code"] == "MACHINE_LINKS_UNAVAILABLE"
+
+
+# ── #1083 — join a server found on this network ──────────────────────
+
+
+def _poll_join(client, job_id, until, tries=100):
+    import time
+
+    for _ in range(tries):
+        job = client.get(f"/api/v1/machine-links/join/{job_id}", headers=client.admin).json()
+        if job["status"] in until:
+            return job
+        time.sleep(0.02)
+    raise AssertionError(f"join stayed {job['status']}")
+
+
+@pytest.mark.req("NODE-26")
+def test_a_running_node_joins_a_nearby_server_and_keeps_its_own(node_client):
+    import threading
+
+    from anygarden.machine.pairing_client import PairingResult
+    from anygarden.node.join import JoinJobs
+
+    client = node_client
+    approved = threading.Event()
+
+    async def fake_pairing(base_url, *, name, hostname, on_code):
+        session = type("S", (), {"code": "482913", "server_name": "home-server"})()
+        on_code(session)
+        while not approved.is_set():
+            await asyncio.sleep(0.01)
+        return PairingResult(machine_id="m-home", token=TOKEN, server_name="home-server")
+
+    client.app.state.node_join_jobs = JoinJobs(
+        client.app.state.machine_links, pairing=fake_pairing, hostname=lambda: "gpu-box"
+    )
+    url = "/api/v1/machine-links/join"
+    assert client.post(url, headers=client.member, json={"base_url": "http://h:8000"}).status_code == 403
+    assert client.post(url, headers=client.admin, json={"base_url": "ftp://h"}).status_code == 422
+
+    started = client.post(url, headers=client.admin, json={"base_url": "http://192.168.0.10:8000"})
+    assert started.status_code == 202, started.text
+    job = _poll_join(client, started.json()["id"], {"waiting"})
+    assert job["code"] == "482913" and job["server_name"] == "home-server"
+    busy = client.post(url, headers=client.admin, json={"base_url": "http://other:8000"})
+    assert busy.status_code == 409
+
+    approved.set()
+    job = _poll_join(client, job["id"], {"approved"})
+    assert job["link"]["machine_id"] == "m-home"
+    assert job["link"]["server"] == "http://192.168.0.10:8000"
+    assert TOKEN not in str(job)
+    links = client.get("/api/v1/machine-links", headers=client.admin).json()
+    assert [link["machine_id"] for link in links] == ["m-home"]
+    # The node's own account and data are untouched.
+    assert client.get("/api/v1/auth/me", headers=client.admin).status_code == 200
+
+
+def test_a_join_can_be_cancelled_or_fail(node_client):
+    from anygarden.machine.pairing_client import PairingClientError
+    from anygarden.node.join import JoinJobs
+
+    client = node_client
+    url = "/api/v1/machine-links/join"
+
+    async def waits_forever(base_url, *, name, hostname, on_code):
+        on_code(type("S", (), {"code": "111111", "server_name": "x"})())
+        await asyncio.Event().wait()
+
+    client.app.state.node_join_jobs = JoinJobs(client.app.state.machine_links, pairing=waits_forever)
+    job = client.post(url, headers=client.admin, json={"base_url": "http://h:8000"}).json()
+    _poll_join(client, job["id"], {"waiting"})
+    assert client.delete(f"{url}/{job['id']}", headers=client.admin).status_code == 204
+    assert _poll_join(client, job["id"], {"cancelled"})["status"] == "cancelled"
+
+    async def refused(base_url, *, name, hostname, on_code):
+        raise PairingClientError("This server does not accept pairing requests.")
+
+    client.app.state.node_join_jobs = JoinJobs(client.app.state.machine_links, pairing=refused)
+    job = client.post(url, headers=client.admin, json={"base_url": "http://h:8000"}).json()
+    failed = _poll_join(client, job["id"], {"failed"})
+    assert "does not accept" in failed["error"]
+    assert client.get("/api/v1/machine-links", headers=client.admin).json() == []
+
+
+def test_nearby_hides_this_node(node_client, monkeypatch):
+    from anygarden.machine.discovery import DiscoveredServer
+    from anygarden.machine_pairing.advertiser import get_advertiser, instance_id
+
+    client = node_client
+    own = get_advertiser(client.app)
+    found = [
+        DiscoveredServer("self", "10.0.0.2", own.port, "http", instance_id(own.name, own.port)),
+        DiscoveredServer("home-server", "10.0.0.5", 8000, "http", "zzz"),
+    ]
+
+    async def fake_discover():
+        return found
+
+    monkeypatch.setattr("anygarden.machine.discovery.discover", fake_discover)
+    nearby = client.get("/api/v1/machine-links/nearby", headers=client.admin).json()
+    assert nearby == [
+        {"name": "home-server", "address": "10.0.0.5", "port": 8000, "base_url": "http://10.0.0.5:8000"}
+    ]
