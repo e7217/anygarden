@@ -1,12 +1,39 @@
 # 머신 데몬 운영 (`anygarden machine`)
 
-## 설치 및 실행
+## 가장 쉬운 방법: 같은 네트워크에서 `anygarden start` (#1083)
 
-머신 데몬은 `anygarden` 배포 패키지의 `machine` extra로 설치한다(#754 이전에는
-별도 `anygarden-machine` 패키지였다). 서버 스택(FastAPI/SQLAlchemy)은 설치되지 않는다.
+추가 컴퓨터에도 메인과 똑같이 설치하고 실행한다.
 
 ```bash
-pip install "anygarden[machine]"
+uv tool install anygarden
+anygarden start
+```
+
+새 노드의 첫 실행에서 같은 네트워크의 서버(mDNS `_anygarden._tcp`)를 찾으면
+"합류 / 새 서버"를 묻는다. 합류를 고르면 메인 서버의 웹 **관리 › 머신 › 같은 네트워크의
+머신**에 요청이 뜨고, 관리자가 한 번 승인하면 연결된다. 서버 컴퓨터의 터미널에서는
+`anygarden pairing approve <코드>`로도 승인할 수 있다(그 컴퓨터에서는 API 키 불필요).
+
+- 합류한 컴퓨터도 노드로 실행된다. 연결은 머신 링크(#848)로 저장되고, 노드 웹의
+  머신 화면에서 끊을 수 있다. 계정 없이 합류한 노드의 웹은 메인 서버로 안내한다.
+- 이미 쓰던 노드는 자기 웹의 **머신 › 다른 서버에 합류 › 합류**로 같은 일을 한다.
+  기존 에이전트와 방은 그대로 남는다.
+- 처음에 묻지 않게 하려면 `anygarden start --no-join`. 터미널 없이(systemd 등)
+  실행하면 묻지 않는다.
+- `anygarden start`는 기본으로 모든 인터페이스(0.0.0.0)에 바인드한다. 이 컴퓨터에서만
+  열려면 `--host 127.0.0.1`(또는 설정 파일의 `ANYGARDEN_HOST`).
+- 페어링 요청 받기는 노드에서 기본으로 켜져 있다. 끄려면 머신 화면의 스위치나
+  `anygarden pairing disable`.
+- 다른 네트워크(VPN 등)에서는 합류 대화상자에 서버 주소를 입력하거나
+  `anygarden machine pair --server http://HOST:PORT`를 쓴다.
+
+## 설치 및 실행 (머신 데몬만)
+
+머신 데몬은 `anygarden` 배포 패키지에 포함되어 있다(#754 이전에는 별도
+`anygarden-machine` 패키지였다). #1083부터 extra 없이 설치해도 된다.
+
+```bash
+pip install anygarden
 # 또는 전용 venv + systemd 유닛까지 한 번에: packages/cluster/scripts/install-machine.sh
 ```
 

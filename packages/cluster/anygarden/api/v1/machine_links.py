@@ -87,3 +87,77 @@ async def remove_machine_link(
         await _manager(request).remove(machine_id)
     except MachineLinkError as exc:
         raise _error(exc) from None
+
+
+# ── #1083 — join a server found on this network ──────────────────────
+
+
+def _jobs(request: Request):
+    from anygarden.node.join import JoinJobs
+
+    manager = _manager(request)
+    jobs = getattr(request.app.state, "node_join_jobs", None)
+    if jobs is None:
+        jobs = request.app.state.node_join_jobs = JoinJobs(manager)
+    return jobs
+
+
+@router.get("/nearby")
+async def nearby_servers(
+    request: Request, _: Annotated[Identity, Depends(get_admin_identity)]
+) -> list[dict]:
+    """Servers advertising on this network, other than this node."""
+    from anygarden.machine.discovery import discover
+    from anygarden.machine_pairing.advertiser import get_advertiser, instance_id
+
+    _manager(request)
+    own = get_advertiser(request.app)
+    own_id = instance_id(own.name, own.port)
+    found = await discover()
+    return [
+        {"name": s.name, "address": s.address, "port": s.port, "base_url": s.base_url}
+        for s in found
+        if s.instance_id != own_id
+    ]
+
+
+@router.post("/join", status_code=202)
+async def join_server(
+    request: Request, _: Annotated[Identity, Depends(get_admin_identity)]
+) -> dict:
+    from anygarden.machine.link_code import InvalidMachineConnection, machine_ws_url
+
+    jobs = _jobs(request)
+    try:
+        body = json.loads(await request.body() or b"{}")
+        base_url = body["base_url"]
+        if not isinstance(base_url, str):
+            raise TypeError
+        machine_ws_url(base_url, "probe")
+    except (ValueError, TypeError, KeyError, InvalidMachineConnection):
+        raise _fail(
+            "MACHINE_LINK_JOIN_INVALID",
+            "Send the server address as {\"base_url\": \"http://host:port\"}.",
+            422,
+        ) from None
+    try:
+        return jobs.start(base_url).describe()
+    except RuntimeError as exc:
+        raise _fail("MACHINE_LINK_JOIN_BUSY", str(exc), 409) from None
+
+
+@router.get("/join/{job_id}")
+async def join_status(
+    job_id: str, request: Request, _: Annotated[Identity, Depends(get_admin_identity)]
+) -> dict:
+    job = _jobs(request).get(job_id)
+    if job is None:
+        raise _fail("MACHINE_LINK_JOIN_NOT_FOUND", "No such join request.", 404)
+    return job.describe()
+
+
+@router.delete("/join/{job_id}", status_code=204)
+async def cancel_join(
+    job_id: str, request: Request, _: Annotated[Identity, Depends(get_admin_identity)]
+) -> None:
+    await _jobs(request).cancel(job_id)

@@ -5,9 +5,11 @@ A request lives at most ``REQUEST_TTL_SECONDS``. The server runs one process
 simply drops what was pending; the machine asks again.
 
 Lifecycle: ``create`` (machine sends its key and a commitment) -> ``reveal``
-(machine opens the commitment; both sides now know the code) -> the machine
-user ``confirm``s and an admin ``approve``s, in either order -> the machine
-``collect``s its sealed token once and the request is gone. The machine
+(machine opens the commitment; both sides now know the code) -> an admin
+``approve``s -> the machine ``collect``s its sealed token once and the
+request is gone. #1083 — one approval is enough; the code stays on both
+screens for anyone who wants to compare it. ``confirm`` is kept for machines
+that still send it and only records that they did. The machine
 itself is only created at collection, so an approved request nobody collects
 leaves nothing behind.
 """
@@ -78,7 +80,7 @@ class PairingRequest:
     def status(self) -> Status:
         if self.code is None:
             return "awaiting_reveal"
-        if self.machine_confirmed and self.approved_by:
+        if self.approved_by:
             return "approved"
         return "pending"
 
@@ -167,7 +169,7 @@ class PairingService:
         self._requests.pop(request_id, None)
 
     def take_approved(self, request_id: str) -> PairingRequest | None:
-        """Remove and return the request once both sides agreed, else ``None``."""
+        """Remove and return the request once an admin approved it, else ``None``."""
         request = self.get(request_id)
         if request.status != "approved":
             return None

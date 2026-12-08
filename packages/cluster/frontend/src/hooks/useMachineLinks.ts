@@ -11,6 +11,25 @@ export interface MachineLink {
   running_agents: number
 }
 
+/** A server advertising on this network (#1083). */
+export interface NearbyServer {
+  name: string
+  address: string
+  port: number
+  base_url: string
+}
+
+/** A request to join a nearby server, waiting for its admin (#1083). */
+export interface JoinJob {
+  id: string
+  base_url: string
+  status: 'starting' | 'waiting' | 'approved' | 'failed' | 'cancelled'
+  code: string
+  server_name: string
+  error: string | null
+  link: MachineLink | null
+}
+
 export class MachineLinkError extends Error {
   constructor(message: string, readonly code?: string) {
     super(message)
@@ -76,5 +95,32 @@ export function useMachineLinks() {
     setLinks(prev => prev.filter(item => item.machine_id !== machineId))
   }, [])
 
-  return { links, available, refresh, addLink, removeLink }
+  const findNearby = useCallback(async (): Promise<NearbyServer[]> => {
+    const resp = await apiFetch('/api/v1/machine-links/nearby')
+    if (!resp.ok) throw await failure(resp)
+    return resp.json()
+  }, [])
+
+  const startJoin = useCallback(async (baseUrl: string): Promise<JoinJob> => {
+    const resp = await apiFetch('/api/v1/machine-links/join', { method: 'POST', body: JSON.stringify({ base_url: baseUrl }) })
+    if (!resp.ok) throw await failure(resp)
+    return resp.json()
+  }, [])
+
+  const readJoin = useCallback(async (id: string): Promise<JoinJob> => {
+    const resp = await apiFetch(`/api/v1/machine-links/join/${encodeURIComponent(id)}`)
+    if (!resp.ok) throw await failure(resp)
+    const job: JoinJob = await resp.json()
+    if (job.status === 'approved' && job.link) {
+      const link = job.link
+      setLinks(prev => [...prev.filter(item => item.machine_id !== link.machine_id), link])
+    }
+    return job
+  }, [])
+
+  const cancelJoin = useCallback(async (id: string) => {
+    await apiFetch(`/api/v1/machine-links/join/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {})
+  }, [])
+
+  return { links, available, refresh, addLink, removeLink, findNearby, startJoin, readJoin, cancelJoin }
 }

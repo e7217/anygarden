@@ -33,7 +33,11 @@ from anygarden.machine_pairing.service import (
     PairingRequest,
     PairingService,
 )
-from anygarden.machine_pairing.settings import pairing_enabled, set_pairing_enabled
+from anygarden.machine_pairing.settings import (
+    default_enabled,
+    pairing_enabled,
+    set_pairing_enabled,
+)
 
 router = APIRouter(prefix="/api/v1/machine-pairing", tags=["machine-pairing"])
 
@@ -60,8 +64,12 @@ def _bad_value(exc: pc.PairingCryptoError):
     return make_api_error(code="PAIRING_INVALID_VALUE", message=str(exc), status_code=422)
 
 
-async def require_pairing_enabled(db: AsyncSession = Depends(get_db)) -> None:
-    if not await pairing_enabled(db):
+def _default(request: Request) -> bool:
+    return default_enabled(request.app.state.config)
+
+
+async def require_pairing_enabled(request: Request, db: AsyncSession = Depends(get_db)) -> None:
+    if not await pairing_enabled(db, _default(request)):
         raise make_api_error(
             code="PAIRING_DISABLED",
             message="This server does not accept pairing requests",
@@ -322,7 +330,7 @@ async def read_settings(
     _: Identity = Depends(get_infra_admin_identity),
     db: AsyncSession = Depends(get_db),
 ):
-    return await _settings_out(request, await pairing_enabled(db))
+    return await _settings_out(request, await pairing_enabled(db, _default(request)))
 
 
 @router.put("/settings", response_model=PairingSettingsOut)

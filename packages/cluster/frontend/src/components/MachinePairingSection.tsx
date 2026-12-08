@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CheckCircle2, Clock, Loader2, Radio, TriangleAlert } from 'lucide-react'
+import { CheckCircle2, Loader2, Radio, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useFeedback } from '@/components/feedback/FeedbackProvider'
 import { useLocale } from '@/i18n/LocaleProvider'
@@ -10,9 +10,9 @@ function minutesLeft(seconds: number): string {
 }
 
 /**
- * Rail section for LAN pairing (#1081): an admin turns it on, then approves a
- * machine whose terminal shows the same code. The machine connects once both
- * the admin here and the person at the machine have confirmed.
+ * Rail section for LAN pairing (#1081): a computer on this network asks to
+ * join and an admin approves it here. #1083 — one approval is enough; the
+ * code is shown for anyone who wants to compare it with that computer.
  */
 export default function MachinePairingSection() {
   const { t } = useLocale()
@@ -96,7 +96,7 @@ export default function MachinePairingSection() {
         requests.length === 0 ? (
           <p className="mt-2 text-caption text-[var(--color-foreground-subtle)]">
             {t('admin.machinePairing.none')}{' '}
-            <code className="font-mono text-badge">anygarden machine run</code>
+            <code className="font-mono text-badge">anygarden start</code>
           </p>
         ) : (
           <ul className="mt-2 space-y-2" aria-label={t('admin.machinePairing.listLabel')}>
@@ -118,14 +118,8 @@ export default function MachinePairingSection() {
                 >
                   {formatPairingCode(request.code)}
                 </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-badge text-[var(--color-foreground-muted)]">
-                  <span className="flex items-center gap-1">
-                    {request.machine_confirmed
-                      ? <CheckCircle2 className="h-3.5 w-3.5 text-[var(--color-success)]" aria-hidden="true" />
-                      : <Clock className="h-3.5 w-3.5" aria-hidden="true" />}
-                    {request.machine_confirmed ? t('admin.machinePairing.machineConfirmed') : t('admin.machinePairing.machineWaiting')}
-                  </span>
-                  <span>{t('admin.machinePairing.expiresIn', { time: minutesLeft(request.expires_in) })}</span>
+                <div className="mt-1.5 text-badge text-[var(--color-foreground-muted)]">
+                  {t('admin.machinePairing.expiresIn', { time: minutesLeft(request.expires_in) })}
                 </div>
                 {request.approved ? (
                   <p className="mt-2 flex items-center gap-1 text-caption text-[var(--color-foreground)]">

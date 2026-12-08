@@ -86,12 +86,12 @@ def test_client_delegates_to_client_cli(runner, monkeypatch) -> None:
 
 
 def test_machine_missing_extra_hint(runner, monkeypatch) -> None:
-    # Force the lazy import to fail as if anygarden[machine] were not installed.
+    # Force the lazy import to fail as if the install were broken.
     monkeypatch.setitem(sys.modules, "anygarden.machine.cli", None)
     monkeypatch.setitem(sys.modules, "anygarden.machine", None)
     result = runner.invoke(cli.dispatch, ["machine", "run"])
     assert result.exit_code != 0
-    assert 'pip install "anygarden[machine]"' in result.output
+    assert "pip install --upgrade anygarden" in result.output
 
 
 def test_agent_missing_extra_hint(runner, monkeypatch) -> None:
@@ -99,7 +99,7 @@ def test_agent_missing_extra_hint(runner, monkeypatch) -> None:
     monkeypatch.setitem(sys.modules, "anygarden.agent", None)
     result = runner.invoke(cli.dispatch, ["agent"])
     assert result.exit_code != 0
-    assert 'pip install "anygarden[agent]"' in result.output
+    assert "pip install --upgrade anygarden" in result.output
 
 
 def test_server_missing_extra_hint(runner, monkeypatch) -> None:
@@ -107,7 +107,7 @@ def test_server_missing_extra_hint(runner, monkeypatch) -> None:
     monkeypatch.setattr(cli, "_server_extra_installed", lambda: False)
     result = runner.invoke(cli.dispatch, ["server"])
     assert result.exit_code != 0
-    assert 'pip install "anygarden[server]"' in result.output
+    assert "pip install --upgrade anygarden" in result.output
 
 
 def test_server_delegates_when_extra_present(runner, monkeypatch) -> None:

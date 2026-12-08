@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n/LocaleProvider'
+import JoinedNodeNotice, { type JoinedServer } from '@/components/JoinedNodeNotice'
 
 export default function LoginForm() {
   const { login, register } = useAuth()
@@ -16,6 +17,8 @@ export default function LoginForm() {
   const [loading, setLoading] = useState(false)
   const [tab, setTab] = useState('login')
   const [registrationOpen, setRegistrationOpen] = useState(true)
+  // #1083 — a node that joined another server points there first.
+  const [joined, setJoined] = useState<JoinedServer | null>(null)
 
   // #902 — a fresh node has no account to log in to; open on Create account.
   // #1058 — once an admin closes sign-up, only Log in remains.
@@ -24,8 +27,9 @@ export default function LoginForm() {
     apiFetch('/api/v1/auth/setup')
       .then(async response => {
         if (!response.ok) return
-        const body = await response.json() as { needs_first_account?: boolean; registration_open?: boolean }
+        const body = await response.json() as { needs_first_account?: boolean; registration_open?: boolean; joined?: JoinedServer | null }
         if (!active) return
+        if (body.joined) setJoined(body.joined)
         if (body.needs_first_account) setTab('register')
         else if (body.registration_open === false) setRegistrationOpen(false)
       })
@@ -74,6 +78,7 @@ export default function LoginForm() {
         <p className="text-caption text-[var(--color-foreground-muted)]">{t('auth.tagline')}</p>
       </div>
 
+      {joined ? <JoinedNodeNotice server={joined} onUseHere={() => setJoined(null)} /> : (
       <Tabs value={tab} onValueChange={setTab}>
         {registrationOpen && (
           <TabsList className="grid w-full grid-cols-2">
@@ -154,6 +159,7 @@ export default function LoginForm() {
           </form>
         </TabsContent>
       </Tabs>
+      )}
     </div>
   )
 }

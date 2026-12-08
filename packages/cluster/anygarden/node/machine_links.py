@@ -31,7 +31,11 @@ from anygarden.machine.config import (
     save_connection,
 )
 from anygarden.machine.daemon import MachineDaemon, _base_url_from_machine_url
-from anygarden.machine.link_code import MACHINE_ID_PATTERN, decode_link_code
+from anygarden.machine.link_code import (
+    MACHINE_ID_PATTERN,
+    decode_link_code,
+    machine_ws_url,
+)
 from anygarden.machine.safefs import secure_chmod
 
 log = structlog.get_logger("machine_links")
@@ -123,23 +127,38 @@ class MachineLinkManager:
                 "This code is for this node's own machine.",
                 409,
             )
+        return await self._add_connection(
+            parsed.machine_id, parsed.name, parsed.ws_url, parsed.token
+        )
+
+    async def add_paired(self, machine_id: str, name: str, base_url: str, token: str) -> dict:
+        """Serve a server this node just paired with over the LAN (#1083)."""
+        try:
+            ws_url = machine_ws_url(base_url, machine_id)
+        except ValueError as exc:
+            raise MachineLinkError("MACHINE_LINK_CODE_INVALID", str(exc)) from exc
+        return await self._add_connection(machine_id, name, ws_url, token)
+
+    async def _add_connection(
+        self, machine_id: str, name: str, ws_url: str, token: str
+    ) -> dict:
+        if not MACHINE_ID_PATTERN.fullmatch(machine_id):
+            raise MachineLinkError("MACHINE_LINK_CODE_INVALID", "Invalid machine ID")
         async with self._mutex:
-            if parsed.machine_id in self._links:
+            if machine_id in self._links:
                 raise MachineLinkError(
                     "MACHINE_LINK_EXISTS",
                     "This node already serves that machine.",
                     409,
                 )
-            paths = MachinePaths.for_data_dir(self.root / parsed.machine_id)
-            config = MachineConfig(
-                machine_id=parsed.machine_id, name=parsed.name, server_url=parsed.ws_url
-            )
+            paths = MachinePaths.for_data_dir(self.root / machine_id)
+            config = MachineConfig(machine_id=machine_id, name=name, server_url=ws_url)
             self.root.mkdir(parents=True, exist_ok=True)
             secure_chmod(self.root, 0o700)
-            save_connection(config, parsed.token, paths)
-            link = self._new_link(parsed.machine_id, paths, config)
+            save_connection(config, token, paths)
+            link = self._new_link(machine_id, paths, config)
             self._start(link)
-            log.info("machine_link.added", machine_id=parsed.machine_id, server=parsed.server)
+            log.info("machine_link.added", machine_id=machine_id, server=_server_base_url(ws_url))
             return self._describe(link)
 
     async def remove(self, machine_id: str) -> None:

@@ -63,18 +63,11 @@ def test_unrevealed_requests_are_hidden_and_cannot_be_approved():
 
 
 @pytest.mark.req("NODE-23")
-@pytest.mark.parametrize("order", ["approve_first", "confirm_first"])
-def test_only_both_sides_together_release_the_request(order):
+def test_one_approval_releases_the_request():
     service = svc.PairingService()
     request = _revealed(service)
-    first, second = (
-        (lambda: service.approve(request.id, "admin"), lambda: service.confirm(request.id))
-        if order == "approve_first"
-        else (lambda: service.confirm(request.id), lambda: service.approve(request.id, "admin"))
-    )
-    first()
     assert service.take_approved(request.id) is None
-    second()
+    service.approve(request.id, "admin")
     taken = service.take_approved(request.id)
     assert taken is request and taken.approved_by == "admin"
     with pytest.raises(svc.PairingNotFound):

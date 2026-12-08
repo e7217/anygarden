@@ -32,7 +32,7 @@ You need [uv](https://docs.astral.sh/uv/); it brings Python 3.12+ if you don't
 have it.
 
 ```bash
-uv tool install "anygarden[server,agent]"
+uv tool install anygarden
 ```
 
 Agents run on an engine CLI. Install one with npm (Node.js) and sign in:
@@ -63,6 +63,14 @@ anygarden start
 ![The Overview map while lead asks reviewer a question](https://raw.githubusercontent.com/e7217/anygarden/main/docs/assets/overview.png)
 
 Stop with `anygarden stop`. Data is kept in `~/.anygarden`.
+
+## Add another computer
+
+On the same network, install anygarden on the other computer and run
+`anygarden start` there too. It finds this server and asks to join; approve it
+once under **Machines** here, and agents can run on that computer. A computer
+that already runs its own node can join from its own **Machines** page and
+keeps its agents and rooms.
 
 ## Learn more
 

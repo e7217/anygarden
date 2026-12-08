@@ -99,7 +99,7 @@ export default function MachineConnectionDialog({ open, onOpenChange, machine, t
           <section className="space-y-2">
             <h3 className="font-semibold">{t('admin.machines.installStep')}</h3>
             <p className="text-[var(--color-foreground-muted)]">{t('admin.machines.installHint')}</p>
-            {commandBlock('python3 -m venv ~/.anygarden/machine-venv\nsource ~/.anygarden/machine-venv/bin/activate\npython -m pip install --upgrade "anygarden[machine]"', `${t('admin.machines.installCommand')} (Bash)`)}
+            {commandBlock('python3 -m venv ~/.anygarden/machine-venv\nsource ~/.anygarden/machine-venv/bin/activate\npython -m pip install --upgrade anygarden', `${t('admin.machines.installCommand')} (Bash)`)}
           </section>
           <section className="space-y-3">
             <h3 className="font-semibold">{t('admin.machines.runStep')}</h3>

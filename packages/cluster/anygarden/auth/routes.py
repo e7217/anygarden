@@ -84,11 +84,19 @@ class MeResponse(BaseModel):
     is_admin: bool
 
 
+class JoinedServer(BaseModel):
+    name: str
+    url: str
+
+
 class SetupStatusResponse(BaseModel):
     needs_first_account: bool
     # #1058 — false once an admin closes sign-up; the login page then
     # hides "Create account". Always true while no account exists.
     registration_open: bool = True
+    # #1083 — set while no account exists on a node that joined another
+    # server at first start: the page points there instead of sign-up.
+    joined: JoinedServer | None = None
 
 
 class ChangePasswordRequest(BaseModel):
@@ -101,8 +109,8 @@ class ChangePasswordRequest(BaseModel):
 # ── Endpoints ────────────────────────────────────────────────────────
 
 
-@router.get("/setup", response_model=SetupStatusResponse)
-async def setup_status(db: AsyncSession = Depends(get_db)):
+@router.get("/setup", response_model=SetupStatusResponse, response_model_exclude_none=True)
+async def setup_status(request: Request, db: AsyncSession = Depends(get_db)):
     """Whether this node still waits for its first (admin) account (#902).
 
     Public so the login page can open on "Create account" for a fresh node.
@@ -110,9 +118,18 @@ async def setup_status(db: AsyncSession = Depends(get_db)):
     the page can already register and become the admin.
     """
     has_user = (await db.execute(select(exists(select(User.id))))).scalar()
+    joined = None
+    data_dir = getattr(request.app.state.config, "local_node_data_dir", None)
+    if not has_user and data_dir is not None:
+        from anygarden.node import role as node_role
+
+        role = node_role.load(data_dir)
+        if role is not None and role.role == "joined":
+            joined = JoinedServer(name=role.server_name, url=role.server_url)
     return SetupStatusResponse(
         needs_first_account=not has_user,
         registration_open=not has_user or await registration_open(db),
+        joined=joined,
     )
 
 
