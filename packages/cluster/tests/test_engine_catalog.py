@@ -47,6 +47,7 @@ class TestCatalog:
         assert get_engine_entry("nonexistent") is None
 
     def test_is_valid_model(self) -> None:
+        assert is_valid_model("codex-cli", "gpt-6.3-astra") is True
         assert is_valid_model("codex-cli", "gpt-6.2-sol") is True
         assert is_valid_model("codex-cli", "gpt-6.2-astra") is True
         assert is_valid_model("codex-cli", "gpt-6.1-sol") is True
@@ -92,8 +93,16 @@ class TestCatalog:
         # #1055 — GPT-6.2 sol/astra keep ``ultra``.
         assert is_valid_reasoning_effort("codex-cli", "ultra", model="gpt-6.2-sol") is True
         assert is_valid_reasoning_effort("codex-cli", "ultra", model="gpt-6.2-astra") is True
+        # GPT-6.3 astra keeps ``ultra``; codex's ``persistent`` (a 24-hour
+        # run mode) is not offered.
+        assert is_valid_reasoning_effort("codex-cli", "ultra", model="gpt-6.3-astra") is True
+        assert (
+            is_valid_reasoning_effort("codex-cli", "persistent", model="gpt-6.3-astra")
+            is False
+        )
         # The backend rejects ``minimal`` for every catalog model.
         for model in (
+            "gpt-6.3-astra",
             "gpt-6.2-sol",
             "gpt-6.2-astra",
             "gpt-6.1-sol",
@@ -217,7 +226,8 @@ class TestEngineModelsEndpoint:
         assert data["engine"] == "codex-cli"
         assert data["default_model"] == "gpt-6.2-sol"
         model_ids = [m["id"] for m in data["models"]]
-        assert model_ids[:7] == [
+        assert model_ids[:8] == [
+            "gpt-6.3-astra",
             "gpt-6.2-sol",
             "gpt-6.2-astra",
             "gpt-6.1-terra",
@@ -281,6 +291,9 @@ class TestEngineModelsEndpoint:
         assert "max" not in by_id["gpt-5.5"]
         assert "max" in by_id["gpt-5.6-sol"]
         assert "ultra" in by_id["gpt-6-sol"]
+        assert "ultra" in by_id["gpt-6.3-astra"]
+        assert "minimal" not in by_id["gpt-6.3-astra"]
+        assert "persistent" not in by_id["gpt-6.3-astra"]
         assert "ultra" in by_id["gpt-6.2-sol"]
         assert "minimal" not in by_id["gpt-6.2-sol"]
         assert "ultra" in by_id["gpt-6.2-astra"]

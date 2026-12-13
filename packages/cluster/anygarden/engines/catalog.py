@@ -121,6 +121,15 @@ ENGINE_CATALOG: dict[str, EngineCatalogEntry] = {
     # with a ChatGPT account" for the 6.2 ids, so machines need a newer codex.
     # The models follow codex's own list order.
     #
+    # GPT-6.3 astra (2026-12-12) tops codex 0.177.4's list as its "most
+    # capable and intuitive model". Live-verified (low, ultra and persistent
+    # accepted; minimal rejected) against codex 0.177.4 on 2026-12-13 (#1085); codex
+    # 0.170.0 gets "not supported when using Codex with a ChatGPT account".
+    # Codex also lists ``persistent`` for it, a mode that keeps working for
+    # up to 24 hours; the catalog leaves it out until that is reconciled
+    # with the turn timeout and report flow. gpt-6.2-sol stays the default
+    # (astra is the frontier tier, and older codex installs would fail).
+    #
     # The same 2026-09-30 check realigned the older models with codex's own
     # lists: the backend now rejects ``minimal`` for every model (gpt-5.5
     # answers "Supported values are: none, low, medium, high, xhigh"), and
@@ -136,6 +145,11 @@ ENGINE_CATALOG: dict[str, EngineCatalogEntry] = {
         engine="codex-cli",
         default_model="gpt-6.2-sol",
         models=(
+            EngineModel(
+                id="gpt-6.3-astra",
+                label="GPT-6.3 Astra",
+                reasoning_levels=("low", "medium", "high", "xhigh", "max", "ultra"),
+            ),
             EngineModel(
                 id="gpt-6.2-sol",
                 label="GPT-6.2 Sol",
