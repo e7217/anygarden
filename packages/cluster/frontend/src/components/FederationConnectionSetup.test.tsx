@@ -21,6 +21,8 @@ const FINGERPRINT = 'ab12'.repeat(16)
 const PEER = '22222222-2222-4222-8222-222222222222'
 const ISSUER = '11111111-1111-4111-8111-111111111111'
 const CHANNEL = '33333333-3333-4333-8333-333333333333'
+// A year out, so the 30-day renewal warning never fires on its own.
+const FAR_EXPIRY = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString()
 
 function federation(overrides: Partial<Federation> = {}): Federation {
   return {
@@ -30,7 +32,7 @@ function federation(overrides: Partial<Federation> = {}): Federation {
     nodeIdentity: {
       node_id: ISSUER,
       fingerprint: 'cd34'.repeat(16),
-      certificate_expires_at: '2027-01-13T00:00:00Z',
+      certificate_expires_at: FAR_EXPIRY,
       public_url: 'https://alpha.example:8451',
     },
     createConnectionCard: vi.fn(async () => ({
@@ -52,7 +54,7 @@ function cardPreview(overrides: Partial<ConnectionCardPreview> = {}): Connection
     node_id: PEER,
     fingerprint: FINGERPRINT,
     certificate_pem: '-----BEGIN CERTIFICATE-----',
-    certificate_expires_at: '2027-01-13T00:00:00Z',
+    certificate_expires_at: FAR_EXPIRY,
     url: 'https://beta.example:8451',
     suggested_ips: ['203.0.113.7'],
     requires_private: false,

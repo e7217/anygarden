@@ -4,6 +4,12 @@
 
 ### Added
 
+- The codex-cli engine offers GPT-6.3 Astra (`gpt-6.3-astra`) (#1085), released
+  2026-12-12 and listed first by codex 0.177.4. It was checked against live
+  `codex exec` calls (low and ultra accepted, minimal rejected). Machines
+  need codex 0.177.0 or later for it (0.170.0 rejects it; 0.171–0.176 are
+  untested). Codex's new `persistent` reasoning level is not offered yet, and
+  the default model stays `gpt-6.2-sol`.
 - The codex-cli engine offers GPT-6.2 Sol (`gpt-6.2-sol`) and GPT-6.2 Astra
   (`gpt-6.2-astra`) (#1055), released 2026-11-17 and listed first by codex
   0.170.0. Both were checked against live `codex exec` calls (low and ultra
