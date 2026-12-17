@@ -1,3 +1,6 @@
+import { setDraftOwner } from './agentDrafts'
+import { resetDrafts } from './composerDrafts'
+
 export const AUTH_TOKEN_KEY = 'anygarden_token'
 export const PRELOGIN_TOKEN_KEY = 'anygarden_token_prelogin'
 export const GUEST_FLAG_KEY = 'anygarden_is_guest'
@@ -36,6 +39,7 @@ export function setGuestToken({
   displayName,
   preservePrior = true,
 }: GuestTokenInput): void {
+  setDraftOwner(null)
   const prior = getAuthToken()
   if (preservePrior && prior && !isGuestSession()) {
     localStorage.setItem(PRELOGIN_TOKEN_KEY, prior)
@@ -58,5 +62,7 @@ export function clearGuestSession({ clearToken = true } = {}): void {
 }
 
 export function clearAuthSession(): void {
+  setDraftOwner(null)
+  resetDrafts()
   clearGuestSession({ clearToken: true })
 }

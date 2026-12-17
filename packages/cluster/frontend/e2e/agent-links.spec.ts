@@ -208,6 +208,11 @@ test.describe('agent links', () => {
     await expect.poll(async () => (await handle.boundingBox())?.width).toBeGreaterThan(0)
     const start = (await handle.boundingBox())!
     const end = (await target.boundingBox())!
+    const localCenter = () => source.evaluate(el => {
+      const matrix = new DOMMatrix(getComputedStyle(el).transform)
+      return [matrix.e + el.offsetWidth / 2, matrix.f + el.offsetHeight / 2]
+    })
+    const centerBefore = await localCenter()
     const before = (await source.boundingBox())!
     await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
     await page.mouse.down()
@@ -219,6 +224,7 @@ test.describe('agent links', () => {
     await expect(source.locator('.agent-link-node__name')).toHaveText('Reviewer')
     const sourceHandle = (await handle.boundingBox())!
     const sourceBox = (await source.boundingBox())!
+    expect(await localCenter()).toEqual(centerBefore)
     expect(Math.abs(sourceHandle.x + sourceHandle.width / 2 - sourceBox.x - sourceBox.width)).toBeLessThan(2)
     await page.getByRole('button', { name: 'Close details' }).click()
     const edge = page.getByTestId('rf__edge-l-new')
@@ -241,14 +247,15 @@ test.describe('agent links', () => {
     const path = await edge.getAttribute('d')
     await expect(handle).toHaveCSS('opacity', '1')
     await expect(handle).toHaveCSS('pointer-events', 'all')
-    // The port sits on the card border and the edge leaves from its outer side.
+    // Radial links face their peer on the circumference. Drag handles stay on the right.
     const box = (await node.boundingBox())!
     const [, sx, sy] = path!.match(/^M\s*([\d.-]+)[ ,]+([\d.-]+)/)!.map(Number)
     const viewport = await page.locator('.react-flow__viewport').evaluate(el => new DOMMatrix(getComputedStyle(el).transform))
     const pane = (await page.locator('.react-flow').boundingBox())!
     const port = (await handle.boundingBox())!
-    expect(Math.abs(viewport.a * sx + viewport.e + pane.x - (port.x + port.width))).toBeLessThan(1.5)
-    expect(Math.abs(viewport.d * sy + viewport.f + pane.y - (port.y + port.height / 2))).toBeLessThan(1.5)
+    const dx = viewport.a * sx + viewport.e + pane.x - (box.x + box.width / 2)
+    const dy = viewport.d * sy + viewport.f + pane.y - (box.y + box.height / 2)
+    expect(Math.abs(Math.hypot(dx, dy) - box.width / 2)).toBeLessThan(1.5)
     expect(Math.abs(port.x + port.width / 2 - box.x - box.width)).toBeLessThan(1.5)
     await node.hover()
     await expect(edge).toHaveAttribute('d', path!)
@@ -327,6 +334,10 @@ test.describe('agent links', () => {
     await stubApi(page, [])
     await signIn(page)
     await page.goto('/agents/links')
+    const radial = page.getByRole('button', { name: 'Radial', exact: true })
+    await expect(radial).toHaveAttribute('aria-pressed', 'true')
+    await radial.click()
+    await expect(radial).toHaveAttribute('aria-pressed', 'false')
     const edge = page.getByTestId('rf__edge-l-1')
     const path = edge.locator('.react-flow__edge-path')
     await expect(edge).not.toHaveClass(/animated/)
@@ -576,7 +587,6 @@ test.describe('agent links', () => {
   test('[COL-23] an admin opens an agent\'s settings from the gear on its circle', async ({ page }) => {
     await stubWebSocket(page)
     await stubApi(page, [])
-    // The sidebar opens the dialog only for an agent it knows.
     const devAgent = {
       id: 'a-dev', name: 'Developer', engine: 'codex-cli', desired_state: 'running', actual_state: 'running',
       restart_policy: 'never', placed_on_machine_id: 'm-home', machine_online: true, permission_level: 'trusted',
@@ -593,7 +603,7 @@ test.describe('agent links', () => {
     await dev.locator('.agent-link-node').hover()
     await expect(gear).toHaveCSS('opacity', '1')
     await gear.click()
-    await expect(page.getByRole('dialog').getByText('Developer', { exact: true })).toBeVisible()
+    await expect(page.getByTestId('settings-header').getByText('Developer', { exact: true })).toBeVisible()
     // The click belongs to the gear: the agent is not picked, so no details panel opens.
     await expect(page.getByTestId('agent-reach-details')).toHaveCount(0)
   })
@@ -760,7 +770,11 @@ test.describe('agent links', () => {
         }
         for (const width of [375, 768, 1024, 1440]) {
           await page.setViewportSize({ width, height: 1000 })
-          await page.evaluate(() => localStorage.removeItem('anygarden_agent_links_view_v1_e2e-user'))
+          await page.evaluate(() => {
+            localStorage.removeItem('anygarden_agent_links_view_v1_e2e-user')
+            localStorage.removeItem('anygarden_agent_links_radial_v2_e2e-user')
+            localStorage.removeItem('anygarden_agent_links_view_v2_e2e-user')
+          })
           await page.goto('/agents/links')
           const hub = page.getByTestId('rf__node-a-dev')
           await expect(hub).toBeVisible()
@@ -952,4 +966,254 @@ test.describe('overview side panel', () => {
     await expect(page.getByRole('button', { name: 'Hide side panel' })).toBeHidden()
     await expect(handle(page)).toBeHidden()
   })
+})
+
+test.describe('Agent directory', () => {
+  test('a member can move between views and open a chosen conversation without requesting admin data', async ({
+    page,
+  }) => {
+    await stubWebSocket(page)
+    const dmPosts: string[] = []
+    await stubApi(page, [], dmPosts, false)
+    const adminCalls: string[] = []
+    page.on('request', (request) => {
+      if (/^\/api\/v1\/agents(?:\/|$)/.test(new URL(request.url()).pathname)) adminCalls.push(request.url())
+    })
+    await signIn(page)
+    await page.getByRole('link', { name: 'Members', exact: true }).click()
+    await expect(page.getByTestId('sidebar-agent-links')).toHaveAttribute('aria-current', 'page')
+    const search = page.getByRole('searchbox')
+    await search.fill('devel')
+    const row = page.getByTestId('member-a-dev')
+    await row.getByRole('button', { name: 'Developer' }).press('Enter')
+    const panel = page.locator('#agent-links-panel')
+    await expect(panel.getByRole('link', { name: 'Fix login' })).toBeVisible()
+    await expect(panel.getByRole('link', { name: /e2e-room/ })).toHaveAttribute('href', '/rooms/room-1')
+    await expect(panel.getByRole('button', { name: 'Settings' })).toHaveCount(0)
+    await expect(panel.getByRole('button', { name: 'New conversation' })).toHaveCount(0)
+    await panel.getByRole('link', { name: 'Show on map' }).click()
+    await expect(page.getByTestId('agent-reach-details')).toContainText('Developer')
+    await page.goBack()
+    await expect(search).toHaveValue('devel')
+    await expect(row).toHaveAttribute('data-state', 'selected')
+    await panel.getByRole('link', { name: 'Fix login' }).click()
+    await expect(page).toHaveURL(/\/rooms\/dm-dev-2$/)
+    const chats = page.locator('#sidebar-agents-list').getByRole('group', { name: 'Developer' })
+    await expect(chats.getByTestId('sidebar-dm-dm-dev-2')).toHaveCount(1)
+    await expect(chats.getByTestId('sidebar-dm-dm-dev-1')).toHaveCount(1)
+    await page.goBack()
+    await expect(search).toHaveValue('devel')
+    await expect(row).toHaveAttribute('data-state', 'selected')
+    await search.fill('not here')
+    await expect(panel).toHaveCount(0)
+    await expect(page.getByText('No matching agents.')).toBeVisible()
+    await page.getByRole('button', { name: 'Reset filters' }).last().click()
+    await expect(page.locator('tbody tr')).toHaveCount(3)
+    await page.getByLabel('Status', { exact: true }).selectOption('unavailable')
+    await expect(page.locator('tbody tr')).toHaveCount(1)
+    await expect(page.getByTestId('member-a-sec')).toBeVisible()
+    expect(adminCalls).toEqual([])
+    expect(dmPosts).toEqual([])
+  })
+
+  test('admins filter by machine, engine and model and reach the selected settings page', async ({ page }) => {
+    await stubWebSocket(page)
+    await stubApi(page, [])
+    const devAgent = {
+      ...agents[0],
+      desired_state: 'running',
+      restart_policy: 'never',
+      model: 'custom-v1',
+      permission_level: 'standard',
+      placement: { machine_id: 'm', machine_name: 'studio-02', machine_hostname: 'lab', is_local: true },
+    }
+    await page.route('**/api/v1/agents', (route) => fulfillJson(route, 200, [devAgent]))
+    await page.route('**/api/v1/agents/a-dev', (route) => fulfillJson(route, 200, devAgent))
+    await page.route('**/api/v1/**/models', (route) =>
+      fulfillJson(route, 200, { engine: 'codex-cli', models: [], default_model: '', reasoning_levels: [] }),
+    )
+    await signIn(page)
+    await page.goto('/agents/members')
+    const search = page.getByRole('searchbox')
+    await search.fill('STUDIO-02')
+    const row = page.getByTestId('member-a-dev')
+    await expect(row).toBeVisible()
+    await search.fill('custom-v1')
+    await page.getByLabel('Engine', { exact: true }).selectOption('codex-cli')
+    await expect(page.locator('tbody tr')).toHaveCount(1)
+    const choose = row.getByRole('button', { name: 'Developer', exact: true })
+    await choose.click()
+    await expect(page.locator('#agent-links-panel')).toContainText('studio-02')
+    await choose.click()
+    await expect(page.locator('#agent-links-panel')).toHaveCount(0)
+    await row.getByRole('button', { name: 'Settings for Developer' }).press('Enter')
+    await expect(page.getByTestId('settings-header').getByText('Developer', { exact: true })).toBeVisible()
+    await expect(page).toHaveURL(/agents\/a-dev\/settings$/)
+    await page.getByTestId('settings-return').click()
+    await expect(row.getByRole('button', { name: 'Settings for Developer' })).toBeFocused()
+    await expect(search).toHaveValue('custom-v1')
+    await expect(row).toHaveAttribute('data-state', 'selected')
+    await page.getByTestId('sidebar-tasks').click()
+    await expect(page.locator('#inbox-type')).toHaveValue('task')
+    await page.getByTestId('sidebar-inbox').click()
+    await expect(page.locator('#inbox-type')).toHaveValue('')
+  })
+
+  test('narrow directory retains scroll and the selected row after a tab switch', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await stubWebSocket(page, 'ko')
+    await stubApi(page, [], [], false)
+    const team = Array.from({ length: 40 }, (_, i) => ({
+      ...agents[0],
+      id: 'a-' + i,
+      name: '사용자 접근성 테스트를 담당하는 품질 검증 에이전트 ' + i,
+    }))
+    await page.route('**/api/v1/agent-links', (route) => fulfillJson(route, 200, { agents: team, links: [] }))
+    await signIn(page, 'ko')
+    await page.goto('/agents/members')
+    const row = page.getByTestId('member-a-27')
+    await row.getByRole('button').click()
+    await expect(page.locator('#agent-links-panel')).toContainText(team[27].name)
+    await page.getByRole('link', { name: '관계도', exact: true }).click()
+    await page.getByRole('link', { name: '멤버', exact: true }).click()
+    await expect(row).toBeInViewport()
+    await expect(page.getByTestId('members-scroll')).toHaveJSProperty(
+      'scrollWidth',
+      await page.getByTestId('members-scroll').evaluate((el) => el.clientWidth),
+    )
+    await page.getByRole('button', { name: '상세 닫기' }).click()
+    await expect(page.locator('#agent-links-panel')).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+  })
+})
+
+test('radial view preserves the original centres and zoom and fits a dense hub', async ({ page }) => {
+  await stubWebSocket(page)
+  await stubApi(page, [])
+  await signIn(page)
+  const peers = Array.from({ length: 50 }, (_, i) => ({ ...agents[1], id: 'peer-' + i, name: 'Peer ' + i }))
+  await page.route('**/api/v1/agent-links', route => fulfillJson(route, 200, {
+    agents: [agents[0], ...peers],
+    links: peers.map(peer => ({ id: peer.id, from_agent_id: agents[0].id, to_agent_id: peer.id })),
+  }))
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.evaluate(() => {
+    localStorage.setItem('anygarden_agent_links_layout_e2e-user', 'layered')
+    localStorage.removeItem('anygarden_agent_links_view_v2_e2e-user')
+    localStorage.setItem('anygarden_agent_links_view_v1_e2e-user', JSON.stringify({
+      positions: { 'a-dev': { x: 100, y: 120 } }, viewport: { x: 24, y: 48, zoom: 1 },
+    }))
+  })
+  await page.goto('/agents/links')
+  const hub = page.getByTestId('rf__node-a-dev')
+  const radial = page.getByRole('button', { name: 'Radial', exact: true })
+  await expect(hub).toHaveCSS('width', '72px')
+  const center = () => hub.evaluate(el => {
+    const m = new DOMMatrix(getComputedStyle(el).transform)
+    return [m.e + el.offsetWidth / 2, m.f + el.offsetHeight / 2]
+  })
+  await expect.poll(center).toEqual([170, 190])
+  const viewport = page.locator('.react-flow__viewport')
+  await expect(viewport).toHaveAttribute('style', /translate\(24px, 48px\) scale\(1\)/)
+  await radial.press('Enter')
+  await expect(radial).toHaveAttribute('aria-pressed', 'true')
+  await expect(radial).toBeFocused()
+  await expect(page.locator('.agent-link-direction')).toHaveCount(50)
+  await expect.poll(() => page.locator('.react-flow').evaluate(el => {
+    const bounds = el.getBoundingClientRect()
+    return [...el.querySelectorAll('.react-flow__node')].every(node => {
+      const r = node.getBoundingClientRect()
+      return r.left >= bounds.left && r.right <= bounds.right && r.top >= bounds.top && r.bottom <= bounds.bottom
+    })
+  })).toBe(true)
+  await page.reload()
+  await expect(radial).toHaveAttribute('aria-pressed', 'true')
+  await radial.click()
+  await expect.poll(center).toEqual([170, 190])
+  await expect(viewport).toHaveAttribute('style', /translate\(24px, 48px\) scale\(1\)/)
+})
+
+test('agent instructions stay scoped to the agent across navigation, then save explicitly', async ({ page }) => {
+  await stubWebSocket(page)
+  await stubApi(page, [])
+  const directory = agents.map(agent => ({ ...agent, agents_md: agent.name, permission_level: 'standard', restart_policy: 'never' }))
+  const saved: string[] = []
+  await page.route('**/api/v1/agents', route => fulfillJson(route, 200, directory))
+  await page.route('**/api/v1/**/models', route => fulfillJson(route, 200, { models: [], reasoning_levels: [] }))
+  await page.route(/\/api\/v1\/agents\/a-(dev|rev)$/, route => {
+    const item = directory.find(agent => route.request().url().endsWith('/' + agent.id))!
+    if (route.request().method() === 'PUT') {
+      saved.push(item.id)
+      item.agents_md = route.request().postDataJSON().agents_md
+    }
+    return fulfillJson(route, 200, item)
+  })
+  await signIn(page)
+  await page.goto('/agents/members')
+  const search = page.getByRole('searchbox')
+  const editor = page.getByTestId('agent-edit-file-content')
+  const open = async (id: string) => {
+    await page.locator('#member-settings-' + id).press('Enter')
+    await page.getByTestId('agent-settings-tab-permissions').click()
+    await expect(page.getByTestId('overview-permission-select')).toHaveValue('standard')
+    await page.getByTestId('agent-settings-tab-workspace').click()
+  }
+  await search.fill('Developer')
+  await open('a-dev')
+  await editor.fill('개발자 작업 지침')
+  await page.goBack()
+  await expect(search).toHaveValue('Developer')
+  await expect(page.locator('#member-settings-a-dev')).toBeFocused()
+  await expect(page.getByTestId('member-a-dev')).toHaveAttribute('data-state', 'selected')
+  await search.clear()
+  await open('a-rev')
+  await expect(editor).toHaveValue('Reviewer')
+  await page.getByTestId('settings-return').click()
+  await open('a-dev')
+  await expect(editor).toHaveValue('개발자 작업 지침')
+  expect(saved).toEqual([])
+  await page.getByTestId('agent-edit-save').click()
+  await expect.poll(() => saved).toEqual(['a-dev'])
+  await expect(page.getByTestId('agent-edit-save')).toBeDisabled()
+  await page.reload()
+  await page.getByTestId('agent-settings-tab-workspace').click()
+  await expect(editor).toHaveValue('개발자 작업 지침')
+})
+
+test('non-admin direct settings links redirect before the admin directory is requested', async ({ page }) => {
+  await stubWebSocket(page)
+  await stubApi(page, [], [], false)
+  let reads = 0
+  await page.route('**/api/v1/agents', route => { reads++; return fulfillJson(route, 403, {}) })
+  await signIn(page)
+  await page.goto('/agents/a-dev/settings')
+  await expect(page).toHaveURL(/\/agents\/links$/)
+  await expect(page.getByTestId('agent-settings-page')).toHaveCount(0)
+  expect(reads).toBe(0)
+})
+
+test('returning from settings restores a scrolled directory and its keyboard target', async ({ page }) => {
+  await stubWebSocket(page)
+  await stubApi(page, [])
+  const team = Array.from({ length: 48 }, (_, i) => ({
+    ...agents[0], id: 'dev-' + i, name: 'Developer ' + i, permission_level: 'standard',
+  }))
+  await page.route('**/api/v1/agent-links', route => fulfillJson(route, 200, { agents: team, links: [] }))
+  await page.route('**/api/v1/agents', route => fulfillJson(route, 200, team))
+  await page.route('**/api/v1/**/models', route => fulfillJson(route, 200, { models: [], reasoning_levels: [] }))
+  await signIn(page)
+  await page.goto('/agents/members')
+  const row = page.getByTestId('member-dev-36')
+  const scroll = page.getByTestId('members-scroll')
+  await row.getByRole('button', { name: 'Developer 36', exact: true }).click()
+  const gear = page.locator('#member-settings-dev-36')
+  await gear.focus()
+  const top = await scroll.evaluate(el => el.scrollTop)
+  expect(top).toBeGreaterThan(0)
+  await gear.press('Enter')
+  await expect(page.getByTestId('overview-name-input')).toHaveValue('Developer 36')
+  await page.getByTestId('settings-return').click()
+  await expect(gear).toBeFocused()
+  await expect(row).toHaveAttribute('data-state', 'selected')
+  await expect(scroll).toHaveJSProperty('scrollTop', top)
 })

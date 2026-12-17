@@ -1,0 +1,54 @@
+/* Anygarden A안 검토용. 제품에 연결하지 않은 예시입니다.
+   packages/cluster/frontend/src/index.css 다음에 로드하고
+   에이전트 화면의 루트에만 data-agent-ui="compact"를 부여합니다.
+   React Flow의 레이아웃과 저장 좌표는 별도 조정합니다. */
+[data-agent-ui="compact"] {
+  --agent-title: 1.25rem;
+  --agent-title-line: 1.75rem;
+  --agent-section: 1rem;
+  --agent-section-line: 1.5rem;
+  --agent-copy: .875rem;
+  --agent-copy-line: 1.3125rem;
+  --agent-meta: .75rem;
+  --agent-meta-line: 1.125rem;
+
+  --agent-gap: var(--space-2, 8px);
+  --agent-inset: var(--space-4, 16px);
+  --agent-group-gap: var(--space-6, 24px);
+  --agent-radius: .375rem;
+  --agent-header: 3.5rem;
+  --agent-nav: 13rem;
+  --agent-inspector: 19rem;
+  --agent-tool: var(--control-icon-size, 44px);
+  --agent-input: var(--control-sm-height, 44px);
+  --agent-row: var(--control-height, 44px);
+  --agent-field: 3.75rem;
+  --agent-node: 2.5rem;
+  --agent-grab: 2.75rem;
+  --agent-edge-hit: 1.75rem;
+
+  --agent-node-bg: var(--color-surface-elevated);
+  --agent-canvas: var(--color-surface-alt);
+  --agent-grid: var(--color-border);
+  --agent-edge: var(--color-border-strong);
+  --agent-selected: var(--color-brand-text);
+  --agent-active-edge: var(--color-brand-text);
+  --agent-focus: var(--color-brand-focus);
+  --agent-online: var(--color-status-online);
+  --agent-waiting: var(--color-warning);
+  --agent-issue: var(--color-danger);
+}
+
+@media (min-width: 768px) and (pointer: fine) {
+  [data-agent-ui="compact"] {
+    --agent-grab: 1.5rem;
+  }
+}
+
+@media (max-width: 767px), (pointer: coarse) {
+  [data-agent-ui="compact"] {
+    --agent-row: max(44px, var(--control-height, 44px));
+    --agent-tool: max(44px, var(--control-icon-size, 44px));
+    --agent-input: max(44px, var(--control-height, 44px));
+  }
+}

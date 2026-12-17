@@ -7,35 +7,12 @@ import {
   EyeOff,
   MoreHorizontal,
   Settings,
-  Trash2,
 } from 'lucide-react'
 
-/**
- * AgentSettingsMenu — collapsed agent row menu (#101, rewired in #158).
- *
- * Per-agent admin actions that don't fit inline on the row live
- * behind a single ⋯ trigger. After the #158 unification, the menu
- * collapses to three items:
- *
- * - **Settings…** — opens the unified AgentSettingsDialog
- *   (Overview / Manifest / Rooms / Activity). Replaces the five
- *   individual items (Edit avatar, Edit manifest, Manage rooms,
- *   Activity, Copy agent ID) that used to fan out.
- * - **대화 맥락 공유 제외** — one-click toggle kept in the menu
- *   because its trailing check-mark communicates state efficiently.
- * - **Delete agent** — destructive; stays here for the same reason
- *   every other row-menu keeps its Delete at the bottom with a red
- *   separator.
- *
- * Each prop is optional: a menu item only renders when its handler
- * is supplied, preserving the "show-when-permitted" semantics.
- */
+/** Settings and context sharing are available from an agent row.
+ * Destructive actions live only on the agent's management page. */
 export interface AgentSettingsMenuProps {
-  /** Opens the unified AgentSettingsDialog. When omitted, the
-   *  Settings… entry is hidden (useful for callers that don't mount
-   *  the dialog). */
   onOpenSettings?: () => void
-  onDelete?: () => void
   /** #148 Part 2 — current value of the opt-out flag. Paired with
    *  ``onToggleContextWindowOptOut``: the menu renders a check-mark
    *  toggle row when both are provided. */
@@ -48,7 +25,6 @@ export interface AgentSettingsMenuProps {
 
 export default function AgentSettingsMenu({
   onOpenSettings,
-  onDelete,
   contextWindowOptOut,
   onToggleContextWindowOptOut,
   compact = false,
@@ -63,7 +39,7 @@ export default function AgentSettingsMenu({
     typeof contextWindowOptOut === 'boolean' &&
     typeof onToggleContextWindowOptOut === 'function'
 
-  if (!onOpenSettings && !onDelete && !showContextToggle) return null
+  if (!onOpenSettings && !showContextToggle) return null
 
   const handleSelect = (run: () => void | Promise<void>) => {
     setOpen(false)
@@ -149,25 +125,6 @@ export default function AgentSettingsMenu({
                   </button>
                 </li>
               </>
-            )}
-            {onDelete && (onOpenSettings || showContextToggle) && (
-              <li
-                aria-hidden="true"
-                className="my-1 border-t border-[var(--color-border)]"
-              />
-            )}
-            {onDelete && (
-              <li>
-                <button
-                  type="button"
-                  onClick={() => handleSelect(onDelete)}
-                  data-testid="agent-menu-delete"
-                  className="flex min-h-[var(--control-height)] w-full items-center gap-2 px-3 py-2 text-left text-caption text-[var(--color-destructive)] hover:bg-[var(--color-destructive)]/10 cursor-pointer"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  <span>{t('admin.agentSettings.deleteAgent')}</span>
-                </button>
-              </li>
             )}
           </ul>
         </SidebarMenuPopover>

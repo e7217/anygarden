@@ -11,6 +11,8 @@ import ManifestPanel, {
 } from './ManifestPanel'
 import type { Agent, AgentFile, AttachedSkill, SkillPreview } from '@/hooks/useAgents'
 
+vi.mock('@/lib/api', () => ({ apiFetch: async () => ({ ok: true, json: async () => ({status: 'not_ready', snapshot: null}) }) }))
+
 // jsdom doesn't implement the Object URL API, so stub them as
 // callable no-ops before the download test spies on them.
 beforeAll(() => {
@@ -521,7 +523,7 @@ describe('ManifestPanel — attached library skills (Issue #133)', () => {
     await screen.findByTestId('agent-edit-upload')
     // Toggle / section / items all keyed by testids.
     expect(
-      screen.queryByTestId('agent-edit-attached-skills-toggle'),
+      screen.queryByTestId('agent-edit-dir-skills'),
     ).toBeNull()
   })
 
@@ -547,10 +549,7 @@ describe('ManifestPanel — attached library skills (Issue #133)', () => {
     })
     await screen.findByTestId('agent-edit-upload')
 
-    // Section header is visible.
-    expect(
-      screen.getByTestId('agent-edit-attached-skills-toggle'),
-    ).toBeInTheDocument()
+    fireEvent.click(await screen.findByTestId('agent-edit-dir-skills/web-design-guidelines'))
     const skillRow = screen.getByTestId(
       'agent-edit-attached-skill-web-design-guidelines',
     )

@@ -1,12 +1,8 @@
 import { createContext, useContext } from 'react'
 
-/**
- * Agent actions reachable from places other than the sidebar (e.g. a
- * chat message's sender avatar). The sidebar owns the DM list and the
- * agent settings dialog, so callers request an action over a window
- * event and the sidebar performs it — the same pattern the WS layer
- * uses for ``anygarden:rooms:*`` events.
- */
+/** The workspace routes settings by ID. The sidebar handles direct messages. */
+export const agentSettingsPath = (id: string) => `/agents/${encodeURIComponent(id)}/settings`
+
 export type AgentAction = 'direct-message' | 'settings'
 
 export const AGENT_ACTION_EVENT = 'anygarden:agent:action'

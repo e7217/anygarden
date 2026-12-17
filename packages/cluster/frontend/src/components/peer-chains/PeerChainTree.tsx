@@ -63,7 +63,17 @@ export default function PeerChainTree({ chain, selectedNodeId, onSelect, onCance
   const [toggled, setToggled] = useState<Map<string, boolean>>(() => new Map())
   const [view, setView] = useState<'list' | 'graph'>('list')
 
-  const isExpanded = (id: string) => toggled.get(id) ?? defaults.has(id)
+  // A completed branch selected from the timeline may be nested in a folded path.
+  const ancestors = useMemo(() => {
+    const ids = new Set<string>()
+    let parent = selectedNodeId ? tree.byId.get(selectedNodeId)?.node.parent_id : null
+    while (parent && !ids.has(parent)) {
+      ids.add(parent)
+      parent = tree.byId.get(parent)?.node.parent_id
+    }
+    return ids
+  }, [tree, selectedNodeId])
+  const isExpanded = (id: string) => toggled.get(id) ?? (defaults.has(id) || ancestors.has(id))
   const toggle = (id: string) => {
     setToggled(previous => new Map(previous).set(id, !isExpanded(id)))
   }
@@ -129,12 +139,12 @@ export default function PeerChainTree({ chain, selectedNodeId, onSelect, onCance
     <section
       data-testid="peer-chain-tree"
       aria-label={t('peerChains.tree.title')}
-      className="flex flex-col gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-3"
+      className="flex flex-col gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-2"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-1">
           <GitFork aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--color-foreground-muted)]" />
-          <h3 className="text-caption font-semibold text-[var(--color-foreground)]">{t('peerChains.tree.title')}</h3>
+          <h3 className="text-caption font-semibold text-[var(--color-foreground)] break-keep">{t('peerChains.tree.title')}</h3>
           <span className="text-badge font-semibold text-[var(--color-foreground-muted)]">
             {t('peerChains.tree.summary', { agents: chain.agent_count, calls: chain.call_count, depth: chain.max_depth })}
           </span>

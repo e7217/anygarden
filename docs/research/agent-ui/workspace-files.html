@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>개발자 워크스페이스 · Anygarden 시안</title>
+<style>
+*{box-sizing:border-box} :root{--ink:#142c29;--muted:#526864;--rule:#dce6e3;--brand:#0d746b;--tint:#e3f3ef;--wash:#f6f9f8}
+body{margin:0;color:var(--ink);font:14px/1.55 system-ui,sans-serif;word-break:keep-all;background:white;height:100dvh;display:flex;flex-direction:column}
+button,input,textarea,a{font:inherit;color:inherit}
+button,a,summary{cursor:pointer}button,a{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid transparent;padding:0 10px;min-height:34px;border-radius:6px;background:none;text-decoration:none;font-weight:500}
+button:hover,a:hover,summary:hover{background:#edf3f1}button:disabled{cursor:default;opacity:.55}button:focus-visible,summary:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+svg{width:16px;height:16px;flex-shrink:0;stroke-width:1.8} [hidden]{display:none!important} h1,h2,p{margin:0}
+header,footer,.bar,.line,.trail{display:flex;align-items:center;gap:10px}header{min-height:60px;border-bottom:1px solid var(--rule);padding:0 20px}
+header h1{font-size:16px;font-weight:650}.brand{font-size:16px;letter-spacing:-.5px;font-weight:700;padding-right:20px;margin-right:4px;border-right:1px solid var(--rule)}
+.avatar{display:grid;place-items:center;background:#dbf3eb;color:#076158;width:27px;height:27px;border-radius:8px}
+.tag{margin-left:auto;font-size:12px;color:var(--muted);background:var(--wash);padding:4px 9px;border-radius:5px}
+main{display:grid;grid-template-columns:286px minmax(0,1fr);flex:1;min-height:0}
+aside{background:var(--wash);border-right:1px solid var(--rule);display:flex;flex-direction:column;overflow:auto}
+.bar{height:56px;flex-shrink:0;padding:0 18px}h2{font-size:14px;margin-right:auto;font-weight:650}
+.bar button{padding:0 7px}
+.search{display:flex;align-items:center;gap:8px;margin:0 16px 14px;color:var(--muted);padding:0 10px;background:white;border:1px solid #bccdc8;border-radius:6px}
+.search input{width:100%;background:none;min-height:34px;border:none;outline:none}.search:focus-within{border-color:var(--brand)}
+#tree{padding:0 10px 20px;flex:1}summary{list-style:none;display:flex;align-items:center;gap:7px;padding:0 8px;font-weight:600;border-radius:5px}summary::-webkit-details-marker{display:none}details[open]>summary svg:first-child{transform:rotate(90deg)}details details{margin-left:20px}
+summary,#tree button{min-height:28px}
+#tree button{font-size:14px;width:100%;justify-content:flex-start;padding-left:34px;gap:9px;font-weight:400}#tree button svg,summary svg,.trail,.line svg{color:var(--muted)}
+#tree button[aria-current=true]{background:var(--tint);color:#085e55;font-weight:600}
+#tree button[aria-current=true] svg{color:var(--brand)}
+#tree button[data-type=image] svg{color:#4d6692}
+#tree button[data-type=zip] svg{color:#896626}
+#tree button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dirty::after{content:"";display:inline-block;flex-shrink:0;width:7px;height:7px;border-radius:50%;background:var(--brand);margin-left:auto}
+#tree>details>button{padding-left:54px}#tree>button{padding-left:31px}#tree details details{margin-left:20px}#tree details details button{padding-left:54px}
+.machine{padding:14px 20px;border-top:1px solid var(--rule);display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}.machine i{background:#208053;width:7px;height:7px;border-radius:50%;margin-left:auto}
+article{min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.line{height:56px;padding:0 22px;border-bottom:1px solid var(--rule);flex-shrink:0}
+.trail{min-width:0;font-size:13px;gap:8px}.trail strong{font-weight:600;color:var(--ink);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+#save{color:white;background:var(--brand);padding:0 15px}
+#save:not(:disabled):hover{background:#075e57}.outline{border-color:#b9ccc7}
+#body{display:flex;flex-direction:column;min-height:0;flex:1}
+#text{display:flex;flex:1;min-height:0;position:relative;padding:27px 26px 0 0}
+#nums,textarea{font:15px/24px ui-monospace,Consolas,monospace;margin:0;white-space:pre;tab-size:2}
+#nums{user-select:none;overflow:hidden;text-align:right;color:#627974;font-size:13px;padding-right:18px;width:66px;flex-shrink:0}
+textarea{padding:0 0 0 20px;resize:none;flex:1;min-width:0;border:0;border-left:1px solid var(--rule);outline:none;background:none}
+textarea:focus-visible{outline:none;border-left-color:var(--brand)}
+figure,#zip{margin:0;flex:1;min-height:0;background:var(--wash);display:flex;align-items:center;justify-content:center;flex-direction:column;padding:32px;text-align:center}
+figure{background-color:#f6f8f7;background-image:radial-gradient(#c0d0cc .8px,transparent .9px);background-size:16px 16px}
+img{min-height:0;max-width:92%;max-height:92%;object-fit:contain;box-shadow:0 3px 22px #16372d14;border:1px solid var(--rule)}
+#zip{gap:10px}#zip>svg{width:38px;height:38px;color:var(--muted);margin-bottom:6px}#zip strong{font-size:17px}#zip p{color:var(--muted)}
+footer{flex-shrink:0;min-height:40px;border-top:1px solid var(--rule);padding:5px 20px;color:var(--muted);font-size:12px}
+#status{margin-left:auto;color:var(--brand);font-weight:500}
+#list{display:none}#empty{color:var(--muted);text-align:center;margin-top:28px}
+@media(max-width:740px),(pointer:coarse){summary,#tree button{min-height:44px}}
+@media(max-width:740px){
+header{padding:0 12px;min-height:54px;gap:8px}.brand,.tag,.trail>span,.trail>svg,.actions svg+span.desktop{display:none}
+main{display:flex}article,aside{width:100%}aside{display:none}main.show aside{display:flex}main.show article{display:none}#list{display:inline-flex;padding:0 3px}
+.line{height:58px;padding:0 12px;gap:9px}.actions{gap:4px}
+button,a{min-height:44px}.search input{min-height:40px}
+#save{padding:0 10px}#text{padding:18px 0 0}#nums{display:none}textarea{font:16px/25px system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;padding:0 16px;border:0}
+figure,#zip{padding:12px}img{max-width:100%}footer{padding:8px 14px}header h1{font-size:15px}
+}
+</style>
+<body>
+<header><span class="brand">Anygarden</span><span class="avatar"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-code" aria-hidden="true"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg></span><b>개발자</b><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg><h1>워크스페이스</h1><span class="tag">Codex CLI · 화면 시안</span></header>
+<main>
+<aside>
+<div class="bar"><h2>개발자 /</h2><button id="new" title="새 텍스트 파일" aria-label="새 텍스트 파일"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-plus2" aria-hidden="true"><path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M3 15h6"></path><path d="M6 12v6"></path></svg></button><button id="upload" title="파일 열기" aria-label="내 파일 열기"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-folder-open" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"></path></svg></button><input id="picker" hidden type="file" accept="text/plain,.md,.jpg,.jpeg,.png,.zip"></div>
+<label class="search"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><input type="search" placeholder="파일 이름 검색" aria-label="파일 이름 검색"></label>
+<div id="tree"></div>
+<div class="machine"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-server" aria-hidden="true"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"></rect><rect width="20" height="8" x="2" y="14" rx="2" ry="2"></rect><line x1="6" x2="6.01" y1="6" y2="6"></line><line x1="6" x2="6.01" y1="18" y2="18"></line></svg> studio-02<i></i>온라인</div>
+</aside>
+<article>
+<div class="line">
+<button id="list"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-left" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg> 파일</button>
+<div class="trail"><span id="path"></span><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg><strong id="filename"></strong></div>
+<div class="actions">
+<button id="revert" hidden title="저장한 내용으로 되돌리기" aria-label="저장한 내용으로 되돌리기"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-undo2" aria-hidden="true"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"></path></svg></button>
+<a class="outline" id="download" aria-label="다운로드" title="다운로드"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-download" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg><span class="desktop">다운로드</span></a>
+<button id="save">저장</button>
+</div></div>
+<div id="body">
+<div id="text"><pre id="nums" aria-hidden="true"></pre><textarea spellcheck="false" aria-label="파일 편집기"></textarea></div>
+<figure hidden><img alt="선택한 그림 파일 미리보기"></figure>
+<div hidden id="zip"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-archive" aria-hidden="true"><path d="M10 12v-1"></path><path d="M10 18v-2"></path><path d="M10 7V6"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M15.5 22H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v16a2 2 0 0 0 .274 1.01"></path><circle cx="10" cy="20" r="2"></circle></svg><strong>미리보기를 지원하지 않는 파일입니다</strong><p>압축 파일을 다운로드해 내용을 확인하세요.</p></div>
+</div>
+<footer><span id="type"></span><span id="status" role="status"></span></footer>
+</article>
+</main>
+<script>
+const $=s=>document.querySelector(s), main=$('main'),tree=$('#tree'),edit=$('textarea'),search=$('input[type=search]')
+const icons={text:'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg>',image:'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-image" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></svg>',zip:'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-archive" aria-hidden="true"><path d="M10 12v-1"></path><path d="M10 18v-2"></path><path d="M10 7V6"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M15.5 22H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v16a2 2 0 0 0 .274 1.01"></path><circle cx="10" cy="20" r="2"></circle></svg>',folder:'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-folder" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>',chevron:'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>'}
+const files=[]
+function add(group,name,body,type='text'){
+ files.push({group,name,type,body,saved:body})
+}
+add('','AGENTS.md',`# 개발자 에이전트
+
+제품 기능을 구현하고 변경 사항을 검증합니다.
+
+## 작업 원칙
+
+- 기존 코드와 테스트를 먼저 확인합니다.
+- 사용자에게 보이는 문구는 한국어로 작성합니다.
+- 변경한 동작에는 회귀 테스트를 추가합니다.
+
+## 협업
+
+- UI 구현은 프론트엔드 에이전트와 함께 진행합니다.
+- 배포 전 코드 리뷰 에이전트에게 검토를 요청합니다.
+
+## 결과 보고
+
+작업 요약과 테스트 결과를 정리해 요청한 사람에게 전달합니다.`)
+add('skills/review','SKILL.md','# 코드 리뷰\n\n변경된 코드의 오류와 테스트 누락을 확인합니다.')
+add('workspace','README.md','# 로그인 화면 개선\n\n로그인 오류 메시지를 정리하고 모바일에서 동작을 확인합니다.')
+add('workspace/디자인','로그인.jpg','workspace-login.jpg','image')
+add('workspace/디자인','검토 메모.md','# 검토 메모\n\n비밀번호 입력 오류가 나면 해당 입력란에 포커스를 둡니다.')
+add('workspace','결과물.zip','data:application/zip;base64,UEsDBBQAAAAAAHGykV2aDsviTwAAAE8AAAAJAAAAUkVBRE1FLm1kIyDroZzqt7jsnbgg7ZmU66m0IOqwnOyEoAoK7JuM7YGs7Iqk7Y6Y7J207IqkIOyLnOyViOyaqSDsmIjsi5wg7YyM7J287J6F64uI64ukLlBLAQIUAxQAAAAAAHGykV2aDsviTwAAAE8AAAAJAAAAAAAAAAAAAACAAQAAAABSRUFETUUubWRQSwUGAAAAAAEAAQA3AAAAdgAAAAAA','zip')
+let current=null,objectUrl
+function renderTree(){
+ const q=search.value.toLowerCase(),expanded=new Set([...tree.querySelectorAll('details:not([open])')].map(x=>x.dataset.path))
+ tree.replaceChildren()
+ const folders=new Map()
+ for(const f of files){
+  if(!f.name.toLowerCase().includes(q))continue
+  let parent=tree,key=''
+  for(const folder of f.group.split('/').filter(Boolean)){
+   key+='/'+folder
+   if(!folders.has(key)){
+    const d=document.createElement('details'),s=document.createElement('summary')
+    d.dataset.path=key;d.open=!!q||!expanded.has(key);s.innerHTML=icons.chevron+icons.folder;s.append(folder);d.append(s);parent.append(d);folders.set(key,d)
+   }
+   parent=folders.get(key)
+  }
+  const b=document.createElement('button'),label=document.createElement('span')
+  label.textContent=f.name;b.innerHTML=icons[f.type];b.append(label);b.dataset.type=f.type
+  b.onclick=()=>openFile(f);f.button=b;parent.append(b)
+  b.setAttribute('aria-current',String(current===f));b.classList.toggle('dirty',f.body!==f.saved)
+ }
+ if(!tree.childElementCount)tree.innerHTML='<p id="empty">일치하는 파일이 없습니다.</p>'
+}
+function refresh(){
+ const dirty=current.saved!==current.body
+ current.button.classList.toggle('dirty',dirty);$('#save').disabled=!dirty;$('#revert').hidden=!dirty
+ $('#status').textContent=dirty?'수정 중 · 저장 전':'시안 · 서버에 저장되지 않음'
+ if(current.type==='text'){
+  const count=edit.value.split('\n').length
+  $('#nums').textContent=Array.from({length:count},(_,i)=>i+1).join('\n')
+  $('#nums').scrollTop=edit.scrollTop
+  $('#type').textContent=(current.name.endsWith('.md')?'Markdown':'텍스트')+'　·　'+count+'줄'
+ }
+}
+function openFile(f){
+ current=f;main.classList.remove('show')
+ for(const a of files)a.button?.setAttribute('aria-current',String(f===a))
+ $('#filename').textContent=f.name;$('#path').textContent=f.group ? '개발자 / '+f.group.split('/').join(' / ') : '개발자'
+ $('#text').hidden=$('#save').hidden=f.type!=='text';$('figure').hidden=f.type!=='image';$('#zip').hidden=f.type!=='zip'
+ if(f.type==='text'){edit.value=f.body;edit.scrollTop=0}
+ if(f.type==='image'){$('img').src=f.body;$('#type').textContent='이미지 · '+f.name.split('.').pop().toUpperCase()}
+ else $('img').removeAttribute('src')
+ if(f.type==='zip')$('#type').textContent='ZIP 압축 파일'
+ $('#download').download=f.name;refresh()
+}
+edit.oninput=()=>{current.body=edit.value;refresh()}
+edit.onscroll=()=>$('#nums').scrollTop=edit.scrollTop
+$('#save').onclick=()=>{current.saved=current.body;refresh();$('#status').textContent='시안에 저장됨 · 새로고침 시 초기화'}
+$('#revert').onclick=()=>{if(confirm('작성 중인 변경 사항을 버릴까요?')){current.body=current.saved;openFile(current)}}
+$('#download').onclick=e=>{
+ if(objectUrl)URL.revokeObjectURL(objectUrl)
+ e.currentTarget.href=current.type==='text'?(objectUrl=URL.createObjectURL(new Blob([current.body],{type:'text/plain;charset=utf-8'}))):current.body
+}
+search.oninput=renderTree
+$('#list').onclick=()=>{main.classList.add('show');current.button?.focus()}
+$('#new').onclick=()=>{
+ const name=prompt('시안에 추가할 파일 이름','새 메모.md')?.trim()
+ if(!name)return
+ if(!/^[^/\\]+\.(md|txt)$/i.test(name)||files.some(f=>f.name===name))return alert('사용하지 않은 .md 또는 .txt 이름을 입력해 주세요.')
+ add('workspace',name,'');search.value='';renderTree();openFile(files.at(-1));edit.focus()
+}
+$('#upload').onclick=()=>$('#picker').click()
+$('#picker').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return
+ const type=/\.(jpg|jpeg|png)$/i.test(f.name)?'image':/\.zip$/i.test(f.name)?'zip':'text'
+ if(type==='text'&&(f.size>1024*1024||!/\.(md|txt)$/i.test(f.name)))return alert('이 시안에서는 1MB 이하의 Markdown과 텍스트 파일을 편집할 수 있습니다.')
+ add('workspace',f.name,type==='text'?await f.text():URL.createObjectURL(f),type);search.value='';renderTree();openFile(files.at(-1))
+}
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();$('#save').click()}})
+renderTree();openFile(files[0])
+if(matchMedia('(max-width:740px)').matches)main.classList.add('show')
+</script>
+</body>
+</html>

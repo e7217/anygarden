@@ -27,7 +27,7 @@ export interface GoalFormAgentOption {
 interface GoalFormProps {
   /** #312 — explicit candidate list. Always required so the form is
    *  forced to render an Agent picker; callers that only have one
-   *  candidate (AgentSettingsDialog single-agent context) pass a
+   *  candidate (AgentSettingsPage single-agent context) pass a
    *  one-element array. The form renders a select but disables it
    *  in the single-candidate case so the UI is informative without
    *  asking for a redundant click. */
@@ -85,7 +85,7 @@ export default function GoalForm({
   const [title, setTitle] = useState(source?.title ?? defaultTitle)
   const [spec, setSpec] = useState(source?.spec ?? '')
   // #312 — explicit assignee field. Defaults to ``defaultAgentId`` if
-  // the caller pre-picked one (e.g. AgentSettingsDialog has a fixed
+  // the caller pre-picked one (e.g. AgentSettingsPage has a fixed
   // agent); otherwise the first candidate so the implicit pre-#312
   // behaviour is preserved when ``roomAgents.length >= 1``. Empty
   // ``roomAgents`` is a degenerate state — the caller should not

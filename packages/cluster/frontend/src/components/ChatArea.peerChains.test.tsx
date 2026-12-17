@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import ChatArea from './ChatArea'
 import { LocaleProvider } from '@/i18n/LocaleProvider'
 import { indexThreads } from '@/lib/threads'
-import { sampleChain } from '@/lib/peerChains.fixtures'
+import { node, sampleChain } from '@/lib/peerChains.fixtures'
 import type { OpenTurn } from '@/lib/openTurns'
 
 vi.mock('@/hooks/useRooms', () => ({ useRooms: () => ({ rooms: {}, agentDMs: [] }) }))
@@ -92,6 +92,47 @@ describe('ChatArea question chain progress', () => {
     await flush()
     expect(onCancelPeerChain.mock.calls.map(call => call[0]).sort()).toEqual(['chain-1', 'chain-2'])
     expect(onCancelTurns).toHaveBeenCalledWith(['turn-x'])
+  })
+
+  it('opens a nested request directly without toggling the whole thread', () => {
+    const onOpenThread = vi.fn()
+    renderArea({ peerChains: [sampleChain()], onOpenThread })
+    expect(screen.getByText('2/6 answered')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: /Show collaboration/ }))
+    expect(onOpenThread).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('question C'))
+    expect(onOpenThread).toHaveBeenCalledWith('human-1', { chainId: 'chain-1', nodeId: 'C' })
+  })
+
+  it('keeps a finished summary available with distinct failure states', () => {
+    const nodes = [node({ id: '1', state: 'failed' }), node({ id: '2', state: 'timeout' })]
+    renderArea({ peerChains: [sampleChain({ state: 'done', nodes })] })
+    expect(screen.getByText('0/2 answered')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: /Show collaboration/ }))
+    expect(screen.getByText('Failed')).toBeVisible()
+    expect(screen.getByText('Timed out')).toBeVisible()
+    expect(screen.queryByRole('button', { name: STOP })).toBeNull()
+  })
+
+  it('limits stop to this root even with a branch selected and reports incomplete cancellation', async () => {
+    const onCancelPeerChain = vi.fn().mockResolvedValue(true)
+    const onCancelTurns = vi.fn().mockResolvedValue(false)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderArea({
+      activeThreadRootId: 'human-1',
+      selectedBranch: { chainId: 'chain-1', nodeId: 'C' },
+      peerChains: [sampleChain(), sampleChain({ id: 'also' }), sampleChain({ id: 'outside', thread_root_id: 'other' })],
+      onCancelPeerChain, onCancelTurns,
+      openTurns: ['human-1', 'other'].map(id => ({
+        request_id: id, participant_id: id, thread_root_id: id, state: 'leased',
+      })),
+    })
+    fireEvent.click(screen.getAllByRole('button', { name: STOP })[0])
+    await flush()
+    expect(confirm.mock.calls[0][0]).toContain('all open work in this thread')
+    expect(onCancelPeerChain.mock.calls.flat().sort()).toEqual(['also', 'chain-1'])
+    expect(onCancelTurns).toHaveBeenCalledWith(['human-1'])
+    expect(screen.getByRole('alert')).toBeVisible()
   })
 
   it('falls back to the card where the message has no reply row', () => {

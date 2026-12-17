@@ -55,6 +55,15 @@ function openSettingsMenu() {
 }
 
 describe('RoomHeader — full controls baseline', () => {
+  it('keeps DM search reachable from both the header and its narrow-screen menu', () => {
+    const onSearch = vi.fn()
+    renderHeader({ isDm: true, onSearch })
+    fireEvent.click(screen.getByTestId('room-header-search'))
+    openSettingsMenu()
+    fireEvent.click(screen.getByTestId('room-menu-search'))
+    expect(onSearch).toHaveBeenCalledTimes(2)
+  })
+
   it('renders every control when all handlers are provided', () => {
     renderHeader()
     expect(screen.getByTestId('room-header-participants-toggle')).toBeInTheDocument()

@@ -1,19 +1,12 @@
 /**
  * ManifestPanel — per-agent file manifest editor (#158).
  *
- * Extracted from AgentEditDialog: same file-tree + editor UI, now
- * rendered as a naked panel inside AgentSettingsDialog. The outer
- * Dialog shell (header, close button, Escape) is owned by
- * AgentSettingsDialog; this panel keeps only its own Save button
- * because the edit flow is modal within the section.
+ * The settings page owns navigation. This editor keeps its own explicit
+ * Save action and restores only pending edits when the agent is reopened.
  *
- * Backend-side ``Agent.agents_md`` and ``agent_files`` rows have
- * different storage (column vs table) but surface identically:
- * ``AGENTS.md`` appears at the top of the tree as a "virtual" entry
- * that is always present and cannot be deleted — clearing its content
- * on Save writes ``agents_md=null``. Other rows live under the
- * ``skills/``, ``.codex/``, ``.claude/``, ``.gemini/``, ``.openhands/``
- * prefixes that the server whitelists in ``anygarden/agent_files.py``.
+ * AGENTS.md and skills use the instructions API so the machine preserves
+ * its generated block and the server can record revisions. The explorer
+ * combines their paths with the runtime directory without mixing writes.
  *
  * Save semantics:
  *
@@ -22,30 +15,27 @@
  * - Path-based routing: the virtual ``AGENTS.md`` entry is flushed
  *   via ``updateAgent({agents_md_set: true})``; all others go
  *   through ``upsertAgentFile``.
- * - Changes take effect on the NEXT spawn, not immediately — the
- *   running subprocess is not hot-reloaded.
- *
  * Style: follows DESIGN.md's teal tokens and light/dark surfaces.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { dropDraft, mergeDraft, readDraft, saveDraft, type WorkingFile } from '@/lib/agentDrafts'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import ManagedWorkspacePanel, { type ExplorerView } from './ManagedWorkspacePanel'
+import WorkspaceText from './WorkspaceText'
 import { Badge } from '@/components/ui/badge'
-import {
-  ChevronDown,
-  ChevronRight,
-  Download,
-  FileText,
-  FolderPlus,
-  Plus,
-  Trash2,
-  Upload,
-} from 'lucide-react'
-import PresenceDot from '@/components/PresenceDot'
-import { deriveAgentOnline } from '@/lib/agent-liveness'
+import { ChevronDown, ChevronRight, Download, FileText, Folder, FolderPlus, Plus, Trash2, Upload } from 'lucide-react'
 import type { Agent, AgentFile, AttachedSkill, InstructionRevision, SkillPreview } from '@/hooks/useAgents'
-import { BookOpen, ExternalLink, History, Lock, WifiOff } from 'lucide-react'
+import { ExternalLink, History, Lock, WifiOff } from 'lucide-react'
 import InstructionHistoryDialog from '@/components/agent-settings/InstructionHistoryDialog'
 import { useNavigate } from 'react-router-dom'
 import { useLocale } from '@/i18n/LocaleProvider'
@@ -53,13 +43,7 @@ import { useFeedback } from '@/components/feedback/FeedbackProvider'
 
 // Allowed top-level prefixes from the server-side whitelist.
 // Must stay in sync with ``anygarden-server/anygarden/agent_files.py``.
-const ALLOWED_PREFIXES: readonly string[] = [
-  'skills/',
-  '.codex/',
-  '.claude/',
-  '.gemini/',
-  '.openhands/',
-]
+const ALLOWED_PREFIXES: readonly string[] = ['skills/', '.codex/', '.claude/', '.gemini/', '.openhands/']
 
 // Allowed file extensions from the server-side whitelist.
 // Must stay in sync with ``_ALLOWED_EXTENSIONS`` in
@@ -83,15 +67,6 @@ const ALLOWED_EXTENSIONS: readonly string[] = [
   '.mjs',
 ]
 
-// Friendly label for each prefix grouping in the file list.
-const PREFIX_LABEL_KEYS = {
-  'skills/': 'admin.manifest.prefix.skills',
-  '.codex/': 'admin.manifest.prefix.codex',
-  '.claude/': 'admin.manifest.prefix.claude',
-  '.gemini/': 'admin.manifest.prefix.gemini',
-  '.openhands/': 'admin.manifest.prefix.openhands',
-} as const
-
 // Issue #112 — engine → permissible prefixes. An agent's ``engine``
 // is fixed at creation, so only the matching CLI's config dir is
 // meaningful; showing every other engine's config would just clutter
@@ -108,11 +83,11 @@ const ENGINE_PREFIXES: Record<string, readonly string[]> = {
   'claude-code': ['skills/', '.claude/'],
   'codex-cli': ['skills/', '.codex/'],
   'gemini-cli': ['skills/', '.gemini/'],
-  'openhands': ['skills/', '.openhands/'],
+  openhands: ['skills/', '.openhands/'],
   // API-only and library-style engines: no CLI config dir to edit.
   'deep-agents': ['skills/'],
-  'openai': ['skills/'],
-  'anthropic': ['skills/'],
+  openai: ['skills/'],
+  anthropic: ['skills/'],
 }
 
 // Fallback for engines we haven't classified yet — surface only the
@@ -143,6 +118,7 @@ export type TreeNode =
       /** Last segment only, rendered by the file row. */
       name: string
       file: WorkingFile
+      library?: AttachedSkill
     }
   | {
       kind: 'dir'
@@ -177,10 +153,7 @@ function compareNodes(a: TreeNode, b: TreeNode): number {
  * Complexity is O(N·D) where N is the file count and D the
  * average depth; with the 6-segment cap that's effectively linear.
  */
-export function buildTree(
-  files: readonly WorkingFile[],
-  allowedPrefixes: readonly string[],
-): TreeNode[] {
+export function buildTree(files: readonly WorkingFile[], allowedPrefixes: readonly string[]): TreeNode[] {
   const root: TreeNode[] = []
   // Directory lookup: absolute path → dir node. Lets us attach
   // children in one pass without re-scanning the forest each time.
@@ -195,7 +168,7 @@ export function buildTree(
       root.push({ kind: 'file', path: f.path, name: f.path, file: f })
       continue
     }
-    if (!allowedPrefixes.some(p => f.path.startsWith(p))) continue
+    if (!allowedPrefixes.some((p) => f.path.startsWith(p))) continue
 
     const parts = f.path.split('/')
     let parent: TreeNode[] = root
@@ -249,16 +222,6 @@ export function isSkillDirNode(node: TreeNode): boolean {
   return node.path.startsWith('skills/') && node.path.split('/').length === 2
 }
 
-// Friendly label for the top-level prefix dir nodes. For every
-// other depth, the raw directory name is used.
-function dirLabelFor(node: Extract<TreeNode, { kind: 'dir' }>, depth: number, t: ReturnType<typeof useLocale>['t']): string {
-  if (depth === 0) {
-    const key = `${node.name}/` as keyof typeof PREFIX_LABEL_KEYS
-    return PREFIX_LABEL_KEYS[key] ? t(PREFIX_LABEL_KEYS[key]) : node.name
-  }
-  return node.name
-}
-
 // Slugify a human-entered skill name so the resulting directory
 // name is safe for the agent_files path whitelist (``skills/<slug>/``).
 // Keeps the alphabet narrow: lowercase alphanumerics and dashes.
@@ -289,6 +252,9 @@ interface RenderTreeNodeArgs {
   depth: number
   selectedPath: string | null
   expandedPaths: Set<string>
+  filter: string
+  onLibrary: (skill: AttachedSkill) => void
+  readOnly: boolean
   onSelect: (path: string) => void
   onToggle: (dirPath: string) => void
   onRemove: (path: string) => void
@@ -298,20 +264,16 @@ interface RenderTreeNodeArgs {
 
 function renderTreeNode(args: RenderTreeNodeArgs): ReactNode {
   const { node, depth, selectedPath, expandedPaths, onSelect, onToggle, onRemove, onAddInSkill, t } = args
-  // Consistent indent per depth — dense enough to keep ~5 levels
-  // visible in the 240px tree column. ``paddingLeft`` is inline so
-  // the depth math doesn't have to live in Tailwind's class
-  // vocabulary.
-  const indentStyle: CSSProperties = { paddingLeft: 12 + depth * 12 }
-
+  const indentStyle: CSSProperties = { paddingLeft: 8 + depth * 16 + (node.kind === 'file' ? 18 : 0) }
+  if (args.filter && !matches(node, args.filter)) return null
   if (node.kind === 'file') {
     const f = node.file
     const isSelected = f.path === selectedPath
-    const showTrash = !f.virtual
+    const showTrash = !node.library && !f.virtual && !(args.readOnly && isInstructionPath(f.path))
     return (
       <div
         key={f.path}
-        className={`group flex items-center justify-between pr-1 text-caption transition-colors ${
+        className={`ws-row group flex items-center justify-between pr-1 text-caption transition-colors ${
           isSelected
             ? 'bg-[var(--color-brand-tint-bg)] text-[var(--color-brand-tint-text)]'
             : 'hover:bg-[var(--color-surface-alt)] text-[var(--color-foreground)]'
@@ -321,28 +283,26 @@ function renderTreeNode(args: RenderTreeNodeArgs): ReactNode {
           type="button"
           className="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-focus)]"
           style={indentStyle}
-          onClick={() => onSelect(f.path)}
+          onClick={() => (node.library ? args.onLibrary(node.library) : onSelect(f.path))}
           aria-current={isSelected ? 'true' : undefined}
-          data-testid={`agent-edit-file-${f.path}`}
+          data-testid={node.library ? `agent-edit-attached-skill-${node.library.name}` : `agent-edit-file-${f.path}`}
           data-virtual={f.virtual ? 'true' : undefined}
         >
-          {f.virtual ? (
-            <FileText
-              className="h-3.5 w-3.5 shrink-0 text-[var(--color-foreground-muted)]"
-              aria-hidden="true"
-            />
-          ) : null}
-          <span className="truncate font-mono text-badge">
-            {node.name}
-            {f.dirty ? <span className="ml-1 opacity-70">•</span> : null}
-          </span>
+          <FileText size={15} aria-hidden />
+          <span className="truncate">{node.name}</span>
+          {node.library && <Lock size={13} aria-label={t('admin.manifest.libraryManaged')} />}
+          {f.dirty && (
+            <span className="ws-dirty" aria-label={t('agentSetup.draft')}>
+              •
+            </span>
+          )}
         </button>
         {showTrash ? (
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            onClick={e => {
+            onClick={(e) => {
               e.stopPropagation()
               onRemove(f.path)
             }}
@@ -358,13 +318,11 @@ function renderTreeNode(args: RenderTreeNodeArgs): ReactNode {
   }
 
   // Directory node.
-  const isOpen = expandedPaths.has(node.path)
-  const isSkill = isSkillDirNode(node)
-  const label = dirLabelFor(node, depth, t)
-  const fileCount = countFilesRec(node)
+  const isOpen = !!args.filter || expandedPaths.has(node.path)
+  const isSkill = isSkillDirNode(node) && !args.readOnly && !node.children.some((c) => c.kind === 'file' && c.library)
   return (
     <div key={node.path}>
-      <div className="group flex items-center justify-between pr-1 text-caption hover:bg-[var(--color-surface-alt)] text-[var(--color-foreground)] transition-colors">
+      <div className="ws-row group flex items-center justify-between pr-1 text-caption hover:bg-[var(--color-surface-alt)] text-[var(--color-foreground)] transition-colors">
         <button
           type="button"
           className="flex min-w-0 flex-1 items-center gap-1 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-focus)]"
@@ -378,19 +336,15 @@ function renderTreeNode(args: RenderTreeNodeArgs): ReactNode {
           ) : (
             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--color-foreground-muted)]" aria-hidden="true" />
           )}
-          <span className={`truncate text-badge ${depth === 0 ? 'uppercase tracking-wider text-[var(--color-foreground-muted)]' : 'font-mono text-[var(--color-foreground)]'}`}>
-            {label}
-          </span>
-          <span className="text-badge font-normal text-[var(--color-foreground-subtle)]">
-            ({fileCount})
-          </span>
+          <Folder size={15} aria-hidden />
+          <span className="truncate font-semibold">{node.name}</span>
         </button>
         {isSkill ? (
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            onClick={e => {
+            onClick={(e) => {
               e.stopPropagation()
               onAddInSkill(node.name)
             }}
@@ -403,21 +357,9 @@ function renderTreeNode(args: RenderTreeNodeArgs): ReactNode {
           </Button>
         ) : null}
       </div>
-      {isOpen &&
-        node.children.map(child =>
-          renderTreeNode({ ...args, node: child, depth: depth + 1 }),
-        )}
+      {isOpen && node.children.map((child) => renderTreeNode({ ...args, node: child, depth: depth + 1 }))}
     </div>
   )
-}
-
-// Count files recursively under a directory node, for the "(N)"
-// badge shown next to dir labels.
-function countFilesRec(node: TreeNode): number {
-  if (node.kind === 'file') return 1
-  let total = 0
-  for (const c of node.children) total += countFilesRec(c)
-  return total
 }
 
 // Strictly decode a ``File`` as UTF-8, throwing if the bytes are not
@@ -454,23 +396,6 @@ const UPLOAD_ACCEPT = [...ALLOWED_EXTENSIONS, 'text/*'].join(',')
 // allowed prefix in ``_ALLOWED_PREFIXES``.
 const AGENTS_MD_PATH = 'AGENTS.md'
 
-type WorkingFile = AgentFile & {
-  // Tracks per-file edit state so we only PUT what actually changed
-  // and only DELETE what the admin actively removed. ``originalContent``
-  // is null for files the admin created in this session.
-  originalContent: string | null
-  dirty: boolean
-  // Marked for deletion in the working copy; removed from the UI
-  // list but still present in state so the Save pass can issue
-  // DELETE requests for them.
-  deleted: boolean
-  // Issue #109 — ``true`` for the virtual ``AGENTS.md`` row. Virtual
-  // rows are always present in the tree, cannot be deleted via the
-  // trash icon, cannot be created through the "New file" form, and
-  // route through ``updateAgent`` on Save (not ``upsertAgentFile``).
-  virtual?: boolean
-}
-
 // Build the virtual AGENTS.md working-file row from an agent prop.
 // ``originalContent`` mirrors the server: ``null`` when the agent
 // has never had an AGENTS.md (distinct from the empty string, which
@@ -488,7 +413,17 @@ function makeAgentsMdFile(md: string | null | undefined, updatedAt: string): Wor
   }
 }
 
+function matches(node: TreeNode, filter: string): boolean {
+  return (
+    node.path.toLowerCase().includes(filter) ||
+    (node.kind === 'dir' && node.children.some((child) => matches(child, filter)))
+  )
+}
+
 interface Props {
+  onWorkDirtyChange?: (dirty: boolean) => void
+  loadCurrentAgent?: (id: string) => Promise<Agent>
+  onDirtyChange?: (dirty: boolean) => void
   agent: Agent | null
   fetchAgentFiles: (id: string) => Promise<AgentFile[]>
   updateAgent: (
@@ -502,9 +437,7 @@ interface Props {
   // when omitted so older callers / tests remain compatible.
   fetchAttachedSkills?: (id: string) => Promise<AttachedSkill[]>
   fetchSkillPreview?: (skillId: string) => Promise<SkillPreview | null>
-  /** Fired when the admin clicks "View in Skills" on an attached
-   *  skill row — the parent closes the settings dialog before
-   *  navigating. */
+  /** Before following an attached skill to its library entry. */
   onNavigateAway?: () => void
   /** #908 — instruction history; the History button needs both. */
   fetchInstructionRevisions?: (id: string) => Promise<InstructionRevision[]>
@@ -517,6 +450,9 @@ function isInstructionPath(path: string): boolean {
 }
 
 export default function ManifestPanel({
+  loadCurrentAgent,
+  onDirtyChange,
+  onWorkDirtyChange,
   agent,
   fetchAgentFiles,
   updateAgent,
@@ -529,6 +465,8 @@ export default function ManifestPanel({
   restoreInstructionRevision,
 }: Props) {
   const { t, formatDate } = useLocale()
+  const [conflicts, setConflicts] = useState<string[]>([])
+  const menu = useRef<HTMLDetailsElement>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   // #908 — while the agent's machine is offline its instructions are a
   // read-only snapshot; engine settings stay editable.
@@ -573,7 +511,7 @@ export default function ManifestPanel({
   const [attachedSkills, setAttachedSkills] = useState<AttachedSkill[]>([])
   const [previewBySkillId, setPreviewBySkillId] = useState<Record<string, SkillPreview>>({})
   const [selectedAttachedSkillId, setSelectedAttachedSkillId] = useState<string | null>(null)
-  const [attachedSkillSection, setAttachedSkillSection] = useState(true)
+  const [view, setView] = useState<ExplorerView>('list')
 
   // Pull the canonical file list from the server into the working
   // copy, and prepend the virtual ``AGENTS.md`` row.
@@ -591,47 +529,58 @@ export default function ManifestPanel({
   //   just saved. For file rows we rely on the server-fresh
   //   ``fetchAgentFiles`` result, which already reflects any
   //   upserts/deletes we just issued.
-  const fetchFilesIntoWorking = useCallback(async (agentId: string) => {
-    const rows = await fetchAgentFiles(agentId)
-    return rows.map<WorkingFile>(r => ({
-      path: r.path,
-      content: r.content,
-      updated_at: r.updated_at,
-      originalContent: r.content,
-      dirty: false,
-      deleted: false,
-    }))
-  }, [fetchAgentFiles])
+  const fetchFilesIntoWorking = useCallback(
+    async (agentId: string) => {
+      const rows = await fetchAgentFiles(agentId)
+      return rows.map<WorkingFile>((r) => ({
+        path: r.path,
+        content: r.content,
+        updated_at: r.updated_at,
+        originalContent: r.content,
+        dirty: false,
+        deleted: false,
+      }))
+    },
+    [fetchAgentFiles],
+  )
 
-  const loadInitial = useCallback(async () => {
-    if (!agent) return
-    setLoading(true)
-    setError(null)
-    try {
-      const [working, skills] = await Promise.all([
-        fetchFilesIntoWorking(agent.id),
-        fetchAttachedSkills ? fetchAttachedSkills(agent.id) : Promise.resolve([]),
-      ])
-      const agentsMdFile = makeAgentsMdFile(agent.agents_md, new Date().toISOString())
-      const allFiles = [agentsMdFile, ...working]
-      setFiles(allFiles)
-      setAttachedSkills(skills)
-      // Reset preview cache when the dialog reloads for a different
-      // agent so we don't display stale bodies.
-      setPreviewBySkillId({})
-      setSelectedAttachedSkillId(null)
-      setSelectedPath(prev => {
-        // Keep the previously-selected path if it still exists,
-        // otherwise default to AGENTS.md so the agent's "identity"
-        // is the first thing the admin sees when the dialog opens.
-        if (prev && allFiles.some(f => f.path === prev)) return prev
-        return AGENTS_MD_PATH
-      })
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    }
-    setLoading(false)
-  }, [agent, fetchFilesIntoWorking, fetchAttachedSkills])
+  const loadInitial = useCallback(
+    async (discard = false, latest?: Agent) => {
+      if (!agent) return
+      setLoading(true)
+      setError(null)
+      try {
+        const [working, skills] = await Promise.all([
+          fetchFilesIntoWorking(agent.id),
+          fetchAttachedSkills ? fetchAttachedSkills(agent.id) : Promise.resolve([]),
+        ])
+        const agentsMdFile = makeAgentsMdFile((latest ?? agent).agents_md, new Date().toISOString())
+        const draft = loadCurrentAgent && !discard ? readDraft(agent.id) : undefined
+        const merged = mergeDraft([agentsMdFile, ...working], draft?.edits ?? [])
+        const allFiles = merged.files
+        setConflicts(merged.conflicts)
+        setFiles(allFiles)
+        setAttachedSkills(skills)
+        // Reset preview cache when the dialog reloads for a different
+        // agent so we don't display stale bodies.
+        setPreviewBySkillId({})
+        setSelectedAttachedSkillId(null)
+        setSelectedPath((prev) => {
+          // Keep the previously-selected path if it still exists,
+          // otherwise default to AGENTS.md so the agent's "identity"
+          // is the first thing the admin sees when the dialog opens.
+          if (draft?.selectedPath && allFiles.some((f) => f.path === draft.selectedPath && !f.deleted))
+            return draft.selectedPath
+          if (prev && allFiles.some((f) => f.path === prev)) return prev
+          return AGENTS_MD_PATH
+        })
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e))
+      }
+      setLoading(false)
+    },
+    [agent, fetchFilesIntoWorking, fetchAttachedSkills, loadCurrentAgent],
+  )
 
   const resyncAfterSave = useCallback(async () => {
     if (!agent) return
@@ -642,8 +591,8 @@ export default function ManifestPanel({
       // succeeds, the working copy's content is already server-
       // authoritative; we just need to promote ``content`` to
       // ``originalContent`` and drop the dirty flag.
-      setFiles(prev => {
-        const oldAgentsMd = prev.find(f => f.virtual && f.path === AGENTS_MD_PATH)
+      setFiles((prev) => {
+        const oldAgentsMd = prev.find((f) => f.virtual && f.path === AGENTS_MD_PATH)
         const savedContent = oldAgentsMd?.content ?? ''
         const refreshed: WorkingFile = {
           path: AGENTS_MD_PATH,
@@ -658,8 +607,8 @@ export default function ManifestPanel({
         }
         return [refreshed, ...serverRows]
       })
-      setSelectedPath(prev => {
-        if (prev && (prev === AGENTS_MD_PATH || serverRows.some(f => f.path === prev))) return prev
+      setSelectedPath((prev) => {
+        if (prev && (prev === AGENTS_MD_PATH || serverRows.some((f) => f.path === prev))) return prev
         return AGENTS_MD_PATH
       })
     } catch (e) {
@@ -689,10 +638,7 @@ export default function ManifestPanel({
   // Issue #112 — engine-based prefix filter. Changes to the tree
   // render in response to ``agent?.engine``; tests assert that a
   // claude-code agent never sees a ``.codex/`` node.
-  const engineAllowedPrefixes = useMemo(
-    () => allowedPrefixesForEngine(agent?.engine),
-    [agent?.engine],
-  )
+  const engineAllowedPrefixes = useMemo(() => allowedPrefixesForEngine(agent?.engine), [agent?.engine])
 
   // Seed expanded paths from localStorage (per-agent key) or, on
   // first open of an agent, default to expanded top-level prefix
@@ -725,36 +671,69 @@ export default function ManifestPanel({
   // Toggle a directory node's expand/collapse state and persist.
   // Persist failures are swallowed (same rationale as the seed
   // effect: localStorage is best-effort).
-  const toggleExpanded = useCallback((dirPath: string) => {
-    setExpandedPaths(prev => {
-      const next = new Set(prev)
-      if (next.has(dirPath)) next.delete(dirPath)
-      else next.add(dirPath)
-      if (agent) {
-        try {
-          localStorage.setItem(
-            `anygarden_agent_tree_${agent.id}`,
-            JSON.stringify(Array.from(next)),
-          )
-        } catch {
-          // ignore
+  const toggleExpanded = useCallback(
+    (dirPath: string) => {
+      setExpandedPaths((prev) => {
+        const next = new Set(prev)
+        if (next.has(dirPath)) next.delete(dirPath)
+        else next.add(dirPath)
+        if (agent) {
+          try {
+            localStorage.setItem(`anygarden_agent_tree_${agent.id}`, JSON.stringify(Array.from(next)))
+          } catch {
+            // ignore
+          }
         }
-      }
-      return next
-    })
-  }, [agent])
+        return next
+      })
+    },
+    [agent],
+  )
 
   // The recursive forest that backs the file tree render. Virtual
   // AGENTS.md sits at the root; the engine-allowed prefixes each
   // form a top-level directory (``skills/``, ``.claude/``, etc.)
   // with arbitrary-depth subdirectories beneath them.
-  const treeRoots = useMemo(
-    () => buildTree(files, engineAllowedPrefixes),
-    [files, engineAllowedPrefixes],
-  )
+  const treeRoots = useMemo(() => {
+    const roots = buildTree(files, engineAllowedPrefixes)
+    // Library skills live alongside local skills, with a lock on their entry.
+    if (attachedSkills.length) {
+      let skills = roots.find((n) => n.kind === 'dir' && n.path === 'skills')
+      if (!skills || skills.kind !== 'dir') {
+        skills = { kind: 'dir', path: 'skills', name: 'skills', children: [] }
+        roots.push(skills)
+      }
+      for (const skill of attachedSkills) {
+        const path = `skills/${skill.name}`
+        if (skills.children.some((node) => node.path === path)) continue
+        skills.children.push({
+          kind: 'dir',
+          path,
+          name: skill.name,
+          children: [
+            {
+              kind: 'file',
+              name: 'SKILL.md',
+              path: path + '/SKILL.md',
+              library: skill,
+              file: {
+                path: path + '/SKILL.md',
+                content: '',
+                originalContent: null,
+                updated_at: '',
+                dirty: false,
+                deleted: false,
+              },
+            },
+          ],
+        })
+      }
+    }
+    return roots.sort((a, b) => Number(b.path === AGENTS_MD_PATH) - Number(a.path === AGENTS_MD_PATH))
+  }, [files, engineAllowedPrefixes, attachedSkills])
 
   const selectedFile = useMemo(
-    () => (selectedPath ? files.find(f => f.path === selectedPath) ?? null : null),
+    () => (selectedPath ? (files.find((f) => f.path === selectedPath) ?? null) : null),
     [files, selectedPath],
   )
 
@@ -762,23 +741,22 @@ export default function ManifestPanel({
   // Mutually exclusive with ``selectedFile``; the render branch
   // below picks whichever one is non-null.
   const selectedAttachedSkill = useMemo(
-    () => attachedSkills.find(s => s.id === selectedAttachedSkillId) ?? null,
+    () => attachedSkills.find((s) => s.id === selectedAttachedSkillId) ?? null,
     [attachedSkills, selectedAttachedSkillId],
   )
-  const selectedAttachedPreview = selectedAttachedSkillId
-    ? previewBySkillId[selectedAttachedSkillId] ?? null
-    : null
+  const selectedAttachedPreview = selectedAttachedSkillId ? (previewBySkillId[selectedAttachedSkillId] ?? null) : null
 
   // Lazy-load the SKILL.md body on first selection. The preview
   // endpoint also returns ``extra_files`` paths so we can render
   // them as a non-interactive list alongside the body.
   const handleSelectAttachedSkill = useCallback(
     async (skillId: string) => {
+      setView('manifest')
       setSelectedAttachedSkillId(skillId)
       setSelectedPath(null)
       if (previewBySkillId[skillId] || !fetchSkillPreview) return
       const pr = await fetchSkillPreview(skillId)
-      if (pr) setPreviewBySkillId(prev => ({ ...prev, [skillId]: pr }))
+      if (pr) setPreviewBySkillId((prev) => ({ ...prev, [skillId]: pr }))
     },
     [previewBySkillId, fetchSkillPreview],
   )
@@ -786,6 +764,7 @@ export default function ManifestPanel({
   // Clicking a WorkingFile in the regular tree clears any
   // attached-skill selection so the editor shows only one file.
   const handleSelectWorkingPath = useCallback((path: string) => {
+    setView('manifest')
     setSelectedPath(path)
     setSelectedAttachedSkillId(null)
   }, [])
@@ -793,19 +772,12 @@ export default function ManifestPanel({
   // Track "anything changed" to enable/disable the Save button and
   // warn on close. AGENTS.md sits in ``files`` as a virtual row so
   // its ``dirty`` flag is already covered by the scan below.
-  const hasChanges = useMemo(
-    () => files.some(f => f.dirty || f.deleted),
-    [files],
-  )
+  const hasChanges = useMemo(() => files.some((f) => f.dirty || f.deleted), [files])
 
   const handleFileContentChange = (value: string) => {
     if (!selectedPath) return
-    setFiles(prev =>
-      prev.map(f =>
-        f.path === selectedPath
-          ? { ...f, content: value, dirty: f.originalContent !== value }
-          : f,
-      ),
+    setFiles((prev) =>
+      prev.map((f) => (f.path === selectedPath ? { ...f, content: value, dirty: f.originalContent !== value } : f)),
     )
   }
 
@@ -833,17 +805,25 @@ export default function ManifestPanel({
     // still accepts any whitelist-prefix path regardless of engine,
     // so this check is a UX affordance.
     const engineAllowed = allowedPrefixesForEngine(agent?.engine)
-    if (!engineAllowed.some(p => path.startsWith(p))) {
+    if (instructionsReadOnly && isInstructionPath(path)) {
+      setError(t('agentSetup.draftOffline'))
+      return
+    }
+    if (attachedSkills.some((skill) => path.startsWith(`skills/${skill.name}/`))) {
+      setError(t('admin.manifest.libraryManaged'))
+      return
+    }
+    if (!engineAllowed.some((p) => path.startsWith(p))) {
       setError(t('admin.manifest.pathPrefix', { prefixes: engineAllowed.join(', ') }))
       return
     }
-    if (!ALLOWED_EXTENSIONS.some(ext => path.endsWith(ext))) {
+    if (!ALLOWED_EXTENSIONS.some((ext) => path.endsWith(ext))) {
       setError(t('admin.manifest.extension', { extensions: ALLOWED_EXTENSIONS.join(', ') }))
       return
     }
     const uploadContent = pendingContent
     const isUpload = uploadContent !== null
-    const existsVisible = files.some(f => f.path === path && !f.deleted)
+    const existsVisible = files.some((f) => f.path === path && !f.deleted)
     // Manual "New file" rejects duplicates to match the original
     // behavior. Upload is explicit content, so we offer to overwrite.
     if (existsVisible && !isUpload) {
@@ -851,17 +831,21 @@ export default function ManifestPanel({
       return
     }
     if (existsVisible && isUpload) {
-      const ok = await confirmAction({ title: t('admin.manifest.overwriteTitle'), description: t('admin.manifest.confirmOverwrite', { path }), destructive: true })
+      const ok = await confirmAction({
+        title: t('admin.manifest.overwriteTitle'),
+        description: t('admin.manifest.confirmOverwrite', { path }),
+        destructive: true,
+      })
       if (!ok) return
     }
 
     if (isUpload) {
       // Upload always rewrites content and un-deletes if tombstoned,
       // because the admin just picked a concrete file to land there.
-      setFiles(prev => {
-        const hit = prev.some(f => f.path === path)
+      setFiles((prev) => {
+        const hit = prev.some((f) => f.path === path)
         if (hit) {
-          return prev.map(f =>
+          return prev.map((f) =>
             f.path === path
               ? {
                   ...f,
@@ -888,17 +872,13 @@ export default function ManifestPanel({
       // Manual add: un-delete a tombstoned row (preserving its
       // original content so an accidental delete+re-add is a no-op)
       // or create a fresh empty row.
-      const restored = files.find(f => f.path === path && f.deleted)
+      const restored = files.find((f) => f.path === path && f.deleted)
       if (restored) {
-        setFiles(prev =>
-          prev.map(f =>
-            f.path === path
-              ? { ...f, deleted: false, dirty: f.content !== f.originalContent }
-              : f,
-          ),
+        setFiles((prev) =>
+          prev.map((f) => (f.path === path ? { ...f, deleted: false, dirty: f.content !== f.originalContent } : f)),
         )
       } else {
-        setFiles(prev => [
+        setFiles((prev) => [
           ...prev,
           {
             path,
@@ -912,7 +892,13 @@ export default function ManifestPanel({
       }
     }
 
-    setSelectedPath(path)
+    const parts = path.split('/')
+    setExpandedPaths((previous) => {
+      const next = new Set(previous)
+      for (let index = 1; index < parts.length; index++) next.add(parts.slice(0, index).join('/'))
+      return next
+    })
+    handleSelectWorkingPath(path)
     setShowNewFileForm(false)
     setNewFilePath('skills/')
     setPendingContent(null)
@@ -936,33 +922,33 @@ export default function ManifestPanel({
   // "New file" form with the skill's path + trailing slash so the
   // admin only types the filename. Closes the "New skill" form if
   // it was open so the two flows don't compete for the same input.
-  const handleAddInSkill = useCallback((skillName: string) => {
-    setError(null)
-    setShowNewSkillForm(false)
-    setNewSkillName('')
-    setShowNewFileForm(true)
-    setNewFilePath(`skills/${skillName}/`)
-    // Keep the skill expanded so the new file appears in place after
-    // commit. Persist via ``toggleExpanded`` only on actual toggles;
-    // here we unconditionally ensure expanded.
-    setExpandedPaths(prev => {
-      const dirPath = `skills/${skillName}`
-      if (prev.has(dirPath)) return prev
-      const next = new Set(prev)
-      next.add(dirPath)
-      if (agent) {
-        try {
-          localStorage.setItem(
-            `anygarden_agent_tree_${agent.id}`,
-            JSON.stringify(Array.from(next)),
-          )
-        } catch {
-          // ignore
+  const handleAddInSkill = useCallback(
+    (skillName: string) => {
+      setError(null)
+      setShowNewSkillForm(false)
+      setNewSkillName('')
+      setShowNewFileForm(true)
+      setNewFilePath(`skills/${skillName}/`)
+      // Keep the skill expanded so the new file appears in place after
+      // commit. Persist via ``toggleExpanded`` only on actual toggles;
+      // here we unconditionally ensure expanded.
+      setExpandedPaths((prev) => {
+        const dirPath = `skills/${skillName}`
+        if (prev.has(dirPath)) return prev
+        const next = new Set(prev)
+        next.add(dirPath)
+        if (agent) {
+          try {
+            localStorage.setItem(`anygarden_agent_tree_${agent.id}`, JSON.stringify(Array.from(next)))
+          } catch {
+            // ignore
+          }
         }
-      }
-      return next
-    })
-  }, [agent])
+        return next
+      })
+    },
+    [agent],
+  )
 
   // Issue #112 — "New skill" action. Takes a human-readable name
   // (e.g. "Code Review"), slugifies it, and creates
@@ -970,17 +956,18 @@ export default function ManifestPanel({
   // working copy. The admin can then edit SKILL.md on the right
   // and Save along with any other changes in one pass.
   const handleCreateSkill = () => {
+    if (instructionsReadOnly) return
     const slug = slugifySkillName(newSkillName)
     if (!slug) {
       setError(t('admin.manifest.skillNameInvalid'))
       return
     }
     const path = `skills/${slug}/SKILL.md`
-    if (files.some(f => f.path === path && !f.deleted)) {
+    if (attachedSkills.some((skill) => skill.name === slug) || files.some((f) => f.path === path && !f.deleted)) {
       setError(t('admin.manifest.skillExists', { name: slug }))
       return
     }
-    setFiles(prev => [
+    setFiles((prev) => [
       ...prev,
       {
         path,
@@ -992,23 +979,20 @@ export default function ManifestPanel({
       },
     ])
     // Expand the new skill dir so the file appears immediately.
-    setExpandedPaths(prev => {
+    setExpandedPaths((prev) => {
       const next = new Set(prev)
       next.add('skills')
       next.add(`skills/${slug}`)
       if (agent) {
         try {
-          localStorage.setItem(
-            `anygarden_agent_tree_${agent.id}`,
-            JSON.stringify(Array.from(next)),
-          )
+          localStorage.setItem(`anygarden_agent_tree_${agent.id}`, JSON.stringify(Array.from(next)))
         } catch {
           // ignore
         }
       }
       return next
     })
-    setSelectedPath(path)
+    handleSelectWorkingPath(path)
     setShowNewSkillForm(false)
     setNewSkillName('')
     setError(null)
@@ -1041,6 +1025,7 @@ export default function ManifestPanel({
     // The admin can retarget to any allowed prefix before committing.
     setPendingContent(content)
     setNewFilePath(`skills/${file.name}`)
+    setShowNewSkillForm(false)
     setShowNewFileForm(true)
   }
 
@@ -1068,27 +1053,54 @@ export default function ManifestPanel({
     // the trash icon is hidden in the tree for them, but gate this
     // callback too as a belt-and-braces guard in case a future
     // caller wires it up elsewhere.
-    const target = files.find(f => f.path === path)
-    if (target?.virtual) return
-    setFiles(prev => prev.map(f => (f.path === path ? { ...f, deleted: true } : f)))
+    const target = files.find((f) => f.path === path)
+    if (target?.virtual || (instructionsReadOnly && isInstructionPath(path))) return
+    setFiles((prev) => prev.map((f) => (f.path === path ? { ...f, deleted: true } : f)))
     if (selectedPath === path) {
-      const nextVisible = files.find(f => f.path !== path && !f.deleted)
+      const nextVisible = files.find((f) => f.path !== path && !f.deleted)
       setSelectedPath(nextVisible ? nextVisible.path : null)
     }
   }
 
+  useLayoutEffect(() => {
+    if (!loadCurrentAgent || !agent || !files.length) return
+    saveDraft(agent.id, files, selectedPath)
+    onDirtyChange?.(hasChanges)
+  }, [agent?.id, files, selectedPath, hasChanges, loadCurrentAgent, onDirtyChange])
+
+  const blocked = instructionsReadOnly && files.some((f) => isInstructionPath(f.path) && (f.dirty || f.deleted))
   const handleSave = async () => {
-    if (!agent) return
+    if (!agent || blocked || saving || conflicts.length) return
+    const submitted = readDraft(agent.id)
     setSaving(true)
     setError(null)
     try {
+      let pending = files
+      if (loadCurrentAgent) {
+        const [current, rows] = await Promise.all([loadCurrentAgent(agent.id), fetchFilesIntoWorking(agent.id)])
+        if (
+          current.instructions_mode === 'disk_offline' &&
+          files.some((f) => isInstructionPath(f.path) && (f.dirty || f.deleted))
+        ) {
+          throw new Error(t('agentSetup.draftOffline'))
+        }
+        const merged = mergeDraft(
+          [makeAgentsMdFile(current.agents_md, ''), ...rows],
+          files.filter((f) => f.dirty || f.deleted),
+        )
+        if (merged.conflicts.length) {
+          setConflicts(merged.conflicts)
+          return
+        }
+        pending = merged.files
+      }
       // 1. New and updated rows — path-based routing between the
       //    ``agents_md`` column (virtual AGENTS.md row) and the
       //    ``agent_files`` table (everything else). A single bad
       //    path 400s that one call; we surface the error and stop
       //    so the admin can fix it without losing state on the
       //    other rows.
-      for (const f of files) {
+      for (const f of pending) {
         if (f.deleted) continue
         if (!f.dirty) continue
         if (f.virtual && f.path === AGENTS_MD_PATH) {
@@ -1113,7 +1125,7 @@ export default function ManifestPanel({
       //    rows can't enter the deleted state (guarded in
       //    ``handleRemoveFile``) but the ``!f.virtual`` check keeps
       //    the save loop self-contained.
-      for (const f of files) {
+      for (const f of pending) {
         if (f.virtual) continue
         if (f.deleted && f.originalContent !== null) {
           await deleteAgentFile(agent.id, f.path)
@@ -1127,31 +1139,254 @@ export default function ManifestPanel({
       // ``agents_md`` via the ``agent`` prop — that's a stale
       // snapshot; the working-copy content we just saved is
       // authoritative.
+      if (loadCurrentAgent && readDraft(agent.id) === submitted) dropDraft(agent.id)
       await resyncAfterSave()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setSaving(false)
     }
-    setSaving(false)
   }
 
-  return (
-    <div className="flex h-full flex-col" data-testid="manifest-panel">
-      <div className="flex flex-wrap items-start justify-between gap-2 pb-2">
-        <p className="min-w-0 flex-1 text-caption font-medium text-[var(--color-foreground-muted)]">
-          {t('admin.manifest.description')}
-          {agent?.instructions_mode === 'disk' && (
-            <> {t('admin.manifest.diskSource', { machine: machineName })}</>
-          )}
-        </p>
-        {agent && fetchInstructionRevisions && restoreInstructionRevision ? (
-          <Button variant="outline" size="sm" onClick={() => setHistoryOpen(true)} data-testid="manifest-history">
-            <History className="mr-1 h-4 w-4" />
-            {t('admin.manifest.history')}
+  const tree = (filter: string) =>
+    loading ? (
+      <p role="status">{t('common.loading')}</p>
+    ) : (
+      treeRoots.map((node) =>
+        renderTreeNode({
+          node,
+          depth: 0,
+          filter,
+          expandedPaths,
+          readOnly: instructionsReadOnly,
+          selectedPath:
+            view === 'work'
+              ? null
+              : selectedAttachedSkill
+                ? `skills/${selectedAttachedSkill.name}/SKILL.md`
+                : selectedPath,
+          onSelect: handleSelectWorkingPath,
+          onToggle: toggleExpanded,
+          onRemove: handleRemoveFile,
+          onAddInSkill: handleAddInSkill,
+          onLibrary: (skill) => void handleSelectAttachedSkill(skill.id),
+          t,
+        }),
+      )
+    )
+  const controls = (
+    <div className="ws-icons" inert={saving}>
+      <details
+        ref={menu}
+        className="ws-menu"
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.currentTarget.open = false
+            event.currentTarget.querySelector('summary')?.focus()
+          }
+        }}
+      >
+        <summary title={t('workspace.explorer.add')} aria-label={t('workspace.explorer.add')}>
+          <Plus size={16} />
+        </summary>
+        <div
+          onClick={() => {
+            if (menu.current) menu.current.open = false
+          }}
+        >
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={instructionsReadOnly}
+            data-testid="agent-edit-toggle-new-skill"
+            onClick={() => {
+              handleCancelNewFile()
+              setShowNewSkillForm(true)
+            }}
+          >
+            <FolderPlus />
+            {t('admin.manifest.newSkill')}
           </Button>
-        ) : null}
+          <Button
+            variant="ghost"
+            size="sm"
+            data-testid="agent-edit-toggle-new-file"
+            onClick={() => {
+              handleCancelNewSkill()
+              setShowNewFileForm(true)
+            }}
+          >
+            <Plus />
+            {t('workspace.explorer.add')}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={handleUploadClick} data-testid="agent-edit-upload">
+            <Upload />
+            {t('workspace.explorer.import')}
+          </Button>
+        </div>
+      </details>
+      {agent && fetchInstructionRevisions && restoreInstructionRevision ? (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={saving}
+          onClick={() => setHistoryOpen(true)}
+          title={t('admin.manifest.history')}
+          aria-label={t('admin.manifest.history')}
+          data-testid="manifest-history"
+        >
+          <History className="mr-1 h-4 w-4" />
+        </Button>
+      ) : null}
+    </div>
+  )
+  const editor = (
+    <>
+      <div className="ws-bar">
+        <strong className="min-w-0 flex-1 truncate" title={selectedFile?.path}>
+          {selectedFile?.path ?? selectedAttachedSkill?.name}
+        </strong>
+        {selectedFile && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={handleDownload}
+            title={t('admin.manifest.downloadFile', { name: basename(selectedFile.path) })}
+            aria-label={t('admin.manifest.download')}
+            data-testid="agent-edit-download"
+          >
+            <Download />
+          </Button>
+        )}
+        {loadCurrentAgent && hasChanges && (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={saving || loading}
+            onClick={async () => {
+              if (
+                !agent ||
+                !(await confirmAction({
+                  title: t('agentSetup.discard'),
+                  description: t('agentSetup.discardHint'),
+                  destructive: true,
+                }))
+              )
+                return
+              // Refresh the live agent before replacing the working copy.
+              try {
+                const latest = await loadCurrentAgent(agent.id)
+                await loadInitial(true, latest)
+              } catch (reason) {
+                setError(String(reason))
+              }
+            }}
+          >
+            {t('agentSetup.discard')}
+          </Button>
+        )}
+        {!files.length && error && (
+          <Button variant="outline" onClick={() => void loadInitial()}>
+            {t('common.retry')}
+          </Button>
+        )}
+        <Button
+          size="sm"
+          title={t('workspace.explorer.saveInstructions')}
+          onClick={handleSave}
+          disabled={!hasChanges || saving || loading || blocked || conflicts.length > 0}
+          data-testid="agent-edit-save"
+        >
+          {saving ? t('admin.manifest.saving') : t('common.save')}
+        </Button>
       </div>
+      {selectedFile ? (
+        <WorkspaceText
+          key={selectedFile.path}
+          value={selectedFile.content}
+          onChange={(e) => handleFileContentChange(e.target.value)}
+          readOnly={saving || (instructionsReadOnly && isInstructionPath(selectedFile.path))}
+          aria-label={t('admin.manifest.fileContent', { path: selectedFile.path })}
+          placeholder={selectedFile.virtual ? t('admin.manifest.agentsMdPlaceholder') : undefined}
+          data-testid="agent-edit-file-content"
+        />
+      ) : selectedAttachedSkill ? (
+        <>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--color-foreground-muted)]" aria-hidden="true" />
+              <div className="font-mono text-badge text-[var(--color-foreground-muted)] truncate">
+                skills/{selectedAttachedSkill.name}/SKILL.md
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onNavigateAway?.()
+                navigate('/admin/skills')
+              }}
+              className="inline-flex items-center gap-1 text-caption font-medium text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)] transition-colors"
+              data-testid="agent-edit-view-in-skills"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              {t('admin.manifest.viewInSkills')}
+            </button>
+          </div>
+          <div className="mb-2 text-badge font-normal text-[var(--color-foreground-muted)] bg-[var(--color-surface-alt)] border border-[var(--color-border)] rounded-[var(--radius-xs)] px-2 py-1">
+            {t('admin.manifest.libraryManaged')}
+          </div>
+          {selectedAttachedPreview ? (
+            <>
+              <textarea
+                className="font-mono text-caption min-h-52 flex-1 w-full rounded-[var(--radius-xs)] border border-[var(--color-border-strong)] bg-[var(--color-surface-alt)] px-3 py-2 text-[var(--color-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-focus)]"
+                value={selectedAttachedPreview.skill_md}
+                readOnly
+                aria-label={t('admin.manifest.fileContent', { path: `skills/${selectedAttachedSkill.name}/SKILL.md` })}
+                spellCheck={false}
+                data-testid="agent-edit-attached-skill-content"
+              />
+              {selectedAttachedPreview.extra_files.length > 0 ? (
+                <div className="mt-2">
+                  <div className="text-badge font-normal uppercase tracking-wider text-[var(--color-foreground-muted)] mb-1">
+                    {t('admin.manifest.extraFiles', { count: selectedAttachedPreview.extra_files.length })}
+                  </div>
+                  <ul className="rounded-[var(--radius-xs)] border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-2 text-badge max-h-28 max-w-full overflow-auto">
+                    {selectedAttachedPreview.extra_files.map((p) => (
+                      <li key={p} className="font-mono text-[var(--color-foreground-muted)]">
+                        {p}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <div
+              className="flex-1 flex items-center justify-center text-caption font-medium text-[var(--color-foreground-subtle)] border border-[var(--color-border)] rounded-[var(--radius-xs)]"
+              data-testid="agent-edit-attached-skill-loading"
+            >
+              {t('common.loading')}
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="flex-1 flex items-center justify-center text-caption font-medium text-[var(--color-foreground-subtle)] border border-[var(--color-border)] rounded-[var(--radius-md)]">
+          {t('admin.manifest.selectFile')}
+        </div>
+      )}
+    </>
+  )
+  return (
+    <div data-testid="manifest-panel">
       {instructionsReadOnly ? (
-        <div role="status" className="mb-2 flex gap-2 rounded-[var(--radius-md)] border border-[var(--color-warning)] bg-[var(--color-warning-soft)] p-3 text-caption text-[var(--color-foreground)]" data-testid="manifest-offline">
+        <div
+          role="status"
+          className="mb-2 flex gap-2 rounded-[var(--radius-md)] border border-[var(--color-warning)] bg-[var(--color-warning-soft)] p-3 text-caption text-[var(--color-foreground)]"
+          data-testid="manifest-offline"
+        >
           <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warning)]" aria-hidden="true" />
           <span className="min-w-0">
             {t('admin.manifest.offlineReadOnly', {
@@ -1163,64 +1398,44 @@ export default function ManifestPanel({
           </span>
         </div>
       ) : null}
-      {loading ? (
-          <div className="py-8 text-center text-caption font-medium text-[var(--color-foreground-muted)]">
-            {t('common.loading')}
-          </div>
-        ) : (
-          <div className="flex-1 overflow-y-auto py-2 space-y-5">
-            {/* Files tree + editor ----------------------------------- */}
-            <section className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label className="shrink-0">{t('admin.manifest.files')}</Label>
-                <div className="flex flex-wrap items-center justify-end gap-1">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleUploadClick}
-                    data-testid="agent-edit-upload"
-                  >
-                    <Upload className="mr-1 h-4 w-4" />
-                    {t('admin.manifest.upload')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      // Toggling out of the form should also clear any
-                      // staged upload so the next open starts clean.
-                      if (showNewFileForm) {
-                        handleCancelNewFile()
-                      } else {
-                        handleCancelNewSkill()
-                        setShowNewFileForm(true)
-                      }
-                    }}
-                    data-testid="agent-edit-toggle-new-file"
-                  >
-                    <Plus className="mr-1 h-4 w-4" />
-                    {t('admin.manifest.newFile')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      if (showNewSkillForm) {
-                        handleCancelNewSkill()
-                      } else {
-                        handleCancelNewFile()
-                        setShowNewSkillForm(true)
-                      }
-                    }}
-                    disabled={instructionsReadOnly}
-                    data-testid="agent-edit-toggle-new-skill"
-                  >
-                    <FolderPlus className="mr-1 h-4 w-4" />
-                    {t('admin.manifest.newSkill')}
-                  </Button>
-                </div>
-              </div>
 
+      {error ? (
+        <div
+          role="alert"
+          className="mt-2 rounded-[var(--radius-md)] border border-[color:color-mix(in_srgb,var(--color-warning)_30%,transparent)] bg-[color:color-mix(in_srgb,var(--color-warning)_10%,transparent)] px-3 py-2 text-caption text-[var(--color-warning)]"
+        >
+          {error}
+        </div>
+      ) : null}
+
+      {conflicts.length > 0 && (
+        <p role="alert" className="text-caption break-words text-[var(--color-warning)]">
+          {t('agentSetup.draftConflict', { paths: conflicts.join(', ') })}
+        </p>
+      )}
+      {blocked && (
+        <p role="status" className="text-caption">
+          {t('agentSetup.draftOffline')}
+        </p>
+      )}
+
+      <ManagedWorkspacePanel
+        agentId={agent?.id ?? null}
+        onDirtyChange={onWorkDirtyChange}
+        root={{
+          name: agent?.name ?? '',
+          view,
+          setView,
+          tree,
+          controls,
+          editor,
+          saving,
+          description:
+            agent?.instructions_mode === 'disk'
+              ? t('admin.manifest.diskSource', { machine: machineName })
+              : t('admin.manifest.description'),
+          forms: (
+            <>
               {/* Hidden upload input — triggered via the Upload button. */}
               <input
                 ref={fileInputRef}
@@ -1244,11 +1459,11 @@ export default function ManifestPanel({
                   ) : null}
                   <Input
                     value={newFilePath}
-                    onChange={e => setNewFilePath(e.target.value)}
+                    onChange={(e) => setNewFilePath(e.target.value)}
                     placeholder="skills/greeting/SKILL.md"
                     aria-label={t('admin.manifest.newFilePath')}
                     className="min-w-0 flex-1 basis-full sm:basis-auto"
-                    onKeyDown={e => {
+                    onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault()
                         void handleAddFile()
@@ -1256,7 +1471,9 @@ export default function ManifestPanel({
                     }}
                     data-testid="agent-edit-new-file-path"
                   />
-                  <Button size="sm" onClick={() => void handleAddFile()}>{t('admin.manifest.add')}</Button>
+                  <Button size="sm" onClick={() => void handleAddFile()}>
+                    {t('admin.manifest.add')}
+                  </Button>
                   <Button size="sm" variant="ghost" onClick={handleCancelNewFile}>
                     {t('common.cancel')}
                   </Button>
@@ -1265,15 +1482,13 @@ export default function ManifestPanel({
 
               {showNewSkillForm ? (
                 <div className="flex flex-wrap gap-2 items-center bg-[var(--color-surface-alt)] rounded-[var(--radius-md)] border border-[var(--color-border)] p-3">
-                  <span className="shrink-0 font-mono text-badge text-[var(--color-foreground-muted)]">
-                    skills/
-                  </span>
+                  <span className="shrink-0 font-mono text-badge text-[var(--color-foreground-muted)]">skills/</span>
                   <Input
                     value={newSkillName}
-                    onChange={e => setNewSkillName(e.target.value)}
+                    onChange={(e) => setNewSkillName(e.target.value)}
                     placeholder="greeting"
                     aria-label={t('admin.manifest.newSkillName')}
-                    onKeyDown={e => {
+                    onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault()
                         handleCreateSkill()
@@ -1282,9 +1497,7 @@ export default function ManifestPanel({
                     autoFocus
                     data-testid="agent-edit-new-skill-name"
                   />
-                  <span className="shrink-0 font-mono text-badge text-[var(--color-foreground-muted)]">
-                    /SKILL.md
-                  </span>
+                  <span className="shrink-0 font-mono text-badge text-[var(--color-foreground-muted)]">/SKILL.md</span>
                   <Button size="sm" onClick={handleCreateSkill} data-testid="agent-edit-create-skill">
                     {t('common.create')}
                   </Button>
@@ -1293,215 +1506,21 @@ export default function ManifestPanel({
                   </Button>
                 </div>
               ) : null}
-
-              <div className="grid min-w-0 grid-cols-1 gap-3 min-h-[280px] sm:grid-cols-[minmax(180px,240px)_minmax(0,1fr)]">
-                {/* Left: file tree */}
-                <div className="max-h-64 min-w-0 overflow-y-auto rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-background)] sm:max-h-none">
-                  {treeRoots.length === 0 ? (
-                    <div className="p-4 text-caption font-medium text-[var(--color-foreground-subtle)]">
-                      {t('admin.manifest.none')}
-                    </div>
-                  ) : (
-                    <div className="py-1">
-                      {treeRoots.map(node =>
-                        renderTreeNode({
-                          node,
-                          depth: 0,
-                          selectedPath,
-                          expandedPaths,
-                          onSelect: handleSelectWorkingPath,
-                          onToggle: toggleExpanded,
-                          onRemove: handleRemoveFile,
-                          onAddInSkill: handleAddInSkill,
-                          t,
-                        }),
-                      )}
-                      {/* Issue #133 — read-only section for library
-                          skills attached via the Skills admin page.
-                          Rendered below the editable tree so it's
-                          visually separated from files the admin
-                          can modify. */}
-                      {attachedSkills.length > 0 ? (
-                        <div className="border-t border-[var(--color-border)] mt-1 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => setAttachedSkillSection(v => !v)}
-                            className="w-full flex items-center gap-1.5 pr-3 py-1 text-badge font-normal uppercase tracking-wider text-[var(--color-foreground-muted)] hover:bg-[var(--color-surface-alt)]"
-                            style={{ paddingLeft: 12 }}
-                            data-testid="agent-edit-attached-skills-toggle"
-                          >
-                            {attachedSkillSection ? (
-                              <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            ) : (
-                              <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            )}
-                            <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            <span>{t('admin.manifest.attachedSkills')}</span>
-                            <span className="text-badge font-normal text-[var(--color-foreground-subtle)] normal-case tracking-normal">
-                              ({attachedSkills.length})
-                            </span>
-                            <Lock className="ml-auto h-3 w-3 shrink-0 opacity-60" aria-hidden="true" />
-                          </button>
-                          {attachedSkillSection
-                            ? attachedSkills.map(skill => {
-                                const isSelected = selectedAttachedSkillId === skill.id
-                                return (
-                                  <button
-                                    key={skill.id}
-                                    type="button"
-                                    onClick={() => void handleSelectAttachedSkill(skill.id)}
-                                    className={`w-full flex items-center gap-1.5 pr-3 py-1.5 text-caption text-left transition-colors ${
-                                      isSelected
-                                        ? 'bg-[var(--color-brand-tint-bg)] text-[var(--color-brand-tint-text)]'
-                                        : 'hover:bg-[var(--color-surface-alt)] text-[var(--color-foreground)]'
-                                    }`}
-                                    style={{ paddingLeft: 24 }}
-                                    data-testid={`agent-edit-attached-skill-${skill.name}`}
-                                  >
-                                    <FileText className="h-3.5 w-3.5 shrink-0 text-[var(--color-foreground-muted)]" aria-hidden="true" />
-                                    <span className="truncate font-mono text-badge">
-                                      {skill.name}
-                                    </span>
-                                  </button>
-                                )
-                              })
-                            : null}
-                        </div>
-                      ) : null}
-                    </div>
-                  )}
-                </div>
-
-                {/* Right: file content editor */}
-                <div className="flex min-w-0 flex-col">
-                  {selectedFile ? (
-                    <>
-                      <div className="mb-1 flex items-center justify-between gap-2">
-                        <div className="font-mono text-badge text-[var(--color-foreground-muted)] truncate">
-                          {selectedFile.path}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleDownload}
-                          className="inline-flex items-center gap-1 text-caption font-medium text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)] transition-colors"
-                          title={t('admin.manifest.downloadFile', { name: basename(selectedFile.path) })}
-                          data-testid="agent-edit-download"
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                          {t('admin.manifest.download')}
-                        </button>
-                      </div>
-                      <textarea
-                        className="font-mono text-caption flex-1 w-full rounded-[var(--radius-xs)] border border-[var(--color-border-strong)] bg-[var(--color-background)] px-3 py-2 text-[var(--color-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-focus)]"
-                        value={selectedFile.content}
-                        onChange={e => handleFileContentChange(e.target.value)}
-                        readOnly={instructionsReadOnly && isInstructionPath(selectedFile.path)}
-                        spellCheck={false}
-                        aria-label={t('admin.manifest.fileContent', { path: selectedFile.path })}
-                        placeholder={
-                          selectedFile.virtual
-                            ? t('admin.manifest.agentsMdPlaceholder')
-                            : undefined
-                        }
-                        data-testid="agent-edit-file-content"
-                      />
-                    </>
-                  ) : selectedAttachedSkill ? (
-                    <>
-                      <div className="mb-1 flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--color-foreground-muted)]" aria-hidden="true" />
-                          <div className="font-mono text-badge text-[var(--color-foreground-muted)] truncate">
-                            skills/{selectedAttachedSkill.name}/SKILL.md
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onNavigateAway?.()
-                            navigate('/admin/skills')
-                          }}
-                          className="inline-flex items-center gap-1 text-caption font-medium text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)] transition-colors"
-                          data-testid="agent-edit-view-in-skills"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                          {t('admin.manifest.viewInSkills')}
-                        </button>
-                      </div>
-                      <div className="mb-2 text-badge font-normal text-[var(--color-foreground-muted)] bg-[var(--color-surface-alt)] border border-[var(--color-border)] rounded-[var(--radius-xs)] px-2 py-1">
-                        {t('admin.manifest.libraryManaged')}
-                      </div>
-                      {selectedAttachedPreview ? (
-                        <>
-                          <textarea
-                            className="font-mono text-caption flex-1 w-full rounded-[var(--radius-xs)] border border-[var(--color-border-strong)] bg-[var(--color-surface-alt)] px-3 py-2 text-[var(--color-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-focus)]"
-                            value={selectedAttachedPreview.skill_md}
-                            readOnly
-                            aria-label={t('admin.manifest.fileContent', { path: `skills/${selectedAttachedSkill.name}/SKILL.md` })}
-                            spellCheck={false}
-                            data-testid="agent-edit-attached-skill-content"
-                          />
-                          {selectedAttachedPreview.extra_files.length > 0 ? (
-                            <div className="mt-2">
-                              <div className="text-badge font-normal uppercase tracking-wider text-[var(--color-foreground-muted)] mb-1">
-                                {t('admin.manifest.extraFiles', { count: selectedAttachedPreview.extra_files.length })}
-                              </div>
-                              <ul className="rounded-[var(--radius-xs)] border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-2 text-badge max-h-28 max-w-full overflow-auto">
-                                {selectedAttachedPreview.extra_files.map(p => (
-                                  <li key={p} className="font-mono text-[var(--color-foreground-muted)]">
-                                    {p}
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          ) : null}
-                        </>
-                      ) : (
-                        <div
-                          className="flex-1 flex items-center justify-center text-caption font-medium text-[var(--color-foreground-subtle)] border border-[var(--color-border)] rounded-[var(--radius-xs)]"
-                          data-testid="agent-edit-attached-skill-loading"
-                        >
-                          {t('common.loading')}
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <div className="flex-1 flex items-center justify-center text-caption font-medium text-[var(--color-foreground-subtle)] border border-[var(--color-border)] rounded-[var(--radius-md)]">
-                      {t('admin.manifest.selectFile')}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </section>
-          </div>
-        )}
-
-      {error ? (
-        <div className="mt-2 rounded-[var(--radius-md)] border border-[color:color-mix(in_srgb,var(--color-warning)_30%,transparent)] bg-[color:color-mix(in_srgb,var(--color-warning)_10%,transparent)] px-3 py-2 text-caption text-[var(--color-warning)]">
-          {error}
-        </div>
-      ) : null}
-
-      <div className="flex items-center justify-end gap-2 pt-3">
-        <Button
-          onClick={handleSave}
-          disabled={!hasChanges || saving || loading}
-          data-testid="agent-edit-save"
-        >
-          {saving ? t('admin.manifest.saving') : t('common.save')}
-        </Button>
-      </div>
+            </>
+          ),
+        }}
+      />
       {agent && fetchInstructionRevisions && restoreInstructionRevision ? (
         <InstructionHistoryDialog
           open={historyOpen}
           onOpenChange={setHistoryOpen}
           agentId={agent.id}
           currentRevision={agent.instructions_revision ?? 0}
-          readOnly={instructionsReadOnly}
+          readOnly={instructionsReadOnly || (hasChanges && !!loadCurrentAgent)}
           fetchRevisions={fetchInstructionRevisions}
           restoreRevision={async (id, revision) => {
             await restoreInstructionRevision(id, revision)
-            await loadInitial()
+            await loadInitial(true, loadCurrentAgent ? await loadCurrentAgent(id) : undefined)
           }}
         />
       ) : null}

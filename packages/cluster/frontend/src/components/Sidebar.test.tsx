@@ -30,6 +30,7 @@ const roomsMockState = vi.hoisted(() => ({
     name: string
     project_id: string | null
     is_dm: boolean
+    pinned?: boolean
     parent_room_id?: string | null
     representative_agent_id?: string | null
     has_updates?: boolean
@@ -311,7 +312,7 @@ describe('Sidebar — add agent entry point', () => {
   it('hides the add-agent action from non-admins', () => {
     roomsMockState.agentDMs = [{ id: 'dm1', name: 'DM: helper', project_id: null, is_dm: true }]
     renderSidebar()
-    expect(screen.getByText('Agents')).toBeInTheDocument()
+    expect(screen.getByText('Agent chats')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add agent' })).not.toBeInTheDocument()
   })
 })
@@ -357,7 +358,7 @@ describe('Sidebar — projects/agents split (#928)', () => {
   it('[ROOM-12] collapsing either section hides the handle and gives the other the space', () => {
     roomsMockState.agentDMs = [dm]
     renderSidebar()
-    const agentsToggle = screen.getByRole('button', { name: 'Agents' })
+    const agentsToggle = screen.getByRole('button', { name: 'Agent chats' })
 
     fireEvent.click(agentsToggle)
     expect(agentsToggle).toHaveAttribute('aria-expanded', 'false')
@@ -538,6 +539,21 @@ describe('Sidebar — update indicators (#385)', () => {
 
     expect(screen.getByTestId('sidebar-room-r1')).toBeInTheDocument()
     expect(screen.getByLabelText('Unread updates')).toBeInTheDocument()
+  })
+
+  it('keeps children under a pinned parent, with unread markers and no extra pin action', () => {
+    roomsMockState.projects = [{ id: 'p1', name: 'Project One' }]
+    roomsMockState.rooms = {p1:[
+      {id:'r1',name:'Parent',project_id:'p1',is_dm:false,pinned:true},
+      {id:'r2',name:'Child',project_id:'p1',is_dm:false,parent_room_id:'r1',has_updates:true},
+    ]}
+    renderSidebar()
+    expect(screen.getByTestId('sidebar-pinned-r1')).toBeInTheDocument()
+    const child = screen.getByTestId('sidebar-room-r2')
+    expect(within(child).getByLabelText('Unread updates')).toBeInTheDocument()
+    expect(screen.queryByTestId('sidebar-pin-r2')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('sidebar-project-p1'))
+    expect(screen.getAllByTestId('sidebar-room-r2')).toHaveLength(1)
   })
 
   it('omits the dot when a room has no unread updates', () => {

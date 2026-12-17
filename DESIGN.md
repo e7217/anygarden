@@ -8,6 +8,15 @@ Anygarden is a workspace for people and AI agents. Its interface should keep the
 
 The default appearance is light. Teal marks interactive intent. Green, amber and red mark success, caution and errors. Do not use teal as a health indicator or rely on colour alone to communicate state.
 
+### Agent workspace brief
+
+The [phase-one reference decisions](docs/design/anygarden-ui-review/references.md) and [interactive study](docs/research/agent-ui/workspace.html) specify the next workspace. The study uses administrator fixtures. The shipped routes and graph are described separately below.
+
+1. A person selects an agent, asks once, and gets the final response from that agent. Preserve the message timeline, composer and existing thread. Put a short expandable progress summary beside the reply count. Open the appropriate question branch when a task is selected. Collapse the summary on completion and keep prior replies available.
+2. Keep identity, activity and authority distinct. Use one consistent icon per agent, a named status with an icon for work, a stable outline for selection and a dashed path for a live request. In the mobile study, show the selected agent with immediate callers and peers first. Allow panning the full map separately.
+3. Put the recipient, file and audience before the decision. Keep review completion, approval and delivery separate. Only show actions while a decision is possible. When delivery is unknown, retain that uncertainty. Use an explicit retry only when allowed by the server.
+4. Group the map, directory and history under Agents. Enter settings through an agent and show the return destination. Keep project rooms under their projects. Give the main task the most space. Use dividers between groups, reserve framed surfaces for selectable graph objects and decisions, and keep menus and repeated navigation immediate.
+
 ## 2. Colour and theme tokens
 
 `packages/cluster/frontend/src/index.css` is the source of truth. Components consume semantic CSS variables through Tailwind classes and shadcn style primitives. Do not add fixed white or black backgrounds to product surfaces.
@@ -27,6 +36,8 @@ The default appearance is light. Teal marks interactive intent. Green, amber and
 
 The same file defines foreground variants, strong borders, focus, message surfaces, semantic statuses and paired avatar tones. Keep text on teal buttons white through `--color-on-brand`; use `--color-brand-text` for teal labels and links. The theme provider stores `anygarden-theme` and a small `index.html` script applies it before React paints.
 
+For a workspace component, follow the chain from a base value such as `--space-2` through its purpose (`--layout-inline-gap`) to the component (`--agent-node-gap`). Theme-dependent component colors reference semantic tokens on the themed root. Selection uses `--agent-node-selected` from `--color-brand-text`. Approval badges use the warning, success or danger text on their paired soft backgrounds with a label and icon. An approved submission may still be waiting for delivery.
+
 ## 3. Typography and spacing
 
 The named typography utilities must be registered as font sizes in `lib/utils.ts` (tailwind-merge); otherwise semantic text colours can silently remove them. Use the `Inter` system stack. The named scale is display 48px, title 32px, heading 24px, lead 20px, body 16px, caption 14px and badge 12px. Reserve 12px for compact metadata; forms, descriptions and empty states should normally use at least 14px. Headings use tight tracking and regular body text uses a 1.5 line height.
@@ -35,17 +46,47 @@ Interactive controls use the density tokens in `index.css`: `--control-height` i
 
 The spacing scale follows 4px steps. `--space-6` (24px) is the standard page section and card padding on wide screens, reduced on narrow screens. Dividers and surface changes carry hierarchy; elevation is for overlays and raised cards. Radius tokens range from 4px controls to 12px dialogs and full pill badges.
 
+### Agent workspace primitives
+
+These are opt-in metrics. Use them when assembling workspace screens. Existing chat, login and general page titles keep their current scale.
+
+| Element | Setting | At the default font size |
+| --- | --- | --- |
+| Compact workspace title, section heading | `text-lead`, `text-body font-semibold` | 20/28, 16/24px |
+| Name or field label, supporting metadata | `text-caption leading-normal`, `text-badge leading-normal` | 14/21, 12/18px |
+| Inline gap, panel padding, section gap | `--agent-node-gap`, `--agent-panel-padding`, `--agent-section-gap` | 8px, 16px rising to 20px at 640px, 24px |
+| Two-line member row, run row | `agent-member-row`, `agent-run-row` on `TableRow` | 68px, 56px minimum |
+| Settings field with its label | `agent-setting-row` on the field wrapper | 60px minimum |
+| Node card | `--agent-node-width`, `--agent-node-height` | 158 × 64px |
+| Port and edge hit areas | `--agent-port-hit`, `--agent-edge-hit` | 24px on fine desktop pointers, otherwise 44px for ports. Edges use 28px. |
+| Header, detail panel and conversation thread in the study | `--agent-header-height`, `--agent-detail-width`, `--agent-thread-width` | 60, 320, 378px at 1440px. Honor existing user widths in the product. |
+| Task minimum and default avatar | `--agent-task-height`, `--agent-avatar` | 44px, 32px |
+
+The map uses `--agent-canvas`, `--agent-grid`, `--agent-link` and `--agent-active-link` derived on the themed root. Keep these opt-in so login, general forms and existing chat controls retain their defaults.
+
 ## 4. Components and feedback
 
+`AgentTaskRow` associates a task label with optional detail and status. Provide `onSelect` only if a detail is available. `AgentApproval` takes a question, an impact description and a live status. The parent supplies eligible decisions and controls busy and error states. Omit the decision on expiry, rejection or approval. Keep server actions and permission checks outside these presentation components. Show the previous decision without a second action when the same request appears in multiple places.
+
+In the workspace preview, pointer feedback takes 120ms and uses a small press transform. Frequent keyboard actions have no press animation. Under reduced motion, show the final example reply in full and keep the named peer status icon still.
+
 Use the shared `components/ui` buttons, inputs, selects, textareas, cards, dialogs, tables and tabs. Inputs use semantic surfaces and a visible focus ring. Primary actions use teal, secondary actions are neutral, and destructive actions use the danger token. Disabled, loading and error states stay visible and explain what happened.
+
+Use `density="compact"` on both `Input` and native `Select` in workspace filters alongside `Button size="sm"`. This uses `--control-sm-height` and preserves native `size` semantics. Standard forms use the default density. Let row height grow for translated labels and errors.
 
 Use `FeedbackProvider` for destructive confirmation and transient notices. Confirmation identifies the affected object and consequence; a failed action shows an actionable error. Dialogs fit within the viewport, scroll internally when needed, and keep actions reachable by touch or keyboard.
 
 ## 5. Layout and navigation
 
+Agents opens Map (`/agents/links`) and Members (`/agents/members`) with a shared selection. Open the map in radial mode unless the user has selected the left-to-right layout. Store positions and zoom separately for each layout and remember the last choice per user. Members uses a resizable detail panel on desktop and a bottom sheet on mobile. Preserve filters and list position when returning from a chat. Show model, machine, permissions and settings only to administrators. Tasks opens the task filter in Inbox. Keep project rooms in their project tree and direct conversations under Agent chats.
+
 `PageShell` provides the shared sidebar and mobile top bar for full page areas. Chat uses its own three part workspace: project and room navigation, conversation, and an optional context rail for responsibilities, tasks and files. Desktop keeps the main work area central. At narrower widths, secondary rails become panels or drawers so they never squeeze the main content to a single character column. On desktop the sidebar and the right rail are resizable from their inner edge; they have no fixed maximum, and instead both shrink toward their minimums (208px and 280px) so the conversation keeps `--chat-min-w` (28rem).
 
 The conversation column is the `chat-column` utility: 768px, 832px once the conversation area is at least 1040px wide, and 896px from 1200px. It follows the space the area actually has through a container query on `<main>`, so collapsing a panel, resizing the right slot, opening a thread and resizing the window all follow one rule. The message list, empty state and composer share it, including its 24px side gutter, so the text and the composer box start and end on the same lines; the thread panel uses the same gutter. Agent replies are unboxed prose that fills the column under their sender row; messages from people keep their bubble, with your own on the right. The 896px cap keeps a line of Korean prose near 72 characters.
+
+Threads and the context rail share one slot. Closing a thread restores the previous rail state. Keep the reply row as the progress entry point when present. Only messages without that row use a separate progress card. Preserve the original conversation, search, attachments, mentions, commands and both composers. Stopping work from the reply row affects all live work in that thread. A branch filter changes what is displayed and leaves the stop scope intact.
+
+The reply count opens the complete thread. A separate disclosure shows successful question counts and the current responder, with secondary counts inside the disclosure at narrow widths. Indent delegated questions under their parents and use the shared task row and status badge. Selecting a question opens its branch in the thread. Keep the thread, filter and draft open when the main summary folds at the end of the chain. Direct replies keep their existing treatment.
 
 The chat context rail prioritizes pending questions and approvals, followed by compact execution and task summaries. Question bodies and approval decisions are revealed together; approval destination, artifact and effect precede decision buttons. Execution usage and management live under Details and actions. Confirmed cancellation and superseded inputs belong in task history, while unconfirmed stopping remains visible as pending. Show three recent completed tasks and preserve remaining records in expandable history. Responsibilities and shared files remain reachable in a collapsed resource section. Disclosure must preserve unsaved answer drafts.
 
@@ -61,6 +102,8 @@ Page headers show location, title, a short description when useful, then the mai
 
 Check at 375px, 768px, 1024px and 1440px. No action may disappear beyond the horizontal viewport, overlap another action, or require hover on touch devices. A control should have a target of at least 44×44px where space allows. Tables and dense metadata may scroll within their own region; full page horizontal overflow is a defect. Chat input and dialog actions must remain usable with the mobile keyboard.
 
+For the workspace, check both pointer types even at desktop width. The `--target-touch` token is the floor for shared controls under the touch rule. Expose the full selected name outside a truncated node so it is available on touch.
+
 ## 7. Accessibility and language
 
 Text contrast targets WCAG AA (4.5:1 for normal text); focus indicators remain visible in both themes. Icons with no visible label need an accessible name. State is expressed with text or icons as well as colour. Reduced motion preferences apply to decorative animation. Busy signals (spinners, responding indicators) are not decoration: under reduced motion they keep a slow in-place turn or fade rather than stopping.
@@ -71,22 +114,41 @@ Fixed interface copy lives in `src/i18n/catalogs/`. The locale provider persists
 
 After a UI change, run the frontend build and relevant component and browser tests. Inspect the affected route at the four reference widths in both themes and languages. Check the actual pointer target on crowded headers and menus, keyboard focus order, dialog scrolling, empty states and the full login to room flow.
 
+### Workspace preview and review skill
+
+From `packages/cluster/frontend`, run `npm run dev` and open `/design-preview.html` on the local Vite server. This standalone page renders real primitives with sample data and has no application route or persistence. The default view is the graph. Test the Korean workspace journey through member search, settings, chat and approval history. Open `#components` for language and theme switches, field density, node selection and status specimens. Run `npm run test:design` with Playwright Chromium installed to check computed dimensions, overflow and approval text contrast at all four widths, in both languages and themes with mouse and touch. Check the actual impacted routes separately. After changing exported primitives, run `bash .design-sync/build-assets.sh` from the repository root to refresh local sync assets.
+
+For a repeatable review, ask Codex to follow [the Anygarden UI review skill](docs/design/anygarden-ui-review/SKILL.md) for a specific change. To enable repository-local discovery on a new checkout, run these commands from the repository root if the target is unused.
+
+```sh
+mkdir -p .agents/skills
+ln -s ../../docs/design/anygarden-ui-review .agents/skills/anygarden-ui-review
+```
+
+In a session that discovers this folder, invoke `$anygarden-ui-review`. The shared source is under `docs/design/`. Personal skills and runtime agent instructions are separate.
+
 ## 9. Setup and management journeys
 
 Machines is an administrator's execution-environment page. Registration leads to installation, server URL, a foreground CLI command, and a live connection check. Existing offline machines can reopen the connection guide. Copying a command does not embed the one-time token. The guide explicitly distinguishes registration from a running daemon and automatic startup. While the one-time token is shown, the guide also offers a connection code for a computer that already runs AnyGarden; on such a node, Machines lists the other servers it serves (text status, running agents) and adds or disconnects them, with confirmation for disconnecting.
 
 CreateAgentDialog owns the initial identity, engine/model, permission and room draft. The selected machine is passed to the server and validated before placement; older API clients may omit it for automatic placement. Description is distinct from optional AGENTS.md instructions. Successful creation leads to agent settings; a partially configured credential never silently creates a duplicate agent on retry.
 
-Agent settings keeps existing sections mounted to preserve unsaved edits and offers direct navigation to overview, connection, instructions, rooms, workspace, responsibilities, tasks and activity. Workspace access follows the existing room/global/local approval model and references registered workspace IDs rather than host paths. Empty states, failure states and retries must remain explicit.
+Use the admin-only `/agents/:agentId/settings` route for all settings entry points, including creation. Keep Agents selected and show a return button, agent identity, remote machine badge and Settings in the header. At 1024px and above, use a 216px section list. On smaller screens, use a labelled native select above the content. Keep visited sections mounted. Separate permissions from basic information, model access from instructions, and deletion from day-to-day actions. Delete only from Manage agent after confirmation.
+
+Preserve pending instruction and file edits by agent for the current signed-in administrator in memory. Warn before unloading with unsaved edits. Clear drafts when saved, discarded, deleted, signed out or after a change of access. Compare edits with the server copy before saving. Explain conflicts separately from offline machines.
+
+Offer direct navigation to overview, connection, permissions, instructions, links, memory, workspace, responsibilities, tasks, activity and management. Keep entry points tied to the selected agent and restore the originating selection, filters and focus on return. After creation, edit membership in the room. Agent-side room links open accessible rooms. Workspace access follows the existing room/global/local approval model and references registered workspace IDs rather than host paths. Empty states, failure states and retries must remain explicit.
 
 
 ## 10. Agent relationships
 
 The agent overview (`/agents/links`) is the home screen once there are two or more agents: a React Flow map on the left and a side panel on the right. Dagre lays agents out left to right; a person's drags and viewport are saved per user and restored unchanged, and Rearrange and Fit are explicit toolbar actions. Automatic fit leaves room for the toolbar, the zoom controls and the last row's names. On desktop the panel folds and resizes from its left edge with its own stored width; picking something on the map reopens it and pans only when the picked agent would sit outside the map, keeping the zoom. Below `lg` the panel is a bottom sheet and the map refits above it.
 
-An agent is a circle carrying its engine's logo, with the name under it (up to two lines, 124px wide). Each direct outgoing link adds 5% to the 40px diameter, uncapped; text size stays constant. Hover or selection opens a card above the circle with the full name, engine, what it is answering and in which room, and every alert line, each opening its room or item. An unavailable agent has a dashed outline, a greyed logo and no badges. Selection also reads through a semibold name, not only colour or motion.
+The workspace preview includes an `AgentNodeCard` for design studies. The agent map keeps circular nodes at every zoom level.
 
-Links have no arrowheads or labels: a link always leaves the asker's right port and enters the answerer's left one, and a return link takes a separate lane below. Resting links are still, thin `--color-foreground-subtle` curves; the selected agent's reachable paths turn `--color-foreground`. Only a question running now flows (animated dashes, source to target) in `--color-brand-text`, with three answering dots at its midpoint; a question between room members with no link is drawn dashed while it runs. Under reduced motion the dashes stop and the running line stays a thicker solid. Edges keep a 28px hit area and remain focusable; keyboard focus thickens the stroke. Links are created by dragging from the small right port, which has a 24px grab area (44px on touch), and a drop anywhere on another circle counts; the Add link dialog is the keyboard and touch alternative. The agent uses each peer's public description and the current task to choose help.
+The map uses a circle carrying its engine's logo, with the name under it (up to two lines, 124px wide). Count distinct agents the agent can ask directly. The diameter in pixels is `round(40 + 32 × (1 − exp(−count / 9)))`. Keep the centre and text size stable when the count changes. Hover or selection opens a card above the circle with the full name, engine, what it is answering and in which room, and every alert line, each opening its room or item. An unavailable agent has a dashed outline, a greyed logo and no badges. Selection also reads through a semibold name, not only colour or motion.
+
+In the left-to-right layout, a link leaves the asker's right port and enters the answerer's left one. A return link takes a separate lane below. In the radial layout, centre each connected group on the agent with the most outgoing links. Draw links between the nearest points on the circles, separating reciprocal links with opposing curves. Show direction on active, highlighted, hovered and keyboard-focused links. Resting links are still, thin `--color-foreground-subtle` curves; the selected agent's reachable paths turn `--color-foreground`. Only a question running now flows (animated dashes, source to target) in `--color-brand-text`, with three answering dots at its midpoint; a question between room members with no link is drawn dashed while it runs. Under reduced motion the dashes stop and the running line stays a thicker solid. Edges keep a 28px hit area and remain focusable; keyboard focus thickens the stroke. Links are created by dragging from the small right port, which has a 24px grab area (44px on touch), and a drop anywhere on another circle counts; the Add link dialog is the keyboard and touch alternative. The agent uses each peer's public description and the current task to choose help.
 
 Rings around a circle are a deliberate use of teal: they mark the agent's own activity, not health. One ring per circle: a comet (the aurora tokens fading in to `--color-aurora-head`) turns while the agent answers, and the full aurora gradient turns slowly around the selected agent. Without motion both rings stay still. Alert badges use status tokens and differ in shape as well as colour: top right shows the single most urgent item, an issue (`!` on `--color-danger-solid`), then waiting on a person (clock on `--color-warning`), then unread (a smaller `--color-foreground` dot); bottom right shows the queued-task count on a neutral pill. The circle's accessible name repeats its state, alert and queue.
 

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fetchAgentLinkGraph } from '@/lib/agentLinks'
+import { AGENT_MAP_PATH } from './useAgentWorkspace'
 
-export const OVERVIEW_PATH = '/agents/links'
+export const OVERVIEW_PATH = AGENT_MAP_PATH
 /** With fewer agents the map has nothing to show; the welcome screen helps more. */
 export const OVERVIEW_MIN_AGENTS = 2
 

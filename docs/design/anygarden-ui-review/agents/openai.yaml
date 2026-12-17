@@ -1,0 +1,4 @@
+interface:
+  display_name: "Anygarden UI Review"
+  short_description: "Review Anygarden UI flows, tokens and accessibility"
+  default_prompt: "Use $anygarden-ui-review to check this frontend change against the project design system and report regressions."

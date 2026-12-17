@@ -22,7 +22,7 @@ API 키(`agu_…`)는 `Authorization: Bearer <key>`(REST) 또는 `Sec-WebSocket-
 
 | Method | Path | 설명 |
 |--------|------|------|
-| GET | `/rooms` | 룸 목록 |
+| GET | `/rooms` | 접근 가능한 방 목록. `participant_agent_id`는 해당 에이전트가 참여하는 방으로 한정하고 개인 대화를 제외한다. `representative_agent_id`는 대표 에이전트를 기준으로 필터링한다. |
 | POST | `/rooms` | 룸 생성 |
 | GET | `/rooms/{id}` | 룸 상세 (`participants`: 사람·에이전트 참여자, `kind`) |
 | POST | `/rooms/{id}/sub-rooms` | 서브룸 생성 |

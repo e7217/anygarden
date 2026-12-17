@@ -34,7 +34,6 @@ vi.mock('@/lib/api', () => ({ apiFetch: vi.fn(async (path: string, init?: Reques
   if (path.endsWith('/endpoint') && method === 'PUT') return json(body)
   return json(path.endsWith('/engines') ? [{ engine: 'pi-cli', version: '0.85.1' }, { engine: 'codex-cli', version: '0.1.0' }] : [])
 }) }))
-vi.mock('@/components/AgentSettingsDialog', () => ({ default: () => null }))
 vi.mock('@/components/AgentSettingsMenu', () => ({ default: () => null }))
 vi.mock('@/components/EntityAvatar', () => ({ EntityAvatar: () => null }))
 

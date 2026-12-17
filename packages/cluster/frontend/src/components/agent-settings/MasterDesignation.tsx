@@ -9,7 +9,7 @@ interface Props {
   updateAgent: (id: string, patch: {
     workspace_tools?: boolean
     workspace_tools_set?: boolean
-    permission_level?: string | null
+    permission_level?: 'trusted'
     permission_level_set?: boolean
   }) => Promise<unknown>
 }

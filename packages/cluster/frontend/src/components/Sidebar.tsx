@@ -3,13 +3,15 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useSystemVersion, useUpdateStatus } from '@/hooks/useSystemVersion'
 import { BADGE_POLL_MS, useMachinePairing } from '@/hooks/useMachinePairing'
+import { AGENT_MAP_PATH } from '@/hooks/useAgentWorkspace'
+import { useAgentLinks } from '@/hooks/useAgentLinks'
 import { useAgents, type Agent } from '@/hooks/useAgents'
 import { useRooms, type Room } from '@/hooks/useRooms'
 import { useSidebarLayout } from '@/hooks/useSidebarLayout'
 import { useSidebarSplit } from '@/hooks/useSidebarSplit'
 import { useModalDrawer } from '@/hooks/useModalDrawer'
 import { deleteRoom, deleteRoomFailure } from '@/lib/roomDelete'
-import { AGENT_ACTION_EVENT, type AgentActionDetail } from '@/lib/agentActions'
+import { requestAgentAction, AGENT_ACTION_EVENT, type AgentActionDetail } from '@/lib/agentActions'
 import { agentStatusLabel, deriveAgentOnline } from '@/lib/agent-liveness'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -31,14 +33,13 @@ import SidebarAdminMenu from '@/components/SidebarAdminMenu'
 import SidebarResizeHandle from '@/components/SidebarResizeHandle'
 import SidebarSplitHandle, { SIDEBAR_SPLIT_VAR, splitPercent } from '@/components/SidebarSplitHandle'
 import AgentSettingsMenu from '@/components/AgentSettingsMenu'
-import AgentSettingsDialog from '@/components/AgentSettingsDialog'
 import SidebarCreateAgentDialog from '@/components/SidebarCreateAgentDialog'
 import { useLocale } from '@/i18n/LocaleProvider'
 import SidebarPreferencesMenu from '@/components/SidebarPreferencesMenu'
 import { useFeedback } from '@/components/feedback/FeedbackProvider'
 import {
   Hash, Plus, ChevronDown, ChevronRight, LogOut, MessageSquare, X,
-  Pin, PinOff, GripVertical, PanelLeftClose, Link2, Inbox, Workflow,
+  ListChecks, Pin, PinOff, GripVertical, PanelLeftClose, Link2, Inbox, Workflow,
 } from 'lucide-react'
 import {
   DndContext, closestCenter, KeyboardSensor, PointerSensor,
@@ -131,25 +132,75 @@ function findAgentForDM(dm: Room, agents: Agent[]): Agent | undefined {
   return agents.find(a => a.name === target)
 }
 
-// Split the flat room list into the sidebar's top "Pinned" section
-// and the default section (#47). Pinned covers top-level rooms only
-// — sub-rooms always render under their parent, preserving the
-// tree, even if the parent is pinned. Ordering within the pinned
-// section follows ``sort_order`` (sparse integer) ascending.
-function splitPinned(rooms: Room[]): { pinned: Room[]; rest: Room[] } {
-  const pinned: Room[] = []
-  const rest: Room[] = []
-  for (const r of rooms) {
-    if (r.pinned && !r.parent_room_id) pinned.push(r)
-    else rest.push(r)
+/** Resolve group labels from the public directory only for members with multiple chats. */
+function MemberChats({ dms, selectedRoom, onGo }: {
+  dms: Room[]
+  selectedRoom: string | null
+  onGo: (path: string) => void
+}) {
+  const groups = new Map<string, Room[]>()
+  for (const dm of dms) {
+    const key = dm.representative_agent_id ?? dm.id
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key)!.push(dm)
   }
-  pinned.sort(
-    (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0),
+  const renderRoom = (dm: Room, nested = false) => {
+    const label = dm.name.replace(/^DM:\s*/, '')
+    return (
+      <button
+        key={dm.id}
+        onClick={() => onGo(`/rooms/${dm.id}`)}
+        data-testid={`sidebar-dm-${dm.id}`}
+        className={`flex min-h-[var(--control-sm-height)] w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 text-caption font-medium transition-colors ${
+          selectedRoom === dm.id
+            ? 'bg-[var(--color-surface)] shadow-whisper text-[var(--color-foreground)]'
+            : 'text-[var(--color-foreground-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground)]'
+        }`}
+      >
+        {nested ? <MessageSquare size={14} aria-hidden /> : <EntityAvatar
+          id={dm.representative_agent_id ?? dm.id}
+          name={label}
+          kind="agent"
+          size="xs"
+        />}
+        <span className="min-w-0 truncate">{label}</span>
+        <RoomStatus roomId={dm.id} hasUpdates={dm.has_updates} />
+      </button>
+    )
+  }
+  const multiple = [...groups.values()].some(group => group.length > 1)
+  return (
+    <div className="flex flex-col gap-0.5">
+      {multiple ? <GroupedChats groups={groups} renderRoom={renderRoom} /> : dms.map(dm => renderRoom(dm))}
+    </div>
   )
-  return { pinned, rest }
+}
+
+function GroupedChats({ groups, renderRoom }: {
+  groups: Map<string, Room[]>
+  renderRoom: (dm: Room, nested?: boolean) => ReactNode
+}) {
+  const { graph } = useAgentLinks()
+  const names = new Map(graph?.agents.map(agent => [agent.id, agent.name]))
+  return [...groups].map(([id, rooms]) => {
+    const name = names.get(id)
+    if (!name || rooms.length < 2) return rooms.map(dm => renderRoom(dm))
+    return (
+      <div key={id} role="group" aria-label={name}>
+        <div className="flex min-h-[var(--control-sm-height)] items-center gap-2 px-2 text-caption font-medium">
+          <EntityAvatar id={id} name={name} kind="agent" size="xs" />
+          <span className="truncate">{name}</span>
+        </div>
+        <div className="ms-4 border-s border-[var(--color-border)] ps-1">
+          {[...rooms].sort((a, b) => a.name.localeCompare(b.name)).map(dm => renderRoom(dm, true))}
+        </div>
+      </div>
+    )
+  })
 }
 
 interface SidebarProps {
+  agentStore?: ReturnType<typeof useAgents>
   selectedRoom: string | null
   /** Mobile off-canvas open state. Desktop (md+) is always visible. */
   open?: boolean
@@ -160,6 +211,7 @@ interface SidebarProps {
 }
 
 export default function Sidebar({
+  agentStore,
   selectedRoom,
   open = false,
   onClose,
@@ -199,6 +251,8 @@ export default function Sidebar({
   const navigate = useNavigate()
   const location = useLocation()
   const isAdmin = !!user?.is_admin
+  const inAgents = location.pathname.startsWith('/agents/')
+  const inTasks = location.pathname === '/inbox' && new URLSearchParams(location.search).get('type') === 'task'
   // MSG-09 — guests can't reach the endpoint; their sidebar has no rooms to mark.
   const activeTurns = useActiveTurns(localStorage.getItem('anygarden_is_guest') !== '1')
 
@@ -323,19 +377,17 @@ export default function Sidebar({
   // ``RoomTreeBranch``. Pinned top-level rooms are lifted into a
   // separate section and skipped here so they don't double up.
   const { pinnedRooms, projectTrees } = useMemo(() => {
-    const allPinned: Room[] = []
+    // Build the tree first. Splitting a flat list loses the parent of a
+    // pinned room's children and incorrectly promotes them to project roots.
+    const allPinned: RoomTreeNode[] = []
     const trees: Record<string, RoomTreeNode[]> = {}
-    for (const projectId of Object.keys(rooms)) {
-      const list = rooms[projectId] ?? []
-      const { pinned, rest } = splitPinned(list)
-      allPinned.push(...pinned)
-      trees[projectId] = buildRoomTree(rest)
+    for (const [projectId, list] of Object.entries(rooms)) {
+      const roots = buildRoomTree(list)
+      const pinned = (node: RoomTreeNode) => node.room.pinned && !node.room.parent_room_id
+      allPinned.push(...roots.filter(pinned))
+      trees[projectId] = roots.filter(node => !pinned(node))
     }
-    // Global pin order: preserve per-user sort_order across
-    // projects. Same sparse integer spacing as the server.
-    allPinned.sort(
-      (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0),
-    )
+    allPinned.sort((a, b) => (a.room.sort_order ?? 0) - (b.room.sort_order ?? 0))
     return { pinnedRooms: allPinned, projectTrees: trees }
   }, [rooms])
 
@@ -521,9 +573,18 @@ export default function Sidebar({
       {/* Everything from the overview link to the agents list is navigation;
           the footer (preferences, admin, logout) stays outside. */}
       <nav aria-label={t('workspace.navigation')} className="flex min-h-0 flex-1 flex-col">
-      {/* #1023 — the overview (agent links + live state) is the home screen. */}
-      <div className="px-2"><button type="button" onClick={() => go('/agents/links')} aria-current={location.pathname === '/agents/links' ? 'page' : undefined} data-testid="sidebar-agent-links" className={`flex min-h-[var(--control-height)] w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 text-caption font-medium ${location.pathname === '/agents/links' ? 'bg-[var(--color-surface-hover)] text-[var(--color-brand-text)]' : 'text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)]'}`}><Workflow className="h-4 w-4 shrink-0" />{t('agentLinks.navLabel')}</button></div>
-      <div className="px-2 pb-2"><button type="button" onClick={() => go('/inbox')} aria-current={location.pathname === '/inbox' ? 'page' : undefined} data-testid="sidebar-inbox" className={`flex min-h-[var(--control-height)] w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 text-caption font-medium ${location.pathname === '/inbox' ? 'bg-[var(--color-surface-hover)] text-[var(--color-brand-text)]' : 'text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)]'}`}><Inbox className="h-4 w-4 shrink-0" />{t('inbox.title')}</button></div>
+      <div className="space-y-0.5 px-2 pb-2">
+        {[
+          { path: AGENT_MAP_PATH, active: inAgents, icon: Workflow, label: t('agentLinks.navLabel'), testId: 'sidebar-agent-links' },
+          { path: '/inbox', active: location.pathname === '/inbox' && !inTasks, icon: Inbox, label: t('inbox.title'), testId: 'sidebar-inbox' },
+          { path: '/inbox?type=task', active: inTasks, icon: ListChecks, label: t('agentLinks.tasks'), testId: 'sidebar-tasks' },
+        ].map(({path, active, icon: Icon, label, testId}) => (
+          <button key={path} type="button" onClick={() => go(path)} aria-current={active ? 'page' : undefined} data-testid={testId}
+            className={`flex min-h-[var(--control-height)] w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 text-caption font-medium ${active ? 'bg-[var(--color-surface-selected)] text-[var(--color-brand-text)]' : 'text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)]'}`}>
+            <Icon aria-hidden className="size-4 shrink-0" />{label}
+          </button>
+        ))}
+      </div>
 
       {/* Projects & agents split (#928). Each section scrolls on its own
           under a fixed header, so a long room tree no longer pushes the
@@ -588,7 +649,7 @@ export default function Sidebar({
                     onDragEnd={(event: DragEndEvent) => {
                       const { active, over } = event
                       if (!over || active.id === over.id) return
-                      const ids = pinnedRooms.map(r => r.id)
+                      const ids = pinnedRooms.map(node => node.room.id)
                       const from = ids.indexOf(String(active.id))
                       const to = ids.indexOf(String(over.id))
                       if (from === -1 || to === -1) return
@@ -597,18 +658,27 @@ export default function Sidebar({
                     }}
                   >
                     <SortableContext
-                      items={pinnedRooms.map(r => r.id)}
+                      items={pinnedRooms.map(node => node.room.id)}
                       strategy={verticalListSortingStrategy}
                     >
                       <div className="flex flex-col gap-0.5">
-                        {pinnedRooms.map(room => (
+                        {pinnedRooms.map(({ room, children }) => (
                           <PinnedRoomItem
                             key={room.id}
                             room={room}
                             selectedRoom={selectedRoom}
                             onGo={go}
                             onUnpin={() => { void pinRoom(room.id, false) }}
-                          />
+                            menu={isAdmin && !room.shared_channel && (
+                              <SidebarRoomMenu roomId={room.id} onRename={() => setEditRoomId(room.id)}
+                                onDelete={() => { if (room.project_id) void handleDeleteRoom(room.id, room.project_id, room.name) }} />
+                            )}
+                          >
+                            <RoomTreeBranch nodes={children} selectedRoom={selectedRoom} onGo={go}
+                              onPin={roomId => { void pinRoom(roomId, true) }} isAdmin={isAdmin}
+                              projectId={room.project_id ?? ''} onRename={setEditRoomId}
+                              onDelete={(roomId, name) => { if (room.project_id) void handleDeleteRoom(roomId, room.project_id, name) }} />
+                          </PinnedRoomItem>
                         ))}
                       </div>
                     </SortableContext>
@@ -772,7 +842,7 @@ export default function Sidebar({
                   aria-controls="sidebar-agents-list"
                   className="flex min-h-[var(--control-sm-height)] min-w-0 flex-1 items-center gap-1 px-2 text-badge font-semibold uppercase text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)] transition-colors"
                 >
-                  <span className="min-w-0 truncate">{t('chat.agents')}</span>
+                  <span className="min-w-0 truncate">{t('agentLinks.chats')}</span>
                   {agentsCollapsed
                     ? <ChevronRight className="ml-auto h-3 w-3 shrink-0" />
                     : <ChevronDown className="ml-auto h-3 w-3 shrink-0" />}
@@ -793,9 +863,9 @@ export default function Sidebar({
               <ScrollArea id="sidebar-agents-list" className={agentsCollapsed ? 'hidden' : 'min-h-0 flex-1'}>
                 <div className="px-2 pb-2">
                   {isAdmin ? (
-                    // Stays mounted while collapsed so the create/settings
-                    // dialogs it owns survive toggling the section.
+                    // Stays mounted while collapsed so the creation dialog survives.
                     <AgentDMListAdmin
+                      store={agentStore}
                       dms={agentsCollapsed ? [] : agentDMs}
                       selectedRoom={selectedRoom}
                       onGo={go}
@@ -803,32 +873,7 @@ export default function Sidebar({
                       onCreateAgentOpenChange={setCreateAgentOpen}
                     />
                   ) : !agentsCollapsed && (
-                      <div className="flex flex-col gap-0.5">
-                        {agentDMs.map(dm => {
-                          const label = dm.name.replace(/^DM:\s*/, '')
-                          return (
-                            <button
-                              key={dm.id}
-                              onClick={() => go(`/rooms/${dm.id}`)}
-                              data-testid={`sidebar-dm-${dm.id}`}
-                              className={`flex min-h-[var(--control-sm-height)] w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 text-caption font-medium transition-colors ${
-                                selectedRoom === dm.id
-                                  ? 'bg-[var(--color-surface)] shadow-whisper text-[var(--color-foreground)]'
-                                  : 'text-[var(--color-foreground-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground)]'
-                              }`}
-                            >
-                              <EntityAvatar
-                                id={dm.representative_agent_id ?? dm.id}
-                                name={label}
-                                kind="agent"
-                                size="xs"
-                              />
-                              <span className="min-w-0 truncate">{label}</span>
-                              <RoomStatus roomId={dm.id} hasUpdates={dm.has_updates} />
-                            </button>
-                          )
-                        })}
-                      </div>
+                    <MemberChats dms={agentDMs} selectedRoom={selectedRoom} onGo={go} />
                   )}
                 </div>
               </ScrollArea>
@@ -1153,40 +1198,36 @@ function saveExpandedAgents(
   }
 }
 
-function AgentDMListAdmin({
-  dms,
-  selectedRoom,
-  onGo,
-  createAgentOpen,
-  onCreateAgentOpenChange,
-}: {
+interface AdminDMProps {
   dms: Room[]
   selectedRoom: string | null
   onGo: (path: string) => void
   createAgentOpen: boolean
   onCreateAgentOpenChange: (open: boolean) => void
-}) {
+}
+
+function AgentDMListAdmin({store, ...props}: AdminDMProps & {store?: ReturnType<typeof useAgents>}) {
+  return store ? <AdminConversations {...props} store={store}/> : <StandaloneConversations {...props}/>
+}
+
+function StandaloneConversations(props: AdminDMProps) {
+  const store = useAgents()
+  return <AdminConversations {...props} store={store}/>
+}
+
+function AdminConversations({
+  store, dms, selectedRoom, onGo, createAgentOpen, onCreateAgentOpenChange,
+}: AdminDMProps & {store: ReturnType<typeof useAgents>}) {
   const { t } = useLocale()
   const { agentIds: activeAgentIds } = useActiveTurnsContext()
   const { confirm, notify } = useFeedback()
   const {
     agents,
     createAgent,
-    deleteAgent,
     updateAgent,
-    fetchAgentFiles,
-    upsertAgentFile,
-    deleteAgentFile,
-    fetchAttachedSkills,
-    fetchSkillPreview,
     fetchEngineCatalog,
-    changeAgentEngine,
-    changeAgentMachine,
-    startAgent,
-    fetchInstructionRevisions,
-    restoreInstructionRevision,
     availableEngines,
-  } = useAgents()
+  } = store
   const { agentDMs: allDMs, fetchAgentDMs, createAgentDM } = useRooms()
   const { user } = useAuth()
   const userId = user?.id
@@ -1234,26 +1275,6 @@ function AgentDMListAdmin({
     [createAgentDM, onGo, userId],
   )
 
-  // Per-row dialogs — mirrors AdminMachines.tsx state shape so the
-  // two routes never disagree on dialog wiring.
-  //
-  // #158 — collapsed into a single settings dialog. #281 — store only
-  // the open agent's ID; derive the Agent object from the live
-  // ``agents`` list each render so an in-dialog edit (which triggers
-  // ``updateAgent → fetchAgents``) is reflected immediately. The
-  // earlier snapshot-based ``useState<Agent | null>`` left the dialog
-  // showing stale model/reasoning/collaboration values until close-
-  // and-reopen. See AgentSettingsDialog.test.tsx — "parent state
-  // pattern (#281)" for the regression test.
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const [settingsAgentId, setSettingsAgentId] = useState<string | null>(null)
-  const settingsAgent = useMemo<Agent | null>(
-    () =>
-      settingsAgentId
-        ? agents.find(a => a.id === settingsAgentId) ?? null
-        : null,
-    [agents, settingsAgentId],
-  )
   // #241 — DM rename dialog. ``editDMRoomId`` mirrors the project
   // rooms ``editRoomId`` state in the Sidebar root; kept local here
   // because AgentDMListAdmin owns the DM tree and the root doesn't
@@ -1284,21 +1305,12 @@ function AgentDMListAdmin({
     [fetchAgentDMs, onGo, selectedRoom, t, confirm, notify],
   )
 
-  const handleOpenSettings = (agentId: string) => {
-    if (!agents.some(a => a.id === agentId)) return
-    setSettingsAgentId(agentId)
-    setSettingsOpen(true)
-  }
-
   // Agent actions requested outside the sidebar (a chat message's sender
   // menu). Direct message reuses the agent's existing DM when there is
   // one and creates it otherwise.
   const agentActionRef = useRef<(detail: AgentActionDetail) => void>(() => {})
   agentActionRef.current = ({ agentId, action }) => {
-    if (action === 'settings') {
-      handleOpenSettings(agentId)
-      return
-    }
+    if (action === 'settings') return
     // ``dms`` is empty while the agents section is collapsed; use the full list.
     const existing = allDMs.find(dm => findAgentForDM(dm, agents)?.id === agentId)
     if (existing) onGo(`/rooms/${existing.id}`)
@@ -1309,21 +1321,6 @@ function AgentDMListAdmin({
     window.addEventListener(AGENT_ACTION_EVENT, onAction)
     return () => window.removeEventListener(AGENT_ACTION_EVENT, onAction)
   }, [])
-
-  const handleDeleteAgent = async (agentId: string): Promise<boolean> => {
-    if (!await confirm({
-      title: t('chat.deleteAgentTitle'),
-      description: t('chat.deleteAgentDescription'),
-      confirmLabel: t('chat.delete'),
-      destructive: true,
-    })) return false
-    await deleteAgent(agentId)
-    // Delete cascades the DM room server-side. Refresh the sidebar
-    // DM list so the row disappears immediately instead of lingering
-    // until the next WS invalidate.
-    fetchAgentDMs()
-    return true
-  }
 
   // #148 Part 2 — flip agent-side ambient opt-out. ``updateAgent``
   // already calls ``fetchAgents`` on success, so the next render
@@ -1472,8 +1469,7 @@ function AgentDMListAdmin({
                 </button>
                 <AgentSettingsMenu
                   compact
-                  onOpenSettings={() => handleOpenSettings(agent.id)}
-                  onDelete={() => { void handleDeleteAgent(agent.id) }}
+                  onOpenSettings={() => requestAgentAction(agent.id, 'settings')}
                   contextWindowOptOut={
                     agent.context_window_opt_out ?? false
                   }
@@ -1556,56 +1552,6 @@ function AgentDMListAdmin({
         )
       })}
 
-      {/* #158 — single unified settings dialog replaces the four
-          per-agent dialogs (edit manifest / rooms / history / avatar).
-          Mounted inside ``AgentDMListAdmin`` (not the Sidebar root) so
-          the non-admin render path stays free of this state. Both
-          AdminMachines and the sidebar mount their own instances; the
-          two routes never coexist so duplicate instances don't race. */}
-      <AgentSettingsDialog
-        agent={settingsAgent}
-        open={settingsOpen}
-        onOpenChange={open => {
-          setSettingsOpen(open)
-          // #281 — drop the tracked ID on close so an externally-
-          // deleted agent doesn't leave the dialog re-opening into a
-          // ``null`` derived prop on the next admin click.
-          if (!open) setSettingsAgentId(null)
-        }}
-        fetchAgentFiles={fetchAgentFiles}
-        updateAgent={updateAgent}
-        upsertAgentFile={upsertAgentFile}
-        deleteAgentFile={deleteAgentFile}
-        fetchAttachedSkills={fetchAttachedSkills}
-        fetchSkillPreview={fetchSkillPreview}
-        fetchEngineCatalog={fetchEngineCatalog}
-        changeAgentEngine={changeAgentEngine}
-        availableEngines={availableEngines.map(e => e.engine)}
-        changeAgentMachine={changeAgentMachine}
-        startAgent={startAgent}
-        fetchInstructionRevisions={fetchInstructionRevisions}
-        restoreInstructionRevision={restoreInstructionRevision}
-        onDelete={
-          settingsAgent
-            ? async () => {
-                if (await handleDeleteAgent(settingsAgent.id)) {
-                  setSettingsOpen(false)
-                  setSettingsAgentId(null)
-                }
-              }
-            : undefined
-        }
-        contextWindowOptOut={settingsAgent?.context_window_opt_out ?? false}
-        onToggleContextWindowOptOut={
-          settingsAgent
-            ? () =>
-                handleToggleContextWindowOptOut(
-                  settingsAgent.id,
-                  settingsAgent.context_window_opt_out ?? false,
-                )
-            : undefined
-        }
-      />
       <SidebarCreateAgentDialog
         open={createAgentOpen}
         onOpenChange={onCreateAgentOpenChange}
@@ -1615,8 +1561,7 @@ function AgentDMListAdmin({
         initialRoomIds={selectedRoom ? [selectedRoom] : undefined}
         onCreated={created => {
           fetchAgentDMs()
-          setSettingsAgentId(created.id)
-          setSettingsOpen(true)
+          requestAgentAction(created.id, 'settings')
         }}
       />
       {/* #241 — DM rename dialog. Reuses RoomEditDialog so DM
@@ -1672,11 +1617,15 @@ function PinnedRoomItem({
   selectedRoom,
   onGo,
   onUnpin,
+  menu,
+  children,
 }: {
   room: Room
   selectedRoom: string | null
   onGo: (path: string) => void
   onUnpin: () => void
+  menu: ReactNode
+  children: ReactNode
 }) {
   const { t } = useLocale()
   const isSelected = selectedRoom === room.id
@@ -1696,49 +1645,51 @@ function PinnedRoomItem({
   }
 
   return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      className={`group relative flex w-full items-center rounded-[var(--radius-sm)] ${
-        isSelected
-          ? 'bg-[var(--color-surface)] shadow-whisper'
-          : 'hover:bg-[var(--color-surface-hover)]'
-      }`}
-    >
-      <button
-        type="button"
-        {...attributes}
-        {...listeners}
-        title={t('chat.dragToReorder')}
-        aria-label={t('chat.reorderRoom', { name: room.name })}
-        data-testid={`sidebar-drag-${room.id}`}
-        className="flex h-[var(--control-icon-size)] w-[var(--control-icon-size)] cursor-grab touch-none items-center justify-center rounded text-[var(--color-foreground-subtle)] opacity-100 hover:bg-[var(--color-surface-hover)] focus:opacity-100 active:cursor-grabbing md:pointer-fine:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
-      >
-        <GripVertical className="h-3 w-3" />
-      </button>
-      <button
-        onClick={() => onGo(`/rooms/${room.id}`)}
-        className={`flex min-h-[var(--control-sm-height)] min-w-0 flex-1 items-center py-1 pr-2 text-caption font-medium transition-colors ${
+    <div ref={setNodeRef} style={style}>
+      <div
+        className={`group relative flex w-full items-center rounded-[var(--radius-sm)] ${
           isSelected
-            ? 'text-[var(--color-foreground)]'
-            : 'text-[var(--color-foreground-muted)] group-hover:text-[var(--color-foreground)]'
+            ? 'bg-[var(--color-surface)] shadow-whisper'
+            : 'hover:bg-[var(--color-surface-hover)]'
         }`}
-        data-testid={`sidebar-pinned-${room.id}`}
       >
-        <Hash className="mr-1.5 h-3.5 w-3.5 shrink-0 text-[var(--color-foreground-subtle)]" />
-        <span className="min-w-0 truncate">{room.name}</span>
-        <RoomStatus roomId={room.id} hasUpdates={room.has_updates} />
-      </button>
-      <button
-        type="button"
-        onClick={(e) => { e.stopPropagation(); onUnpin() }}
-        title={t('chat.unpin')}
-        aria-label={t('chat.unpinRoom', { name: room.name })}
-        data-testid={`sidebar-unpin-${room.id}`}
-        className="mr-1 flex h-[var(--control-icon-size)] w-[var(--control-icon-size)] items-center justify-center rounded text-[var(--color-foreground-subtle)] opacity-100 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground)] transition-opacity md:pointer-fine:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
-      >
-        <PinOff className="h-3 w-3" />
-      </button>
+        <button
+          type="button"
+          {...attributes}
+          {...listeners}
+          title={t('chat.dragToReorder')}
+          aria-label={t('chat.reorderRoom', { name: room.name })}
+          data-testid={`sidebar-drag-${room.id}`}
+          className="flex h-[var(--control-icon-size)] w-[var(--control-icon-size)] cursor-grab touch-none items-center justify-center rounded text-[var(--color-foreground-subtle)] opacity-100 hover:bg-[var(--color-surface-hover)] focus:opacity-100 active:cursor-grabbing md:pointer-fine:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+        >
+          <GripVertical className="h-3 w-3" />
+        </button>
+        <button
+          onClick={() => onGo(`/rooms/${room.id}`)}
+          className={`flex min-h-[var(--control-sm-height)] min-w-0 flex-1 items-center py-1 pr-2 text-caption font-medium transition-colors ${
+            isSelected
+              ? 'text-[var(--color-foreground)]'
+              : 'text-[var(--color-foreground-muted)] group-hover:text-[var(--color-foreground)]'
+          }`}
+          data-testid={`sidebar-pinned-${room.id}`}
+        >
+          <Hash className="mr-1.5 h-3.5 w-3.5 shrink-0 text-[var(--color-foreground-subtle)]" />
+          <span className="min-w-0 truncate">{room.name}</span>
+          <RoomStatus roomId={room.id} hasUpdates={room.has_updates} />
+        </button>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onUnpin() }}
+          title={t('chat.unpin')}
+          aria-label={t('chat.unpinRoom', { name: room.name })}
+          data-testid={`sidebar-unpin-${room.id}`}
+          className="mr-1 flex h-[var(--control-icon-size)] w-[var(--control-icon-size)] items-center justify-center rounded text-[var(--color-foreground-subtle)] opacity-100 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground)] transition-opacity md:pointer-fine:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+        >
+          <PinOff className="h-3 w-3" />
+        </button>
+        {menu}
+      </div>
+      {children}
     </div>
   )
 }

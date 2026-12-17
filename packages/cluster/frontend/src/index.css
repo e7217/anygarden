@@ -128,11 +128,41 @@
 
 :root {
   color-scheme: light;
+  /* Workspace rhythm. Keep derived values on the themed root so a
+     theme or pointer change updates every consumer together. */
+  --layout-inline-gap: var(--space-2);
+  --layout-panel-padding: var(--space-4);
+  --layout-section-gap: var(--space-6);
+  --target-touch: 2.75rem;
+
+  /* Shared visual grammar for the agent workspace and in-thread tasks. */
+  --agent-header-height: 60px;
+  --agent-detail-width: 320px;
+  --agent-thread-width: 378px;
+  --agent-task-height: var(--target-touch);
+  --agent-avatar: var(--space-8);
+  --agent-link: var(--color-border-strong);
+  --agent-active-link: var(--color-brand-text);
+  --agent-canvas: color-mix(in srgb, var(--color-surface-alt) 60%, var(--color-surface));
+  --agent-grid: color-mix(in srgb, var(--agent-link) 32%, transparent);
+  --agent-node-width: 158px;
+  --agent-node-height: 64px;
+  --agent-node-gap: var(--layout-inline-gap);
+  --agent-node-outline: var(--color-border-strong);
+  --agent-node-selected: var(--color-brand-text);
+  --agent-port-hit: var(--target-touch);
+  --agent-edge-hit: 28px;
+  --agent-member-row-height: 68px;
+  --agent-run-row-height: 56px;
+  --agent-setting-row-height: 60px;
+  --agent-panel-padding: var(--layout-panel-padding);
+  --agent-section-gap: var(--layout-section-gap);
+
   --dialog-padding: 1rem;
-  --control-height: 2.75rem;
-  --control-sm-height: 2.75rem;
-  --control-lg-height: 2.75rem;
-  --control-icon-size: 2.75rem;
+  --control-height: var(--target-touch);
+  --control-sm-height: var(--target-touch);
+  --control-lg-height: var(--target-touch);
+  --control-icon-size: var(--target-touch);
   /* Shared bottom band: the one-line message composer (top border 1 +
      py-3 24 + composer border 2 + p-1.5 12 = 39px, plus its icon
      controls). The sidebar footer uses the same minimum so both top
@@ -146,12 +176,16 @@
 }
 
 @media (min-width: 640px) {
-  :root { --dialog-padding: 1.5rem; }
+  :root {
+    --dialog-padding: 1.5rem;
+    --layout-panel-padding: var(--space-5);
+  }
 }
 
 /* Explicit heights keep text + padding from growing a small control. */
 @media (min-width: 768px) and (pointer: fine) {
   :root {
+    --agent-port-hit: var(--space-6);
     --control-height: 2.25rem;
     --control-sm-height: 2rem;
     --control-lg-height: 2.5rem;
@@ -329,6 +363,13 @@ code, pre, kbd, samp {
 
 @utility surface-alt {
   background-color: var(--color-surface-alt);
+}
+
+/* Table row height is a lower bound. Form rows must grow for translations. */
+@layer components {
+  .agent-member-row { height: var(--agent-member-row-height); }
+  .agent-run-row { height: var(--agent-run-row-height); }
+  .agent-setting-row { min-height: var(--agent-setting-row-height); }
 }
 
 /* Conversation column (#856). Message list, empty state and composer

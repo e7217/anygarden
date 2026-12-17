@@ -107,6 +107,7 @@ describe('ChatArea thread affordances', () => {
       reply('scrolled-away', { id: 'orphan', seq: 3, content: 'orphan body' }),
     ])
 
+    expect(screen.queryByRole('button', { name: /collaboration/i })).toBeNull()
     // Exactly one thread control: the real root's, reporting its reply.
     expect(
       screen.getByRole('button', { name: /open thread, 1 reply/i }),

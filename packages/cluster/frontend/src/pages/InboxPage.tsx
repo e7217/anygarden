@@ -95,10 +95,17 @@ export default function InboxPage() {
   const { t } = useLocale()
   const { user } = useAuth()
   const inbox = useProjectInbox(user?.id ?? null)
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const focused = params.get('item')
   const [project, setProject] = useState('')
-  const [type, setType] = useState('')
+  const requestedType = params.get('type') ?? ''
+  const type = ['task', 'approval', 'question'].includes(requestedType) ? requestedType : ''
+  function setType(value: string) {
+    const next = new URLSearchParams(params)
+    if (value) next.set('type', value)
+    else next.delete('type')
+    setParams(next, {replace:true})
+  }
   const selected = inbox.items.find(item => item.id === focused)
   const visible = inbox.items.filter(item => item.id === focused || ((!project || item.project_id === project) && (!type || item.type === type)))
   useEffect(() => {

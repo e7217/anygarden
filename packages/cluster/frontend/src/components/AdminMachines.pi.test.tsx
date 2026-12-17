@@ -25,7 +25,6 @@ vi.mock('@/hooks/useRooms', () => ({ useRooms: () => ({ projects: [], rooms: {},
 vi.mock('@/lib/api', () => ({ apiFetch: vi.fn(async (path: string) => ({
   ok: true, json: async () => path.endsWith('/engines') ? [{ engine: 'pi-cli', version: mocks.piVersion }] : [],
 })) }))
-vi.mock('@/components/AgentSettingsDialog', () => ({ default: () => null }))
 vi.mock('@/components/AgentSettingsMenu', () => ({ default: () => null }))
 vi.mock('@/components/EntityAvatar', () => ({ EntityAvatar: () => null }))
 

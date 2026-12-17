@@ -13,7 +13,7 @@ published entry. Instead:
   package** — with `--entry`, the converter derives `PKG_DIR` by walking up to the nearest named
   `package.json`, so a barrel under `.design-sync/` would resolve `PKG_DIR` to the repo root and break
   every package-relative path. Don't move it out of the package.
-- **Component list** = `cfg.componentSrcMap` (15 entries). With no shipped `.d.ts`, the export scan is
+- **Component list** = `cfg.componentSrcMap` (16 entries). With no shipped `.d.ts`, the export scan is
   empty, so `componentSrcMap` is the sole source of the component set + their src paths.
 - **`@/` alias** resolves via `cfg.tsconfig` (`tsconfig.json` → `"@/*": ["./src/*"]`).
 
@@ -25,7 +25,7 @@ published entry. Instead:
 1. **`dist/ds-styles.css`** (`cfg.cssEntry`) — the compiled Tailwind v4 stylesheet. Produced by the
    REAL `vite build` (faithful), then: prepend the Inter `@import` (Google Fonts, as `index.html`
    does); append bare-token aliases (`--input`/`--ring`/`--muted-foreground` → the `--color-*`
-   versions that ChatInput references); append the **full `@theme` palette as an explicit `:root`**
+   versions for older consumers); append the **full `@theme` palette as an explicit `:root`**
    (Tailwind tree-shakes unused theme vars, but a DS must ship its whole vocabulary); add `.text-display`
    + `.surface-alt` (two `@utility` classes nothing scanned used, so Tailwind never emitted them).
 2. **`dist/types/`** — component `.d.ts` via `tsc` (ephemeral `tsconfig.ds-dts.json`). `findTypesRoot`
@@ -33,9 +33,10 @@ published entry. Instead:
 
 ## Render check
 
-`playwright@1.61.0` (pins chromium **1228**, which is cached at `~/.cache/ms-playwright/`). The repo
-itself has no playwright; it's installed into `.ds-sync/` (gitignored). If the cache changes, match the
-playwright version to a cached `chromium-<build>` (1.60.0→1223, 1.61.0→1228).
+Run `npm run test:design` from `packages/cluster/frontend` with Playwright Chromium installed.
+The dev-only preview exercises the agent card, input densities, table rows, task disclosure and approval states.
+The frontend type check includes `ds-entry.tsx`. The asset build checks that mapped sources and
+their previews exist. Chat screens are application components and stay outside this library.
 
 ## Known render warns (re-syncs: anything NOT here is new — look at it)
 
@@ -70,24 +71,10 @@ A 54-agent QA audit ran after the first upload. Fixes applied to the synced surf
   components (`React.HTMLAttributes`/`ComponentPropsWithoutRef` in the forwardRef generic, not a named
   `interface XProps`) down to an opaque `[key:string]:unknown`, and dropped HTML handlers from Button.
   `dtsPropsFor` now pins accurate props (Button onClick/disabled/type/aria-label, Input/Label/Separator/
-  Tabs/ChatInput real props, controlled-state props for Dialog/Tabs, etc.). **If a component's real API
+  Tabs/Select/Textarea real props, controlled-state props for Dialog/Tabs, etc.). **If a component's real API
   changes, update its `dtsPropsFor` entry** — it OVERRIDES extraction, so a stale entry silently ships a
-  wrong contract. Badge + MessageLoading are left to extraction (Badge has a clean named interface;
-  MessageLoading takes no props).
+  wrong contract. Badge has a named interface and uses extraction.
 - **Compound parts are documented in `conventions.md`, not typed per-part.** The emitter only emits a
   `.d.ts` for the listed (carded) component, so CardHeader/TableRow/DialogContent/AvatarFallback/etc. are
   on `window.AnygardenUI` and shown in previews + the conventions header, but have no standalone
   `<Part>Props`. Acceptable (they're simple div/text wrappers); revisit if the design agent misuses them.
-
-## Re-sync risks (continued) — source-level a11y the audit flagged (NOT fixed; app-source territory)
-
-These are real accessibility gaps in the **app source** (`src/components/ui/chat/`), out of scope for a
-design sync (don't edit product code from here). Worth a separate app-side fix:
-
-- `ChatBubbleAvatar` hardcodes `alt="Avatar"` with no override prop (chat-bubble.tsx) — every chat avatar
-  announces a meaningless label.
-- `ChatBubbleAction` (icon button) and `ChatBubbleActionWrapper` are exported on the bundle but not carded
-  (not in `componentSrcMap`), so they have no `.d.ts`/`.prompt.md`. The conventions header notes they need
-  `aria-label`. Either card them or stop exporting if not meant for consumers.
-- `MessageLoading` SVG has no `role`/`aria-label`/`aria-live`; the `isLoading` bubble announces nothing to
-  screen readers.

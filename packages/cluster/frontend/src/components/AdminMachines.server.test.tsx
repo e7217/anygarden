@@ -20,7 +20,6 @@ vi.mock('@/hooks/useAgents', () => ({ useAgents: () => ({ agents: [], availableE
 vi.mock('@/hooks/useRooms', () => ({ useRooms: () => ({ projects: [], rooms: {}, fetchAgentDMs: vi.fn() }) }))
 vi.mock('@/lib/api', () => ({ apiFetch: vi.fn(async () => ({ ok: true, json: async () => ({ agents: [], engines: [], activity: [] }) })) }))
 vi.mock('@/components/CreateAgentDialog', () => ({ default: () => null }))
-vi.mock('@/components/AgentSettingsDialog', () => ({ default: () => null }))
 vi.mock('@/components/AgentSettingsMenu', () => ({ default: () => null }))
 vi.mock('@/components/EntityAvatar', () => ({ EntityAvatar: () => null }))
 import AdminMachines from './AdminMachines'

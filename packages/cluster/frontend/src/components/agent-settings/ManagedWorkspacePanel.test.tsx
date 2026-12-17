@@ -96,3 +96,35 @@ it('loads additional directory pages without duplicate names', async () => {
   expect(screen.getAllByRole('button', { name: 'a.txt' })).toHaveLength(1)
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Load more files' })).not.toBeInTheDocument())
 })
+
+it('keeps the original hash after switching files and blocks a stale save', async () => {
+  let edited = false
+  fetchMock.mockImplementation(async path => {
+    const url = new URL(path, 'http://fixture')
+    if (!url.pathname.endsWith('/file')) {
+      const directory = result([entry('notes.md'), entry('archive.zip')])
+      directory.can_edit = true
+      directory.snapshot!.edit_token = 'token'
+      return response(directory)
+    }
+    const item = result([], url.searchParams.get('path')!)
+    const snapshot = item.snapshot!
+    snapshot.preview_status = snapshot.path.endsWith('.md') ? 'text' : 'binary'
+    snapshot.text = edited ? 'latest' : 'original'
+    snapshot.sha256 = edited ? 'another-hash' : 'base-hash'
+    return response(item)
+  })
+  render(<ManagedWorkspacePanel agentId="agent" />)
+  fireEvent.click(await screen.findByTestId('workspace-entry-notes.md'))
+  fireEvent.change(await screen.findByDisplayValue('original'), {target: {value: 'edited'}})
+  fireEvent.click(screen.getByTestId('workspace-entry-archive.zip'))
+  await screen.findByText(/not UTF-8 text/)
+  edited = true
+  fireEvent.click(screen.getByTestId('workspace-entry-notes.md'))
+  expect(await screen.findByDisplayValue('edited')).toBeVisible()
+  expect(screen.getByRole('alert')).toHaveTextContent('file or name changed')
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }))
+  expect(await screen.findByDisplayValue('latest')).toBeVisible()
+  expect(fetchMock.mock.calls.every(([, init]) => !init?.method)).toBe(true)
+})

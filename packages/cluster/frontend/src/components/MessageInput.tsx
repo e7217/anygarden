@@ -580,6 +580,9 @@ export default function MessageInput({
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    // Enter commits the current IME syllable. Safari can clear isComposing
+    // before the final keydown, which still carries the process key code.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
     if (mention && filtered.length > 0) {
       if (e.key === 'ArrowDown') {
         e.preventDefault()

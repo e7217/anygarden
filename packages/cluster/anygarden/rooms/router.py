@@ -277,6 +277,7 @@ async def list_rooms(
     project_id: Optional[str] = None,
     is_dm: Optional[bool] = None,
     representative_agent_id: Optional[str] = None,
+    participant_agent_id: str | None = None,
     identity: Identity = Depends(get_current_identity),
     db: AsyncSession = Depends(get_db),
 ):
@@ -290,6 +291,9 @@ async def list_rooms(
     #237 — ``representative_agent_id`` filters to rooms that belong
     to a specific agent. Combined with ``is_dm=true`` this returns the
     caller's full DM list for that agent (sidebar multi-DM view).
+
+    ``participant_agent_id`` narrows the caller's visible project rooms
+    to rooms the agent participates in, regardless of its representative.
     """
     allowed_room_ids = await accessible_room_ids(
         db,
@@ -316,6 +320,17 @@ async def list_rooms(
         query = query.where(Room.is_dm == is_dm)
     if representative_agent_id is not None:
         query = query.where(Room.representative_agent_id == representative_agent_id)
+    if participant_agent_id is not None:
+        # Keep the caller's read scope above. Agent membership only narrows
+        # the set, and personal conversations use the separate DM filter.
+        query = query.where(
+            Room.is_dm.is_(False),
+            Room.id.in_(
+                select(Participant.room_id).where(
+                    Participant.agent_id == participant_agent_id,
+                )
+            ),
+        )
     query = query.distinct().order_by(Room.created_at)
     result = await db.execute(query)
     rooms = list(result.scalars().all())

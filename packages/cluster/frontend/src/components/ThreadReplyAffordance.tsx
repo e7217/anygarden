@@ -1,4 +1,3 @@
-import { useId } from 'react'
 import { MessageSquareReply } from 'lucide-react'
 import BrailleSpinner from '@/components/BrailleSpinner'
 import TurnCancelControl from '@/components/TurnCancelControl'
@@ -9,15 +8,13 @@ import type { Participant } from '@/pages/ChatPage'
 import { formatMessageTimestamp } from '@/lib/datetime'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { replyCount, lastReplyAt, threadParticipantIds, type ThreadIndex } from '@/lib/threads'
-import { currentActivity, primaryChain, type PeerChain } from '@/lib/peerChains'
-import { activityText } from '@/components/peer-chains/PeerChainProgressCard'
-import PeerChainStopButton from '@/components/peer-chains/PeerChainStopButton'
-import PeerChainHoverSummary from '@/components/peer-chains/PeerChainHoverSummary'
+import type { PeerBranch, PeerChain } from '@/lib/peerChains'
+import PeerThreadSummary from '@/components/peer-chains/PeerThreadSummary'
 
 /** Avatars shown before the count collapses into "+N". */
 const MAX_AVATARS = 3
 
-interface ThreadReplyAffordanceProps {
+export interface ThreadReplyAffordanceProps {
   root: ChatMessage
   index: ThreadIndex
   participants: Record<string, Participant>
@@ -25,7 +22,8 @@ interface ThreadReplyAffordanceProps {
   isMine: boolean
   /** True when this thread is the one open in the side panel. */
   active: boolean
-  onOpen: (rootMessageId: string) => void
+  selectedBranch?: PeerBranch | null
+  onOpen: (rootMessageId: string, branch?: PeerBranch) => void
   /** ENG-09 — agents answering inside this thread right now. */
   workingNames?: string[]
   /** #893 — when the longest-running of them started (browser clock, ms). */
@@ -33,7 +31,7 @@ interface ThreadReplyAffordanceProps {
   /** Open turns in this thread; one stop control cancels them all. */
   stopTurnIds?: string[]
   onStop?: (requestIds: string[]) => Promise<boolean>
-  /** #1013 — running question chains whose questions live in this thread.
+  /** #1013 — question chains whose questions live in this thread.
    *  The row then reports the chain's progress (including agents working
    *  outside this room) and its one stop ends the chains too. */
   chains?: PeerChain[]
@@ -54,41 +52,28 @@ interface ThreadReplyAffordanceProps {
  * where that shows: one progress line, one stop, and on hover who asked
  * whom. A separate progress card used to repeat all three.
  */
-export default function ThreadReplyAffordance({
-  root,
-  index,
-  participants,
-  isMine,
-  active,
-  onOpen,
-  workingNames = [],
-  workingSince,
-  stopTurnIds = [],
-  onStop,
-  chains = [],
-  onCancelChain,
-}: ThreadReplyAffordanceProps) {
+export default function ThreadReplyAffordance(props: ThreadReplyAffordanceProps) {
+  const {
+    root,
+    index,
+    participants,
+    isMine,
+    active,
+    onOpen,
+    workingNames = [],
+    workingSince,
+    stopTurnIds = [],
+    onStop,
+  } = props
   const { locale, t } = useLocale()
-  const summaryId = useId()
   const count = replyCount(index, root.id)
   const align = isMine ? 'justify-end' : 'justify-start'
-  const running = chains.filter(chain => chain.state === 'active')
-  const chain = primaryChain(running)
-  const working = workingNames.length > 0 || chain !== null
-  const workingText = chain
-    ? activityText(t, currentActivity(chain))
-    : t('chat.threadWorking', { names: workingNames.join(', ') })
-  // A chain working only outside this room has no thread typing to time.
-  const since = workingSince ?? (chain ? Date.parse(chain.started_at) : undefined)
-
-  // Stopping a chain ends its turns; the thread's other work goes too, so
-  // nothing is left running under a row whose only stop was pressed.
-  const stopChains = async () => {
-    if (!onCancelChain) return false
-    const results = await Promise.all(running.map(item => onCancelChain(item.id)))
-    if (stopTurnIds.length > 0 && onStop) await onStop(stopTurnIds)
-    return results.every(Boolean)
+  if (props.chains?.length) {
+    return <PeerThreadSummary {...props} chains={props.chains} count={count} />
   }
+  const working = workingNames.length > 0
+  const workingText = t('chat.threadWorking', { names: workingNames.join(', ') })
+  const since = workingSince
 
   // A thread with work under way advertises itself even before its
   // first reply lands, so the reader can see and stop it from here.
@@ -122,13 +107,12 @@ export default function ThreadReplyAffordance({
 
   return (
     <div className={`mt-1.5 flex flex-wrap items-center gap-1 ${align}`}>
-      <div className="group/chain relative min-w-0 max-w-full">
+      <div className="relative min-w-0 max-w-full">
         <button
           type="button"
           onClick={() => onOpen(root.id)}
           data-thread-trigger={root.id}
           aria-label={t(count === 1 ? 'chat.openThreadReply' : 'chat.openThreadReplies', { count })}
-          aria-describedby={chain ? summaryId : undefined}
           aria-expanded={active}
           className={`
             flex min-h-[var(--control-sm-height)] max-w-full items-center gap-2 rounded-[var(--radius-md)] border px-2 py-1
@@ -180,17 +164,8 @@ export default function ThreadReplyAffordance({
             </span>
           )}
         </button>
-        {chain && <PeerChainHoverSummary chain={chain} id={summaryId} alignEnd={isMine} />}
       </div>
-      {chain ? onCancelChain && (
-        <PeerChainStopButton
-          chain={chain}
-          onCancel={stopChains}
-          text={t('peerChains.stop')}
-          label={t('peerChains.stopLabel')}
-          description={t('peerChains.stopThreadDescription', { name: chain.root.name })}
-        />
-      ) : working && onStop && (
+      {working && onStop && (
         <TurnCancelControl
           requestIds={stopTurnIds}
           label={t('chat.stopThreadLabel')}

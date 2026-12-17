@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 import { apiFetch } from '@/lib/api'
 import { AGENT_ACTION_EVENT, type AgentActionDetail } from '@/lib/agentActions'
 
+vi.mock('@/components/EngineGlyph', () => ({ EngineGlyph: () => null }))
 vi.mock('@/lib/api', () => ({ apiFetch: vi.fn() }))
 const authMock = vi.hoisted(() => ({ user: { id: 'u', is_admin: true } }))
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: authMock.user }) }))

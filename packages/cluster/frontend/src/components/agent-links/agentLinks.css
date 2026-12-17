@@ -171,3 +171,11 @@
   position: absolute; top: 0.375rem; left: 0.75rem;
   font-size: 0.75rem; font-weight: 500; line-height: 1rem; color: var(--color-foreground-muted);
 }
+
+/* Keep the radial overview quiet. Show direction on the paths being read. */
+.agent-link-direction { pointer-events: none; opacity: 0; }
+.agent-links-root .react-flow__edge:is(.is-active,.is-emphasized,.is-activity,:hover,:focus-visible) .agent-link-direction { opacity: 1; }
+.agent-links-root[data-layout="radial"] .agent-link-node__name {
+  width: max-content; max-width: 7.75rem; padding-inline: var(--space-1);
+  border-radius: var(--radius-sm); background: var(--color-surface-alt);
+}

@@ -5,8 +5,9 @@ const row: React.CSSProperties = { display: 'flex', gap: 8, flexWrap: 'wrap', al
 
 export const Variants = () => (
   <div style={row}>
-    <Badge>online</Badge>
+    <Badge variant="success">online</Badge>
     <Badge variant="secondary">idle</Badge>
+    <Badge variant="warning">Approval pending</Badge>
     <Badge variant="destructive">error</Badge>
     <Badge variant="outline">draft</Badge>
   </div>

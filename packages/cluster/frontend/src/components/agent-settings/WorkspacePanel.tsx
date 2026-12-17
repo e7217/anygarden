@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import ManagedWorkspacePanel from './ManagedWorkspacePanel'
 import { Link } from 'react-router-dom'
 import { ExternalLink, Loader2, Plus, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -31,7 +30,7 @@ const liveStates = new Set(['requested', 'machine_verified', 'active', 'revoking
 const shellQuote = (value: string) => `'${value.replace(/'/g, `'"'"'`)}'`
 
 /** Room, system, and local approvals remain separate; only the server can activate a lease. */
-export default function WorkspacePanel({ agentId, onNavigateAway }: { agentId: string | null; onNavigateAway: () => void }) {
+export default function WorkspacePanel({ agentId, onNavigateAway }: { agentId: string | null; onNavigateAway?: () => void }) {
   const { t, formatDate } = useLocale()
   const { confirm } = useFeedback()
   const currentAgent = useRef(0)
@@ -132,7 +131,6 @@ export default function WorkspacePanel({ agentId, onNavigateAway }: { agentId: s
   }
 
   return <div className="space-y-4" data-testid="workspace-panel">
-    <ManagedWorkspacePanel agentId={agentId} />
     <div className="space-y-3 border-t border-[var(--color-border)] pt-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-caption font-medium">{t('agentSetup.externalWorkspaces')}</h3>

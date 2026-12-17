@@ -37,7 +37,7 @@ export interface RightSidebarLayoutValue {
   /** Toggle + persist. */
   toggleCollapsed: () => void
   /** Force a specific value. Used by deep-link flows (e.g. clicking a
-   *  task in AgentSettingsDialog auto-opens the rail in the destination
+   *  task in AgentSettingsPage auto-opens the rail in the destination
    *  room) and by tests. */
   setCollapsed: (next: boolean) => void
   /** Desktop width in px, clamped to ``RIGHT_RAIL_WIDTH``. */
