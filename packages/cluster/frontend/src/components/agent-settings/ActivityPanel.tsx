@@ -8,6 +8,7 @@ import { useLocale } from '@/i18n/LocaleProvider'
 interface Props {
   agentId: string | null
   active?: boolean
+  onlyRequestId?: string
   /** #716 — expand and scroll to this turn (from the Overview summary). */
   focusRequestId?: string | null
 }
@@ -233,9 +234,9 @@ function eventDetail(evt: ActivityLog, localizeError: (error: string) => string)
   return parts.join(' · ')
 }
 
-export default function ActivityPanel({ agentId, active = true, focusRequestId = null }: Props) {
+export default function ActivityPanel({ agentId, active = true, focusRequestId = null, onlyRequestId }: Props) {
   const { t, formatDate } = useLocale()
-  const activity = useAgentActivity(agentId, active)
+  const activity = useAgentActivity(agentId, active, onlyRequestId)
   const { logs } = activity
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
 
@@ -290,7 +291,7 @@ export default function ActivityPanel({ agentId, active = true, focusRequestId =
     <div className="space-y-3 py-2" data-testid="activity-panel" aria-busy={activity.busy}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-caption text-[var(--color-foreground-muted)]">
-          {activity.autoUpdating ? t('admin.activity.autoUpdating') : t('admin.activity.historyHint')}
+          {activity.autoUpdating ? t('admin.activity.autoUpdating') : t(onlyRequestId ? 'runs.activity' : 'admin.activity.historyHint')}
         </p>
         <Button variant="outline" size="sm" disabled={activity.busy || !agentId} onClick={() => void activity.refresh()}>
           <RefreshCw className={activity.refreshing ? 'animate-spin' : ''} />{t('common.refresh')}
@@ -324,7 +325,7 @@ export default function ActivityPanel({ agentId, active = true, focusRequestId =
                   <button
                     type="button"
                     onClick={() => toggle(turn.requestId)}
-                    className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-badge"
+                    className="flex min-h-[var(--target-touch)] w-full flex-wrap items-center gap-2 px-2.5 py-1.5 text-left text-badge"
                   >
                     <ChevronRight
                       className={`h-3 w-3 shrink-0 transition-transform text-[var(--color-foreground-muted)] ${

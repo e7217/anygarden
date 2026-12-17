@@ -4,6 +4,10 @@
 
 ### Added
 
+- Administrators can review recent runs on the map, filter by member and search
+  request history. Run details link to the original message, related requests,
+  activity and room-authorized approvals with separate delivery outcomes.
+
 - The codex-cli engine offers GPT-6.3 Astra (`gpt-6.3-astra`) (#1085), released
   2026-12-12 and listed first by codex 0.177.4. It was checked against live
   `codex exec` calls (low and ultra accepted, minimal rejected). Machines

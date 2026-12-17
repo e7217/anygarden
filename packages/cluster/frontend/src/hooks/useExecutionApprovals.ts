@@ -59,22 +59,23 @@ async function responseError(response: Response): Promise<string> {
   return `HTTP ${response.status}`
 }
 
-export function useExecutionApprovals(roomId: string | null) {
-  const scope = useMemo(() => ({ roomId, active: true, request: 0 }), [roomId])
+export function useExecutionApprovals(roomId: string | null, requestId?: string) {
+  const scope = useMemo(() => ({ roomId, requestId, active: true, request: 0 }), [roomId, requestId])
   const currentScope = useRef(scope)
   currentScope.current = scope
   const isCurrent = useCallback(() => scope.active && currentScope.current === scope, [scope])
-  const [snapshot, setSnapshot] = useState<{ scope: typeof scope; approvals: ExecutionApproval[]; error: string | null }>({ scope, approvals: [], error: null })
+  const [snapshot, setSnapshot] = useState<{ scope: typeof scope; approvals: ExecutionApproval[]; error: string | null } | null>(null)
   const refresh = useCallback(async () => {
-    if (!roomId || !isCurrent()) return
+    if (!roomId || !isCurrent() || document.hidden) return
     const sequence = ++scope.request
     try {
-      const response = await apiFetch(`/api/v1/rooms/${roomId}/execution-approvals`)
+      const query = scope.requestId ? '?request_id=' + encodeURIComponent(scope.requestId) : ''
+      const response = await apiFetch(`/api/v1/rooms/${roomId}/execution-approvals${query}`)
       if (!response.ok) throw new Error(await responseError(response))
       const approvals = await response.json() as ExecutionApproval[]
       if (isCurrent() && sequence === scope.request) setSnapshot({ scope, approvals, error: null })
     } catch (error) {
-      if (isCurrent() && sequence === scope.request) setSnapshot(previous => ({ scope, approvals: previous.scope === scope ? previous.approvals : [], error: error instanceof Error ? error.message : 'HTTP 500' }))
+      if (isCurrent() && sequence === scope.request) setSnapshot(previous => ({ scope, approvals: previous?.scope === scope && !scope.requestId ? previous.approvals : [], error: error instanceof Error ? error.message : 'HTTP 500' }))
     }
   }, [roomId, scope, isCurrent])
   useEffect(() => {
@@ -82,11 +83,13 @@ export function useExecutionApprovals(roomId: string | null) {
     void refresh()
     const onFocus = () => { if (document.visibilityState === 'visible') void refresh() }
     const interval = window.setInterval(onFocus, 15000)
+    document.addEventListener('visibilitychange', onFocus)
     window.addEventListener('focus', onFocus)
     window.addEventListener('online', onFocus)
     return () => {
       scope.active = false
       window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', onFocus)
       window.removeEventListener('focus', onFocus)
       window.removeEventListener('online', onFocus)
     }
@@ -118,13 +121,15 @@ export function useExecutionApprovals(roomId: string | null) {
       if (!isCurrent()) return { approval: null, error: null }
       if (approval.operating_room_id !== roomId) return { approval: null, error: null }
       ++scope.request
-      setSnapshot(previous => ({ scope, approvals: previous.scope === scope ? previous.approvals.map(record => record.id === approval.id ? approval : record) : [], error: null }))
+      setSnapshot(previous => ({ scope, approvals: previous?.scope === scope ? previous.approvals.map(record => record.id === approval.id ? approval : record) : [], error: null }))
       await refresh()
       return isCurrent() ? { approval, error: null } : { approval: null, error: null }
     } catch (error) {
+      // A conflict or lost response may mean somebody already decided.
+      if (isCurrent()) await refresh()
       return isCurrent() ? { approval: null, error: error instanceof Error ? error.message : 'HTTP 500' } : { approval: null, error: null }
     }
   }, [roomId, scope, isCurrent, refresh])
-  const current = snapshot.scope === scope ? snapshot : { approvals: [], error: null }
-  return { approvals: current.approvals, error: current.error, refresh, decide }
+  const current = snapshot?.scope === scope ? snapshot : { approvals: [], error: null }
+  return { loading: snapshot?.scope !== scope, approvals: current.approvals, error: current.error, refresh, decide }
 }

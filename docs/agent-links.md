@@ -12,11 +12,21 @@ Selecting an agent highlights related paths. Zoom in to read names on crowded ma
 
 Select an agent to see its description, accessible previous conversations and connections. Open a conversation by title to continue in that room. Administrators can explicitly start a new conversation. Other users can open conversations they already have access to. Conversation history is stored by DM room, not by the engine's internal session ID. The map remembers each user's layout and viewport in that browser.
 
+## Review a run
+
+Administrators can open **Agents → Runs**. When you select someone on the map or in Members, **Runs** opens their latest request alongside the full history. **View runs** limits the list to that agent. The bottom of the map shows the latest three matching requests. On narrow screens, swipe or tab through the row.
+
+Enter a task title, room or agent name and press Enter. You can also filter by status. **Older runs** and **Newer runs** move between pages of up to 25 requests. Use **Reset filters** to remove the agent, status and search filters.
+
+Select a request to see its timing, related requests and activity. **Open triggering message** opens the message that started this turn. The original project request in an approval can be in a different room. Use Back to return to the selected run. A missing or inaccessible message has no link.
+
+Before approving, check the file, recipient, action and version. Decisions are available only for a current request that the operating room allows you to decide. A completed turn can still be waiting for a decision. Check the delivery result separately. If the result is unknown, verify it with the recipient before considering any further action. Refreshing the record only reads its status.
+
 ## Edit an agent
 
 Administrators can open **Settings** from a member, the map, an agent conversation, the sender menu or Machines. Creating an agent opens the same page. Use the return button in the header to go back. Members restores the search, filters, selected agent, list position and keyboard focus. A direct visit to `/agents/:agentId/settings` returns to Members.
 
-The left menu becomes a section picker on smaller screens. Name and description changes save when the field loses focus. Permission changes save on selection. **Instructions** has its own **Save** button. Drafts stay in memory for each agent when you leave and return within the same tab. Save before closing or reloading. If the server copy changes, copy your draft before discarding changes and reloading the latest version. Offline machine instructions are read-only.
+The left menu becomes a section picker on smaller screens. Name and description changes save when the field loses focus. Permission changes save on selection. Open **Workspace** to edit **AGENTS.md**, skills and work files in one tree. Choose **Save** to write changes to a file. Drafts stay in memory for each agent when you leave and return within the same tab. Save before closing or reloading. If the server copy changes, copy your draft before discarding changes and reloading the latest version. Offline machine instructions are read-only.
 
 To delete an agent, open **Manage agent**, choose **Delete agent** and confirm the name in the prompt.
 

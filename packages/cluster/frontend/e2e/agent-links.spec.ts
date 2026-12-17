@@ -1217,3 +1217,183 @@ test('returning from settings restores a scrolled directory and its keyboard tar
   await expect(row).toHaveAttribute('data-state', 'selected')
   await expect(scroll).toHaveJSProperty('scrollTop', top)
 })
+
+// The same authenticated fixture exercises the map, history and original room.
+async function stubRuns(page: Page, locale = 'en') {
+  const ko = locale === 'ko'
+  const makeRun = (i: number) => ({
+    request_id: 'run-' + i, agent_id: i % 2 ? 'a-rev' : 'a-dev',
+    agent_name: i % 2 ? 'Reviewer' : 'Developer', room_id: ROOM_ID, room_name: ko ? '제품팀' : 'Product',
+    title: (ko ? ['로그인 화면 오류 안내 개선', '변경 사항 코드 리뷰', '모바일 입력 화면 점검', '검토 보고서 공유', '로그인 화면 테스트'] :
+      ['Improve login error messages', 'Review the changes', 'Check mobile input', 'Share the review', 'Test login'])[i] ?? 'Task ' + i,
+    created_at: '2026-12-17T10:00:00.123456+00:00', completed_at: null, retry_count: 0,
+    state: ['completed', 'leased', 'pending', 'failed', 'cancelled'][i % 5],
+    source_message_id: i === 1 ? null : ROOT_ID,
+  })
+  const runs = Array.from({ length: 28 }, (_, i) => makeRun(i))
+  if (ko) {
+    const more = ['회원가입 폼 문구 검토', '모바일 키보드 동작 확인', '비밀번호 재설정 안내 수정', '로그인 요청 시간 초과 조사', '인증 화면 대비 점검', '입력 오류 재현', '테스트 결과 정리', '웹 접근성 기준 확인', '변경 이력 작성', '회귀 테스트 실행']
+    runs.forEach((run, i) => {
+      if (i >= 5 && i < 5 + more.length) run.title = more[i - 5]
+      run.created_at = new Date(Date.parse(run.created_at) - i * 720000).toISOString()
+    })
+  }
+  const approval = {
+    id: 'report', task_title: ko ? '검토 보고서 공유' : 'Share review', operating_room_id: ROOM_ID, task_room_id: ROOM_ID,
+    artifact_filename: 'login-review.pdf', artifact_url: '/api/v1/rooms/room-1/artifacts/report',
+    target_label: ko ? '제품팀' : 'Product team', target_alias: 'product', target_url: 'https://example.test/reviews',
+    action_kind: 'submission', summary: ko ? '제품팀에 검토 보고서를 전송합니다.' : 'Send the report to the product team.',
+    input_revision: 2, source_result_version: 1, created_at: runs[0].created_at,
+    status: 'pending', is_current: true, can_decide: true,
+  }
+  const calls = { decisions: 0, error: 0, queries: [] as URLSearchParams[], approval }
+  await page.route(/\/api\/v1\/turns(\?|\/run-|$)/, route => {
+    const { pathname, searchParams } = new URL(route.request().url())
+    const id = pathname.split('/')[4]
+    if (calls.error) return fulfillJson(route, calls.error, {})
+    if (id) {
+      const run = runs.find(r => r.request_id === id)
+      return run ? fulfillJson(route, 200, { ...run, parents: id === 'run-1' ? [runs[0]] : [],
+        children: id === 'run-0' ? [runs[1]] : [], approval_room_id: ROOM_ID, approval_ids: id === 'run-0' ? ['report'] : [] })
+        : fulfillJson(route, 404, {})
+    }
+    calls.queries.push(searchParams)
+    const filtered = runs.filter(r => (!searchParams.has('agent_id') || r.agent_id === searchParams.get('agent_id'))
+      && (!searchParams.has('state') || r.state === searchParams.get('state'))
+      && (!searchParams.has('q') || r.title.includes(searchParams.get('q')!)))
+    const start = filtered.findIndex(r => r.request_id === searchParams.get('before_request_id')) + 1
+    return fulfillJson(route, 200, filtered.slice(start, start + Number(searchParams.get('limit'))))
+  })
+  await page.route('**/rooms/room-1/execution-approvals?request_id=run-0', route =>
+    fulfillJson(route, 200, [approval, { ...approval, id: 'unrelated' }]))
+  await page.route('**/execution-approvals/report/decision', async route => {
+    calls.decisions++
+    Object.assign(approval, { status: 'unknown', decision: 'approve', can_decide: false })
+    await fulfillJson(route, 200, approval)
+  })
+  return calls
+}
+
+test('[COL-24] [EXE-06] run detail keeps delegation, original, approval and delivery distinct', async ({ page }) => {
+  await stubWebSocket(page)
+  await stubApi(page, [])
+  const calls = await stubRuns(page)
+  await signIn(page)
+  await page.getByTestId('rf__node-a-dev').click()
+  const recent = page.getByTestId('recent-runs')
+  await expect(recent.locator('a')).toHaveCount(4)
+  await page.getByRole('link', { name: 'Runs', exact: true }).click()
+  await expect(page).toHaveURL(/runs\?run=run-0$/)
+  const detail = page.getByTestId('run-detail')
+  await expect(detail).toContainText('Improve login error messages')
+  await expect(detail.getByTestId('execution-approval-unrelated')).toHaveCount(0)
+  await detail.getByRole('link', { name: /Review the changes/ }).press('Enter')
+  await expect(detail).toContainText('Original message unavailable')
+  await expect(detail.getByTestId('execution-approval-report')).toHaveCount(0)
+  await detail.getByRole('link', { name: /Improve login/ }).click()
+  await detail.getByTestId('execution-approval-approve-report').click()
+  await expect(detail.getByTestId('execution-effect-report')).toBeVisible()
+  await expect(detail.getByTestId('execution-approval-approve-report')).toHaveCount(0)
+  expect(calls.decisions).toBe(1)
+  await detail.getByRole('link', { name: 'Open triggering message' }).click()
+  await expect(page).toHaveURL(/rooms\/room-1\?message=msg-root/)
+  await page.goBack()
+  await expect(detail.getByTestId('execution-effect-report')).toBeVisible()
+  await page.getByRole('link', { name: 'Map', exact: true }).click()
+  await page.getByRole('link', { name: 'View runs' }).click()
+  await expect(page).toHaveURL(/runs\?agent=a-dev$/)
+  await expect(page.locator('tbody tr')).toHaveCount(14)
+})
+
+test('[COL-24] run history retries, pages, filters and drops revoked data', async ({ page }) => {
+  await stubWebSocket(page)
+  await stubApi(page, [])
+  const calls = await stubRuns(page)
+  await signIn(page)
+  calls.error = 503
+  await page.goto('/agents/runs')
+  await expect(page.getByText('Could not load records.')).toBeVisible()
+  calls.error = 0
+  await page.getByRole('button', { name: 'Try again', exact: true }).click()
+  await page.getByRole('button', { name: 'Older runs' }).click()
+  await expect(page.locator('tbody tr')).toHaveCount(3)
+  expect(calls.queries.at(-1)?.get('before_request_id')).toBe('run-24')
+  await page.getByRole('button', { name: 'Newer runs' }).click()
+  await expect(page.locator('tbody tr')).toHaveCount(25)
+  await page.getByRole('searchbox').fill('login')
+  await page.getByRole('searchbox').press('Enter')
+  await expect(page.locator('tbody tr')).toHaveCount(2)
+  await page.getByRole('combobox', { name: 'Status' }).selectOption('completed')
+  await expect(page.locator('tbody tr')).toHaveCount(1)
+  calls.approval.is_current = false
+  await page.locator('tbody button').click()
+  await expect(page.getByTestId('execution-approval-report')).toBeVisible()
+  await expect(page.getByTestId('execution-approval-approve-report')).toHaveCount(0)
+  calls.error = 403
+  await page.locator('main > div').first().getByRole('button', { name: 'Refresh' }).click()
+  await expect(page.getByTestId('run-detail')).toHaveCount(0)
+  await expect(page).not.toHaveURL(/agents\/runs/)
+})
+
+test('[COL-24] regular users cannot open run history or fetch admin data', async ({ page }) => {
+  const calls: string[] = []
+  await stubWebSocket(page)
+  await stubApi(page, [], [], false)
+  page.on('request', req => { if (/\/api\/v1\/turns(\?|\/run-|$)/.test(req.url())) calls.push(req.url()) })
+  await signIn(page)
+  await page.goto('/agents/runs?run=run-0')
+  await expect(page.getByTestId('rf__node-a-dev')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Runs', exact: true })).toHaveCount(0)
+  await expect(page.getByTestId('recent-runs')).toHaveCount(0)
+  expect(calls).toEqual([])
+})
+
+for (const theme of ['light', 'dark']) for (const locale of ['ko', 'en']) {
+  test(`[COL-24] workspace viewport checks in ${theme}/${locale}`, async ({ browser }, testInfo) => {
+    test.setTimeout(90000)
+    const page = await browser.newPage({ hasTouch: theme === 'dark', reducedMotion: 'reduce' })
+    try {
+      await stubWebSocket(page, locale)
+      await stubApi(page, [])
+      await stubRuns(page, locale)
+      const directory = agents.map(agent => ({ ...agent, engine: 'codex-cli', permission_level: 'standard', restart_policy: 'never' }))
+      await page.route('**/api/v1/agents', route => fulfillJson(route, 200, directory))
+      await page.route('**/api/v1/agents/a-dev', route => fulfillJson(route, 200, directory[0]))
+      await page.route('**/api/v1/**/models', route => fulfillJson(route, 200, { models: [], reasoning_levels: [] }))
+      await page.addInitScript(value => localStorage.setItem('anygarden-theme', value), theme)
+      await signIn(page, locale)
+      const views = [
+        ['/agents/links', 'rf__node-a-dev'],
+        ['/agents/members', 'member-a-dev'],
+        ['/agents/a-dev/settings', 'agent-settings-page'],
+        ['/rooms/room-1', 'message-composer'],
+        ['/agents/runs?run=run-0', 'execution-approval-approve-report'],
+      ]
+      for (const [path, id] of views) {
+        await page.goto(path)
+        await expect(page.getByTestId(id).first()).toBeAttached()
+        for (const width of [1440, 1024, 768, 375]) {
+          await page.setViewportSize({ width, height: 900 })
+          await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+          if (path.startsWith('/agents/runs')) {
+            const row = page.locator('tbody button').first()
+            await expect(row).toBeVisible()
+            expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(56)
+            const button = page.getByTestId(id)
+            await button.scrollIntoViewIfNeeded()
+            const bounds = (await button.boundingBox())!
+            expect(bounds.x + bounds.width).toBeLessThanOrEqual(width)
+            if (theme === 'dark') expect(bounds.height).toBeGreaterThanOrEqual(44)
+            await button.click({ trial: true })
+            await page.locator('#agent-links-panel > div').last().evaluate(el => el.scrollTop = 0)
+          }
+          if (process.env.WORKSPACE_CAPTURES && locale === 'ko' && ((width === 1440 && theme === 'light') || (width === 375 && theme === 'dark'))) {
+            await page.screenshot({ path: testInfo.outputPath(`${id}-${width}.png`), animations: 'disabled' })
+          }
+        }
+      }
+    } finally {
+      await page.close()
+    }
+  })
+}

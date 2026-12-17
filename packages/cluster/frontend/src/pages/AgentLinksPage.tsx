@@ -1,13 +1,14 @@
-import { Component, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
-import { Users, Workflow, AlertTriangle, ArrowLeftRight, ChevronRight, Network, PanelRightClose, PanelRightOpen, Plus, RefreshCcw, Trash2, X } from 'lucide-react'
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { AlertTriangle, ArrowLeftRight, ChevronRight, Network, PanelRightClose, PanelRightOpen, Plus, RefreshCcw, Trash2, X } from 'lucide-react'
 import PageShell from '@/components/PageShell'
-import PanelResizeHandle from '@/components/PanelResizeHandle'
+import { DetailsPanel, PANEL_ID, WorkspaceTabs } from '@/components/agent-links/WorkspaceNavigation'
+import { RecentRuns, RunHistoryLink } from '@/components/agent-links/RecentRuns'
 import { Button } from '@/components/ui/button'
 import AgentLinksCanvas from '@/components/agent-links/AgentLinksCanvas'
 import LinkCreateDialog, { linkErrorMessage, type LinkCreateTarget } from '@/components/agent-links/LinkCreateDialog'
 import { useFeedback } from '@/components/feedback/FeedbackProvider'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { AGENT_MAP_PATH, AGENT_MEMBERS_PATH, emptyFilters, useAgentWorkspace } from '@/hooks/useAgentWorkspace'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { AGENT_MEMBERS_PATH, emptyFilters, useAgentWorkspace } from '@/hooks/useAgentWorkspace'
 import { AgentMembers, MemberDetails, matchesMember } from '@/components/agent-links/AgentMembers'
 import AgentConversationsPanel from '@/components/agent-links/AgentConversationsPanel'
 import AgentOverviewChips from '@/components/agent-links/AgentOverviewSummary'
@@ -20,7 +21,6 @@ import { useAgentAlerts } from '@/hooks/useAgentAlerts'
 import { useActivePeerEdges } from '@/hooks/useActivePeerEdges'
 import { useOverviewPanelLayout } from '@/hooks/useOverviewPanelLayout'
 import { useProjectInbox } from '@/hooks/useProjectInbox'
-import { RIGHT_RAIL_WIDTH } from '@/hooks/useRightSidebarLayout'
 import { useRooms } from '@/hooks/useRooms'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { requestAgentAction } from '@/lib/agentActions'
@@ -233,29 +233,8 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
     if (selection?.kind==='link' || (selection && !member)) setSelection(null)
   }, [members, graph, store?.listStatus, selection, member, setSelection])
 
-  const tabs = (
-    <nav aria-label={t('agentLinks.navLabel')} className="flex h-full min-w-0 items-stretch gap-4 sm:gap-6">
-      {(
-        [
-          [AGENT_MAP_PATH, t('agentLinks.map'), Workflow, !members],
-          [AGENT_MEMBERS_PATH, t('agentLinks.members'), Users, members],
-        ] as const
-      ).map(([path, label, Icon, active]) => (
-        <Link
-          key={path}
-          to={path}
-          aria-current={active ? 'page' : undefined}
-          onClick={() => {
-            if (path === AGENT_MEMBERS_PATH && selectedAgent && !member) setFilters(emptyFilters)
-          }}
-          className="flex items-center gap-2 border-b-2 border-transparent px-1 text-caption font-medium text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)] aria-[current=page]:border-[var(--color-brand-text)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--color-brand-text)]"
-        >
-          <Icon aria-hidden size={16} />
-          {label}
-        </Link>
-      ))}
-    </nav>
-  )
+  const tabs = <WorkspaceTabs admin={user.is_admin} focusAgent={selectedAgent?.id}
+    onMembers={() => { if (selectedAgent && !member) setFilters(emptyFilters) }} />
 
   let body: ReactNode
   if (loading && !graph) {
@@ -319,84 +298,87 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
   } else {
     body = (
       <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row">
-        <section className="relative min-h-0 min-w-0 flex-1" aria-label={t('agentLinks.canvasLabel')}>
-          <CanvasBoundary
-            fallback={(retry, message) => (
-              <Notice tone="warning" title={t('topology.cannotDraw')} body={message} action={<Button onClick={retry}><RefreshCcw /> {t('common.retry')}</Button>} />
-            )}
-          >
-            <AgentLinksCanvas
-              key={user?.id ?? 'anonymous'}
-              agents={agents}
-              links={links}
-              userId={user?.id ?? null}
-              selection={selection}
-              onSelect={setSelection}
-              onConnect={(fromId, toId) => void connect(fromId, toId)}
-              activity={activity}
-              activeEdges={activeEdges}
-              roomName={roomName}
-              onOpenRoom={openRoom}
-              alerts={alerts}
-              onOpenHref={openHref}
-              onOpenSettings={user?.is_admin ? openSettings : undefined}
-              focusAgent={focusAgent?.id === selectedAgent?.id ? focusAgent : null}
-              summary={<AgentOverviewChips needsYou={needsYou} running={running} activeEdges={activeEdges} roomsWithNews={roomsWithNews} nameOf={nameOf} />}
-              leadingActions={
-                <>
-                  {(selectedLink || selectedAgent) && <Button
-                    variant="outline"
-                    size="icon"
-                    className="hidden lg:inline-flex"
-                    onClick={panel.toggleCollapsed}
-                    aria-controls={PANEL_ID}
-                    aria-expanded={!panel.collapsed}
-                    aria-label={panel.collapsed ? t('agentLinks.showPanel') : t('agentLinks.hidePanel')}
-                    title={panel.collapsed ? t('agentLinks.showPanel') : t('agentLinks.hidePanel')}
-                  >
-                    {panel.collapsed ? <PanelRightOpen /> : <PanelRightClose />}
-                  </Button>}
-                  <Button variant="outline" size="icon" onClick={() => void refresh()} disabled={loading} aria-label={t('common.refresh')} title={t('common.refresh')}>
-                    <RefreshCcw className={loading ? 'motion-safe:animate-spin' : undefined} />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <section className="relative min-h-0 min-w-0 flex-1" aria-label={t('agentLinks.canvasLabel')}>
+            <CanvasBoundary
+              fallback={(retry, message) => (
+                <Notice tone="warning" title={t('topology.cannotDraw')} body={message} action={<Button onClick={retry}><RefreshCcw /> {t('common.retry')}</Button>} />
+              )}
+            >
+              <AgentLinksCanvas
+                key={user?.id ?? 'anonymous'}
+                agents={agents}
+                links={links}
+                userId={user?.id ?? null}
+                selection={selection}
+                onSelect={setSelection}
+                onConnect={(fromId, toId) => void connect(fromId, toId)}
+                activity={activity}
+                activeEdges={activeEdges}
+                roomName={roomName}
+                onOpenRoom={openRoom}
+                alerts={alerts}
+                onOpenHref={openHref}
+                onOpenSettings={user?.is_admin ? openSettings : undefined}
+                focusAgent={focusAgent?.id === selectedAgent?.id ? focusAgent : null}
+                summary={<AgentOverviewChips needsYou={needsYou} running={running} activeEdges={activeEdges} roomsWithNews={roomsWithNews} nameOf={nameOf} />}
+                leadingActions={
+                  <>
+                    {(selectedLink || selectedAgent) && <Button
+                      variant="outline"
+                      size="icon"
+                      className="hidden lg:inline-flex"
+                      onClick={panel.toggleCollapsed}
+                      aria-controls={PANEL_ID}
+                      aria-expanded={!panel.collapsed}
+                      aria-label={panel.collapsed ? t('agentLinks.showPanel') : t('agentLinks.hidePanel')}
+                      title={panel.collapsed ? t('agentLinks.showPanel') : t('agentLinks.hidePanel')}
+                    >
+                      {panel.collapsed ? <PanelRightOpen /> : <PanelRightClose />}
+                    </Button>}
+                    <Button variant="outline" size="icon" onClick={() => void refresh()} disabled={loading} aria-label={t('common.refresh')} title={t('common.refresh')}>
+                      <RefreshCcw className={loading ? 'motion-safe:animate-spin' : undefined} />
+                    </Button>
+                  </>
+                }
+                actions={
+                  <Button size="sm" onClick={() => setEditor({})} disabled={agents.length < 2} title={t('agentLinks.dragHint')}>
+                    <Plus /> {t('agentLinks.addLink')}
                   </Button>
-                </>
-              }
-              actions={
-                <Button size="sm" onClick={() => setEditor({})} disabled={agents.length < 2} title={t('agentLinks.dragHint')}>
-                  <Plus /> {t('agentLinks.addLink')}
-                </Button>
-              }
-            />
-          </CanvasBoundary>
-          {(links.length === 0 || cycles.length > 0 || saving > 0) && (
-            // Non-blocking: the agents stay draggable underneath. Starts below the toolbar.
-            <div className="pointer-events-none absolute inset-x-3 top-14 z-10 flex flex-col items-center gap-2">
-              {saving > 0 && <p role="status" className="rounded-[var(--radius-pill)] bg-[var(--color-surface-elevated)] px-3 py-1 text-caption font-medium text-[var(--color-foreground-muted)] shadow-whisper">{t('agentLinks.saving')}</p>}
-              {cycles.length > 0 && (
-                <div role="status" data-testid="agent-links-cycles" className="pointer-events-auto flex max-w-md gap-2 rounded-[var(--radius-md)] border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-3 py-2 shadow-card">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warning)]" aria-hidden="true" />
-                  <div className="min-w-0 text-caption font-medium text-[var(--color-foreground)]">
-                    <p className="font-semibold">{t('agentLinks.cycleTitle')}</p>
-                    <ul className="mt-1 space-y-0.5">
-                      {cycles.map(cycle => (
-                        <li key={cycle.join('>')} className="break-words">
-                          {[...cycle, cycle[0]].map(nameOf).join(' → ')}
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="mt-1 text-[var(--color-foreground-muted)]">{t('agentLinks.cycleBody')}</p>
+                }
+              />
+            </CanvasBoundary>
+            {(links.length === 0 || cycles.length > 0 || saving > 0) && (
+              // Non-blocking: the agents stay draggable underneath. Starts below the toolbar.
+              <div className="pointer-events-none absolute inset-x-3 top-14 z-10 flex flex-col items-center gap-2">
+                {saving > 0 && <p role="status" className="rounded-[var(--radius-pill)] bg-[var(--color-surface-elevated)] px-3 py-1 text-caption font-medium text-[var(--color-foreground-muted)] shadow-whisper">{t('agentLinks.saving')}</p>}
+                {cycles.length > 0 && (
+                  <div role="status" data-testid="agent-links-cycles" className="pointer-events-auto flex max-w-md gap-2 rounded-[var(--radius-md)] border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-3 py-2 shadow-card">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warning)]" aria-hidden="true" />
+                    <div className="min-w-0 text-caption font-medium text-[var(--color-foreground)]">
+                      <p className="font-semibold">{t('agentLinks.cycleTitle')}</p>
+                      <ul className="mt-1 space-y-0.5">
+                        {cycles.map(cycle => (
+                          <li key={cycle.join('>')} className="break-words">
+                            {[...cycle, cycle[0]].map(nameOf).join(' → ')}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="mt-1 text-[var(--color-foreground-muted)]">{t('agentLinks.cycleBody')}</p>
+                    </div>
                   </div>
-                </div>
-              )}
-              {links.length === 0 && (
-                <div className="pointer-events-auto max-w-md rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4 shadow-card" data-testid="agent-links-empty">
-                  <h2 className="text-body font-semibold text-[var(--color-foreground)]">{t('agentLinks.emptyTitle')}</h2>
-                  <p className="mt-1 text-caption font-medium text-[var(--color-foreground-muted)]">{t('agentLinks.emptyBody')}</p>
-                </div>
-              )}
-            </div>
-          )}
-        </section>
+                )}
+                {links.length === 0 && (
+                  <div className="pointer-events-auto max-w-md rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4 shadow-card" data-testid="agent-links-empty">
+                    <h2 className="text-body font-semibold text-[var(--color-foreground)]">{t('agentLinks.emptyTitle')}</h2>
+                    <p className="mt-1 text-caption font-medium text-[var(--color-foreground-muted)]">{t('agentLinks.emptyBody')}</p>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+          {store && <RecentRuns agentId={selectedAgent?.id} />}
+        </div>
         {(selectedLink || selectedAgent) && (
           <DetailsPanel label={t('agentLinks.details')} layout={panel} panelRef={panelRef} onClose={() => setSelection(null)}>
             {selectedLink && (
@@ -484,53 +466,6 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
   )
 }
 
-const PANEL_ID = 'agent-links-panel'
-
-function DetailsPanel({ label, layout, panelRef, onClose, children }: {
-  label: string
-  layout: ReturnType<typeof useOverviewPanelLayout>
-  panelRef: RefObject<HTMLElement | null>
-  onClose: () => void
-  children: ReactNode
-}) {
-  const { t } = useLocale()
-  // Below lg the panel is a bottom sheet with a fixed height; folding and
-  // the width apply to the desktop column only. The resize handle overhangs
-  // the left border, so the scrolling happens on an inner box.
-  return (
-    <aside
-      ref={panelRef}
-      id={PANEL_ID}
-      aria-label={label}
-      data-collapsed={layout.collapsed || undefined}
-      style={{ '--overview-panel-w': `${layout.width}px` } as CSSProperties}
-      className={`relative z-20 flex max-h-[55%] shrink-0 flex-col border-t border-[var(--color-border)] bg-[var(--color-surface)] shadow-deep lg:max-h-none lg:w-[var(--overview-panel-w)] lg:max-w-[60%] lg:border-l lg:border-t-0 lg:shadow-none ${layout.collapsed ? 'lg:hidden' : ''}`}
-    >
-      <PanelResizeHandle
-        panelRef={panelRef}
-        controls={PANEL_ID}
-        cssVar="--overview-panel-w"
-        edge="left"
-        bounds={RIGHT_RAIL_WIDTH}
-        value={layout.width}
-        onCommit={layout.setWidth}
-        onReset={layout.resetWidth}
-        label={t('agentLinks.resizePanel')}
-        testId="agent-links-panel-resize-handle"
-        showClassName="lg:block"
-      />
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        <div className="mb-2 flex justify-end">
-          <Button variant="ghost" size="icon" onClick={onClose} aria-label={t('agentLinks.closeDetails')}>
-            <X />
-          </Button>
-        </div>
-        {children}
-      </div>
-    </aside>
-  )
-}
-
 function LinkDetails({ link, nameOf, onReverse, onDelete }: {
   link: AgentLink
   nameOf: (id: string) => string
@@ -584,6 +519,7 @@ function AgentDetails({ agent, user, onAdd, links, nameOf, onOpenAgent, onDelete
         {agent.description && <p className="mt-1 text-caption font-medium text-[var(--color-foreground-muted)]">{agent.description}</p>}
       </div>
       <AgentConversationsPanel key={`${user?.id ?? ''}:${agent.id}`} agentId={agent.id} user={user} />
+      {user?.is_admin && <RunHistoryLink agentId={agent.id} />}
       {onAdd && <Button variant="outline" size="sm" onClick={onAdd}><Plus />{t('agentLinks.addLink')}</Button>}
       <p className="flex items-start gap-2 text-caption font-medium text-[var(--color-foreground-muted)]">
         <Network className="mt-0.5 size-4 shrink-0" aria-hidden="true" />

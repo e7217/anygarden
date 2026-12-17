@@ -1,6 +1,6 @@
 import { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { AgentWorkspaceProvider, AGENT_MAP_PATH, AGENT_MEMBERS_PATH } from '@/hooks/useAgentWorkspace'
+import { AgentWorkspaceProvider, AGENT_MAP_PATH, AGENT_MEMBERS_PATH, AGENT_RUNS_PATH } from '@/hooks/useAgentWorkspace'
 import { useAuth } from '@/hooks/useAuth'
 import { RoomsProvider } from '@/hooks/useRooms'
 import { SidebarLayoutProvider } from '@/hooks/useSidebarLayout'
@@ -22,6 +22,7 @@ const FederationPreviewPage = lazy(() => import('@/pages/FederationPreviewPage')
 const TopologyPage = lazy(() => import('@/pages/TopologyPage'))
 const InboxPage = lazy(() => import('@/pages/InboxPage'))
 // #1006 — agent link map shares the xyflow chunk with Topology.
+const AgentRunsPage = lazy(() => import('@/pages/AgentRunsPage'))
 const AgentSettingsPage = lazy(() => import('@/pages/AgentSettingsPage'))
 const AgentLinksPage = lazy(() => import('@/pages/AgentLinksPage'))
 
@@ -115,6 +116,7 @@ export default function App() {
             <Route path="/rooms/:roomId" element={<ProtectedRoute><ChatPage /></ProtectedRoute>} />
             <Route path="/inbox" element={<ProtectedRoute><Suspense fallback={<RouteFallback label={t('common.loading')} />}><InboxPage /></Suspense></ProtectedRoute>} />
             {/* #1006 — any signed-in user may view and edit agent links. */}
+            <Route path={AGENT_RUNS_PATH} element={<AdminRoute><AgentRunsPage /></AdminRoute>} />
             <Route path={AGENT_MEMBERS_PATH} element={<ProtectedRoute><AgentLinksPage /></ProtectedRoute>} />
             <Route path={AGENT_MAP_PATH} element={<ProtectedRoute><AgentLinksPage /></ProtectedRoute>} />
             <Route path="/agents/:agentId/settings" element={<AdminRoute><AgentSettingsPage /></AdminRoute>} />

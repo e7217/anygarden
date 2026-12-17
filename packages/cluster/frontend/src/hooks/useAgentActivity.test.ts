@@ -172,3 +172,17 @@ it('recognizes only supported terminal outcomes and legacy completion', () => {
   }
   expect(hasPendingActivity([started, row('unknown', { event_type: 'handler_finished', request_id: 'request', details: { outcome: 'future_nonterminal' } })])).toBe(true)
 })
+
+it('drops old pages when another run on the same agent opens', async () => {
+  const old = deferred<Response>()
+  fetchMock.mockReturnValueOnce(old.promise).mockResolvedValue(response([
+    row('other', { request_id: 'one' }), row('new', { request_id: 'two' }),
+  ]))
+  const { result, rerender } = renderHook(id => useAgentActivity('a', true, id), { initialProps: 'one' })
+  rerender('two')
+  expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true)
+  expect(fetchMock.mock.calls[1][0]).toContain('request_id=two')
+  await waitFor(() => expect(result.current.logs.map(r => r.id)).toEqual(['new']))
+  await act(async () => old.resolve(response([row('old', { request_id: 'one' })])))
+  expect(result.current.logs.map(r => r.id)).toEqual(['new'])
+})

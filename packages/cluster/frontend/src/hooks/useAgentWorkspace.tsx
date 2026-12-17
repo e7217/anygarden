@@ -5,6 +5,7 @@ import type { LinkSelection } from '@/components/agent-links/AgentLinksCanvas'
 
 export const AGENT_MAP_PATH = '/agents/links'
 export const AGENT_MEMBERS_PATH = '/agents/members'
+export const AGENT_RUNS_PATH = '/agents/runs'
 export const emptyFilters = { query: '', status: '', engine: '' }
 export type MemberFilters = typeof emptyFilters
 interface View {

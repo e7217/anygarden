@@ -13,6 +13,7 @@ import { useAgentConversations } from '@/hooks/useAgentConversations'
 import { useRooms } from '@/hooks/useRooms'
 import type { Agent } from '@/hooks/useAgents'
 import type { AgentActivity, LinkAgent } from '@/lib/agentLinks'
+import { RunHistoryLink } from './RecentRuns'
 import AgentConversationsPanel from './AgentConversationsPanel'
 
 export interface Member {
@@ -440,6 +441,7 @@ export function MemberDetails({
           </Link>
         </Button>
       </section>
+      {user.is_admin && <RunHistoryLink agentId={agent.id} />}
       <ProjectRooms agentId={agent.id} userId={user.id} />
     </div>
   )

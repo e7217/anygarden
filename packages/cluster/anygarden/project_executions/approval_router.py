@@ -20,8 +20,12 @@ from anygarden.db.models import (
     Task,
     TaskResult,
 )
-from anygarden.dependencies import get_current_identity, get_db
-from anygarden.rooms.authorization import Capability, require_capability
+from anygarden.dependencies import get_admin_identity, get_current_identity, get_db
+from anygarden.rooms.authorization import (
+    Capability,
+    accessible_room_ids,
+    require_capability,
+)
 
 router = APIRouter(tags=["project approvals"])
 
@@ -78,6 +82,7 @@ async def list_execution_approvals(
     request: Request,
     identity: Annotated[Identity, Depends(get_current_identity)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    request_id: str | None = None,
 ):
     access = await require_capability(
         db, room_id=room_id, identity=identity, capability=Capability.TASK_READ
@@ -87,7 +92,7 @@ async def list_execution_approvals(
     source_task = aliased(Task)
     source_room = aliased(Room)
     artifact_room = aliased(Room)
-    rows = (await db.execute(
+    stmt = (
         select(ExecutionApproval)
         .join(ProjectExecution, ProjectExecution.id == ExecutionApproval.execution_id)
         .join(Task, and_(Task.id == ExecutionApproval.task_id, Task.execution_id == ProjectExecution.id))
@@ -107,7 +112,17 @@ async def list_execution_approvals(
             artifact_room.project_id == access.room.project_id,
         )
         .order_by(ExecutionApproval.created_at.desc(), ExecutionApproval.id)
-    )).scalars().all()
+    )
+    if request_id is not None:
+        await get_admin_identity(identity)
+        readable = await accessible_room_ids(db, identity=identity, scope="turns.approvals")
+        stmt = stmt.where(
+            (ExecutionApproval.turn_request_id == request_id)
+            | (ExecutionApproval.executing_turn_id == request_id),
+            Room.id.in_(readable), source_room.id.in_(readable),
+            artifact_room.id.in_(readable), ProjectExecution.operating_room_id.in_(readable),
+        )
+    rows = (await db.scalars(stmt)).all()
     can_decide = identity.kind == "user" and not access.is_archived and (
         access.is_global_admin or access.effective_role in {"member", "admin", "owner"}
     )
