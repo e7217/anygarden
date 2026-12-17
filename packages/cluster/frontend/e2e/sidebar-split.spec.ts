@@ -122,11 +122,11 @@ test.describe('sidebar projects/agents split', () => {
     await signIn(page)
     const total = await height(sections(page))
 
-    await page.getByRole('button', { name: 'Agents' }).click()
+    await page.getByRole('button', { name: 'Agent chats', exact: true }).click()
     await expect(handle(page)).toHaveCount(0)
     expect(await height(projects(page))).toBeGreaterThan(total * 0.8)
 
-    await page.getByRole('button', { name: 'Agents' }).click()
+    await page.getByRole('button', { name: 'Agent chats', exact: true }).click()
     await page.getByTestId('sidebar-projects-toggle').click()
     await expect(handle(page)).toHaveCount(0)
     expect(await height(agents(page))).toBeGreaterThan(total * 0.8)

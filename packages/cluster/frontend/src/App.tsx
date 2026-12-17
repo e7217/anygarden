@@ -1,5 +1,6 @@
 import { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { AgentWorkspaceProvider, AGENT_MAP_PATH, AGENT_MEMBERS_PATH } from '@/hooks/useAgentWorkspace'
 import { useAuth } from '@/hooks/useAuth'
 import { RoomsProvider } from '@/hooks/useRooms'
 import { SidebarLayoutProvider } from '@/hooks/useSidebarLayout'
@@ -21,6 +22,7 @@ const FederationPreviewPage = lazy(() => import('@/pages/FederationPreviewPage')
 const TopologyPage = lazy(() => import('@/pages/TopologyPage'))
 const InboxPage = lazy(() => import('@/pages/InboxPage'))
 // #1006 — agent link map shares the xyflow chunk with Topology.
+const AgentSettingsPage = lazy(() => import('@/pages/AgentSettingsPage'))
 const AgentLinksPage = lazy(() => import('@/pages/AgentLinksPage'))
 
 // #651 — admin surfaces are code-split for the same reason as Topology,
@@ -101,6 +103,7 @@ export default function App() {
               left SidebarLayoutProvider; default *closed* so the chat
               canvas wins width until the user opts in. */}
           <RightSidebarLayoutProvider>
+            <AgentWorkspaceProvider>
             <Routes>
             <Route path="/login" element={<LoginPage />} />
             {/* Guest entry + single-room shell. Intentionally NOT
@@ -112,7 +115,9 @@ export default function App() {
             <Route path="/rooms/:roomId" element={<ProtectedRoute><ChatPage /></ProtectedRoute>} />
             <Route path="/inbox" element={<ProtectedRoute><Suspense fallback={<RouteFallback label={t('common.loading')} />}><InboxPage /></Suspense></ProtectedRoute>} />
             {/* #1006 — any signed-in user may view and edit agent links. */}
-            <Route path="/agents/links" element={<ProtectedRoute><AgentLinksPage /></ProtectedRoute>} />
+            <Route path={AGENT_MEMBERS_PATH} element={<ProtectedRoute><AgentLinksPage /></ProtectedRoute>} />
+            <Route path={AGENT_MAP_PATH} element={<ProtectedRoute><AgentLinksPage /></ProtectedRoute>} />
+            <Route path="/agents/:agentId/settings" element={<AdminRoute><AgentSettingsPage /></AdminRoute>} />
             <Route path="/admin/agents" element={<Navigate to="/admin/machines" replace />} />
             <Route path="/admin/machines" element={<AdminRoute><AdminMachinesPage /></AdminRoute>} />
             <Route path="/admin/system" element={<Navigate to="/admin/machines" replace />} />
@@ -140,6 +145,7 @@ export default function App() {
                 /__preview/federation in production) used to render blank. */}
             <Route path="*" element={<NotFoundPage />} />
             </Routes>
+            </AgentWorkspaceProvider>
             {/* #1073 — outside <Routes> so moving between pages keeps it. */}
             <MasterChatSlot />
           </RightSidebarLayoutProvider>

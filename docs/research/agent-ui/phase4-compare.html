@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>에이전트 관계도 비교 · Anygarden</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1640px;padding:clamp(16px,3vw,48px);background:#fff;color:#132724;font:15px/1.6 system-ui,sans-serif;word-break:keep-all}
+header,nav{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+small,a{color:#116d65}h1{font-size:clamp(22px,3vw,30px);letter-spacing:-.05em;margin:0}
+nav{margin:22px 0 0;padding-top:18px;border-top:1px solid #d6e4e1}
+[role=group]{display:flex;gap:4px;background:#eff5f3;padding:4px;border-radius:8px}
+button{font:inherit;font-size:14px;color:inherit;border:0;background:transparent;padding:6px 12px;cursor:pointer;border-radius:5px;min-height:38px}
+button[aria-pressed=true]{background:#106e64;color:white}
+button:focus-visible,a:focus-visible{outline:3px solid #19877c;outline-offset:3px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:20px}
+figure{margin:0;min-width:0}
+figcaption{font-weight:600;margin-bottom:8px}
+img{display:block;width:100%;height:auto;border:1px solid #cdded9;border-radius:8px}
+p{margin:18px 0;color:#405d58}
+footer{margin-top:18px;color:#405d58;font-size:14px}
+@media(max-width:540px){button{min-height:44px;padding:6px 10px}}
+</style>
+<header><div><small>ANYGARDEN　 /　 에이전트</small><h1>관계도 배치 비교</h1></div>
+<div><a href="phase4-mobile.png">모바일</a>　<a href="phase4-dark.png">다크 모드</a></div></header>
+<nav aria-label="비교 조건">
+<div role="group" aria-label="예시 데이터" id="case"><button aria-pressed="true">8명 · 9개 연결</button><button aria-pressed="false">20개 연결</button><button aria-pressed="false">50개 연결</button></div>
+<div role="group" aria-label="배치" id="mode"><button aria-pressed="true">나란히</button><button aria-pressed="false">가로형</button><button aria-pressed="false">방사형</button></div>
+</nav>
+<p aria-live="polite"></p>
+<main>
+<figure><figcaption>가로형</figcaption><a><img width="1440" height="900"></a></figure>
+<figure><figcaption>방사형</figcaption><a><img width="1440" height="900"></a></figure>
+</main>
+<footer>같은 예시 데이터를 제품 화면에서 1440 × 900으로 캡처했습니다. 이미지를 누르면 원본 크기로 볼 수 있습니다.</footer>
+<script>
+const cases = [
+ ['map','radial','개발자에서 프론트엔드를 거쳐 품질 검증으로 이어지는 실행 경로를 따라가 보세요. 코디네이터는 5명에게 직접 질문할 수 있습니다.'],
+ ['many20','radial20','코디네이터 한 명이 20명에게 질문할 수 있습니다. 가로형은 이름을 여러 열에 정렬하고 방사형은 두 겹의 원에 나눠 배치합니다.'],
+ ['many50','radial50','50명이 한곳에 연결되면 방사형에서 전체 규모가 잘 드러납니다. 개별 이름을 읽으려면 확대하거나 가로형으로 전환하세요.']
+]
+const active = id => [...document.querySelectorAll('#'+id+' button')].findIndex(b=>b.ariaPressed==='true')
+function draw(){
+  const row=cases[active('case')], mode=active('mode')
+  document.querySelector('p').textContent=row[2]
+  document.querySelectorAll('figure').forEach((figure,i)=>{
+    figure.hidden=mode!==0 && mode!==i+1
+    const img=figure.querySelector('img')
+    figure.querySelector('a').href=img.src='phase4-'+row[i]+'.png'
+    img.alt=document.querySelector('#case [aria-pressed=true]').textContent+' '+figure.querySelector('figcaption').textContent+' 관계도'
+  })
+}
+document.querySelectorAll('button').forEach(btn=>btn.onclick=()=>{
+  for(const other of btn.parentElement.children)other.ariaPressed=String(other===btn)
+  draw()
+})
+draw()
+</script>
+</html>

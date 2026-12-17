@@ -18,7 +18,7 @@ import {
   PauseCircle, Server, Bot, Square, Play,
   Loader2, ArrowUpCircle, Cable, Package,
 } from 'lucide-react'
-import AgentSettingsDialog from '@/components/AgentSettingsDialog'
+import { requestAgentAction } from '@/lib/agentActions'
 import MachineConnectionDialog from '@/components/MachineConnectionDialog'
 import CreateAgentDialog from '@/components/CreateAgentDialog'
 import EngineSetupHint from '@/components/agent-settings/EngineSetupHint'
@@ -32,7 +32,6 @@ import { useFeedback } from '@/components/feedback/FeedbackProvider'
 import MachineLinksSection from '@/components/MachineLinksSection'
 import MachinePairingSection from '@/components/MachinePairingSection'
 import ServerVersionPanel from '@/components/ServerVersionPanel'
-import type { Agent } from '@/hooks/useAgents'
 
 // ── Types ──────────────────────────────────────────────────────────
 
@@ -126,10 +125,7 @@ export default function AdminMachines() {
   const {
     createAgent, fetchEngineCatalog, agents, startAgent, stopAgent,
     pendingIds,
-    deleteAgent, updateAgent, fetchAgentFiles, upsertAgentFile, deleteAgentFile,
-    fetchAttachedSkills, fetchSkillPreview,
-    availableEngines, changeAgentEngine, changeAgentMachine,
-    fetchInstructionRevisions, restoreInstructionRevision,
+    updateAgent, availableEngines,
   } = useAgents()
   const { projects, rooms: roomsByProject, fetchAgentDMs, status: roomsStatus, refetch: refetchRooms } = useRooms()
 
@@ -277,46 +273,6 @@ export default function AdminMachines() {
         .map(item => item.info),
     [engineMetadataById, machineEngines],
   )
-
-  // #158 — collapsed into a single AgentSettingsDialog. The
-  // machine-detail agent list carries a stripped-down shape
-  // (MachineAgent) that misses fields the dialog needs (agents_md,
-  // model, restart_policy, etc.), so we look up the full record from
-  // the cluster-wide ``agents`` list when opening settings.
-  //
-  // #281 — keep only the agent ID and derive the Agent object from
-  // the live ``agents`` list every render. The earlier
-  // ``useState<Agent | null>`` snapshot left the dialog showing stale
-  // model/reasoning/collaboration values after an in-dialog edit
-  // (the edit triggers ``updateAgent → fetchAgents`` which refreshes
-  // the list, but a snapshot doesn't track that). See
-  // AgentSettingsDialog.test.tsx — "parent state pattern (#281)".
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const [settingsAgentId, setSettingsAgentId] = useState<string | null>(null)
-  const settingsAgent = useMemo<Agent | null>(
-    () =>
-      settingsAgentId
-        ? agents.find(a => a.id === settingsAgentId) ?? null
-        : null,
-    [agents, settingsAgentId],
-  )
-
-  const handleOpenSettings = (agentId: string) => {
-    if (!agents.some(a => a.id === agentId)) return
-    setSettingsAgentId(agentId)
-    setSettingsOpen(true)
-  }
-
-  const handleDeleteAgent = async (agentId: string): Promise<boolean> => {
-    if (!await confirmAction({ title: t('admin.machines.deleteAgentTitle'), description: t('admin.machines.confirmDeleteAgent'), destructive: true })) return false
-    await deleteAgent(agentId)
-    // Delete cascades the DM room (see PR #12) — refresh both the
-    // per-machine detail and the sidebar DM list so the ghost entry
-    // doesn't linger until a manual reload.
-    if (selectedId && selectedId !== UNPLACED) fetchDetail(selectedId)
-    fetchAgentDMs()
-    return true
-  }
 
   // #148 Part 2 — flip the agent-side ambient opt-out. We read the
   // current value off the MachineAgent row the menu renders, flip
@@ -534,8 +490,7 @@ export default function AdminMachines() {
                       <Play className="h-3.5 w-3.5 text-[var(--color-success)]" />
                     </Button>
                     <AgentSettingsMenu
-                      onOpenSettings={() => handleOpenSettings(agent.id)}
-                      onDelete={() => handleDeleteAgent(agent.id)}
+                      onOpenSettings={() => requestAgentAction(agent.id, 'settings')}
                       contextWindowOptOut={
                         agents.find(a => a.id === agent.id)
                           ?.context_window_opt_out ?? false
@@ -721,8 +676,7 @@ export default function AdminMachines() {
                           )
                         })()}
                         <AgentSettingsMenu
-                          onOpenSettings={() => handleOpenSettings(agent.id)}
-                          onDelete={() => handleDeleteAgent(agent.id)}
+                          onOpenSettings={() => requestAgentAction(agent.id, 'settings')}
                           contextWindowOptOut={
                             agent.context_window_opt_out ?? false
                           }
@@ -1022,60 +976,8 @@ export default function AdminMachines() {
         onCreated={created => {
           if (selectedId && selectedId !== UNPLACED) void fetchDetail(selectedId)
           fetchAgentDMs()
-          setSettingsAgentId(created.id)
-          setSettingsOpen(true)
+          requestAgentAction(created.id, 'settings')
         }}
-      />
-
-      {/* #158 — unified per-agent settings dialog replaces the four
-          separate dialogs (rooms / edit / history / avatar). */}
-      <AgentSettingsDialog
-        agent={settingsAgent}
-        open={settingsOpen}
-        onOpenChange={open => {
-          setSettingsOpen(open)
-          // #281 — drop the tracked ID on close so an externally-
-          // deleted agent doesn't leave the dialog re-opening into a
-          // ``null`` derived prop on the next admin click.
-          if (!open) setSettingsAgentId(null)
-        }}
-        fetchAgentFiles={fetchAgentFiles}
-        updateAgent={updateAgent}
-        upsertAgentFile={upsertAgentFile}
-        deleteAgentFile={deleteAgentFile}
-        fetchAttachedSkills={fetchAttachedSkills}
-        fetchSkillPreview={fetchSkillPreview}
-        fetchEngineCatalog={fetchEngineCatalog}
-        changeAgentEngine={changeAgentEngine}
-        availableEngines={availableEngines.map(e => e.engine)}
-        changeAgentMachine={async (id, machineId, options) => {
-          const updated = await changeAgentMachine(id, machineId, options)
-          if (selectedId) void fetchDetail(selectedId)
-          return updated
-        }}
-        startAgent={startAgent}
-        fetchInstructionRevisions={fetchInstructionRevisions}
-        restoreInstructionRevision={restoreInstructionRevision}
-        onDelete={
-          settingsAgent
-            ? async () => {
-                if (await handleDeleteAgent(settingsAgent.id)) {
-                  setSettingsOpen(false)
-                  setSettingsAgentId(null)
-                }
-              }
-            : undefined
-        }
-        contextWindowOptOut={settingsAgent?.context_window_opt_out ?? false}
-        onToggleContextWindowOptOut={
-          settingsAgent
-            ? () =>
-                handleToggleContextWindowOptOut(
-                  settingsAgent.id,
-                  settingsAgent.context_window_opt_out ?? false,
-                )
-            : undefined
-        }
       />
     </div>
   )

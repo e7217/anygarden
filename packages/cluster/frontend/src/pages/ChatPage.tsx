@@ -23,12 +23,13 @@ import SearchDialog from '@/components/SearchDialog'
 import RightContextRail from '@/components/RightContextRail'
 import ThreadPanel, { type ThreadWorker } from '@/components/ThreadPanel'
 import { useOpenTurns } from '@/hooks/useOpenTurns'
+import type { PeerBranch } from '@/lib/peerChains'
 import { usePeerChains } from '@/hooks/usePeerChains'
 import { ACTIVE_TURNS_INVALIDATE_EVENT } from '@/hooks/useActiveTurns'
 import { activeTurnByParticipant, threadTurnIds } from '@/lib/openTurns'
 import { workLabel } from '@/lib/typingStage'
 import { indexThreads, canHostThread } from '@/lib/threads'
-import { clearDraft, threadDraftKey } from '@/lib/composerDrafts'
+import { clearDraft, clearRoomDrafts, threadDraftKey } from '@/lib/composerDrafts'
 import { useElementHeightVar } from '@/hooks/useElementHeightVar'
 import WorkspaceAttachmentBanner from '@/components/WorkspaceAttachmentBanner'
 import RightRailToggle from '@/components/right-rail/RightRailToggle'
@@ -58,6 +59,17 @@ export default function ChatPage() {
   const { t } = useLocale()
   const currentRoom = Object.values(rooms).flat().find(room => room.id === roomId)
     ?? agentDMs.find(room => room.id === roomId)
+  const navigate = useNavigate()
+  // An already-open conversation may disappear on a sidebar refresh.
+  // A direct link can precede the first list response, so require prior access.
+  const listedDM = useRef<string | null>(null)
+  useEffect(() => {
+    if (roomId && listedDM.current === roomId && !currentRoom?.is_dm) {
+      navigate('/', { replace: true })
+    }
+    listedDM.current = currentRoom?.is_dm ? currentRoom.id : null
+  }, [roomId, currentRoom, navigate])
+
   if (currentRoom?.shared_channel) {
     return <SharedRoomConversation key={`${currentRoom.id}:${currentRoom.shared_channel.authority_node_id}:${currentRoom.shared_channel.channel_id}`} currentRoom={currentRoom} channel={currentRoom.shared_channel} />
   }
@@ -115,7 +127,9 @@ function LocalChatPage() {
   useEffect(() => {
     window.dispatchEvent(new Event(ACTIVE_TURNS_INVALIDATE_EVENT))
   }, [selectedRoom, typingKey])
-  const [threadRootId, setThreadRootId] = useState<string | null>(null)
+  const [thread, setThread] = useState<{ rootId: string; branch: PeerBranch | null } | null>(null)
+  const threadRootId = thread?.rootId ?? null
+  const branchTrigger = useRef<HTMLElement | null>(null)
   // An orphaned reply is in ``roots`` so it stays visible, but it can
   // never host a thread — the server rejects a thread rooted at a reply.
   // ChatArea already hides the affordance; this second guard keeps the
@@ -137,33 +151,38 @@ function LocalChatPage() {
   const closeThread = useCallback(() => {
     const id = threadRootId
     dismissedFocusLocationRef.current = location.key
-    setThreadRootId(null)
+    setThread(null)
     if (focusMessageId) {
       const nextSearch = new URLSearchParams(searchParams)
       nextSearch.delete('message')
       navigate({ pathname: location.pathname, search: nextSearch.toString() }, { replace: true })
     }
     if (!id) return
-    clearDraft(threadDraftKey(id))
+    if (selectedRoom) clearDraft(threadDraftKey(selectedRoom, id))
     // Rendered by ChatArea, so query rather than thread a ref through
     // the timeline for a control that may not exist after a reflow.
+    const opener = branchTrigger.current
+    branchTrigger.current = null
     requestAnimationFrame(() => {
       const trigger = document.querySelector<HTMLElement>(
         `[data-thread-trigger="${id}"]`,
       )
-      trigger?.focus()
+      const target = opener?.isConnected && opener.closest('[data-message-id]')?.getAttribute('data-message-id') === id
+        ? opener : trigger
+      target?.focus({ preventScroll: true })
     })
-  }, [threadRootId, focusMessageId, searchParams, navigate, location.pathname, location.key])
+  }, [threadRootId, selectedRoom, focusMessageId, searchParams, navigate, location.pathname, location.key])
 
   // Close the panel when the room changes, and when the open root
   // leaves the loaded window (history is capped, so a long-lived
   // session can scroll it out). Without the second guard the panel
   // would stay mounted with nothing to show.
   useEffect(() => {
-    setThreadRootId(null)
+    setThread(null)
+    branchTrigger.current = null
   }, [selectedRoom])
   useEffect(() => {
-    if (threadRootId && !threadRoot) setThreadRootId(null)
+    if (threadRootId && !threadRoot) setThread(null)
   }, [threadRootId, threadRoot])
   const focusedElementRef = useRef<HTMLElement | null>(null)
   useEffect(() => {
@@ -182,7 +201,7 @@ function LocalChatPage() {
     if (!target) return
     const rootId = target.parent_message_id ? target.root_message_id ?? target.parent_message_id : null
     if (rootId && canHostThread(threadIndex, rootId) && threadRootId !== rootId) {
-      setThreadRootId(rootId)
+      setThread({ rootId, branch: null })
       return
     }
     const frame = requestAnimationFrame(() => {
@@ -551,6 +570,7 @@ function LocalChatPage() {
     const onDeleted = (e: Event) => {
       const detail = (e as CustomEvent).detail as { room_id?: string } | undefined
       if (detail?.room_id && detail.room_id === selectedRoom) {
+        clearRoomDrafts(detail.room_id)
         navigate('/')
       }
     }
@@ -790,17 +810,17 @@ function LocalChatPage() {
               onCancelPeerChain={cancelPeerChain}
               threadIndex={threadIndex}
               activeThreadRootId={threadRootId}
-              // Re-clicking the open thread's trigger is a close like any
-              // other, so it routes through ``closeThread`` — clearing the
-              // draft and restoring focus. Setting the id to null here
-              // directly would leave a discarded draft to resurface on
-              // reopen, contradicting the contract stated in the PR.
-              onOpenThread={id => {
-                if (threadRootId === id) closeThread()
-                else setThreadRootId(id)
+              selectedBranch={thread?.branch}
+              onOpenThread={(id, branch) => {
+                // Return to all replies before treating a second click as a close.
+                if (!branch && id === threadRootId && !thread?.branch) return closeThread()
+                branchTrigger.current = branch && document.activeElement instanceof HTMLElement
+                  ? document.activeElement.closest('[data-question-id] button') : null
+                setThread({ rootId: id, branch: branch ?? null })
               }}
             />
             <MessageInput
+              key={`composer-${selectedRoom}`}
               onSend={send}
               onTyping={sendTyping}
               disabled={!connected}
@@ -945,6 +965,8 @@ function LocalChatPage() {
         <ThreadPanel
           focusedMessageId={focusMessageId}
           root={threadRoot}
+          selectedBranch={thread?.branch ?? null}
+          onBranchChange={branch => setThread({ rootId: threadRoot.id, branch })}
           replies={threadIndex.repliesByRoot.get(threadRoot.id) ?? []}
           participants={participants}
           myParticipantId={myParticipantId}

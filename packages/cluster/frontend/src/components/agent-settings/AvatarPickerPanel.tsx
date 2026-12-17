@@ -2,7 +2,7 @@
  * AvatarPickerPanel — extracted from AvatarPickerDialog (#158).
  *
  * Same picker UI (emoji / lucide / reset tabs, live preview) rendered
- * inline inside AgentSettingsDialog's Overview section. The outer
+ * inline inside AgentSettingsPage's Overview section. The outer
  * Dialog wrapper is gone; Save success or Cancel fires ``onDone`` so
  * the parent can collapse the inline picker.
  *

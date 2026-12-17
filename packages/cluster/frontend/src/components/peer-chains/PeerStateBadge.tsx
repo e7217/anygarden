@@ -10,7 +10,7 @@ interface StateLook {
   /** Semantic token for icon and text; never the only signal. */
   tone: string
   label: MessageKey
-  /** A busy signal — spins, slowed (not stopped) under reduced motion. */
+  /** A busy signal — stationary under reduced motion. */
   busy?: boolean
 }
 
@@ -40,7 +40,7 @@ export default function PeerStateBadge({ state, title }: { state: AnyState; titl
       title={title ?? undefined}
       data-state={state}
     >
-      <Icon aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 ${look.busy ? 'animate-spin' : ''}`} />
+      <Icon aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 ${look.busy ? 'motion-safe:animate-spin' : ''}`} />
       {t(look.label)}
     </span>
   )

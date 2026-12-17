@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { X, MessagesSquare } from 'lucide-react'
 import { ScrollArea, scrollToEnd } from '@/components/ui/scroll-area'
 import MessageBubble from '@/components/MessageBubble'
@@ -23,6 +23,7 @@ import {
   chainsForThread,
   messagePlacements,
   primaryChain,
+  type PeerBranch,
   type PeerChain,
 } from '@/lib/peerChains'
 
@@ -61,6 +62,8 @@ interface ThreadPanelProps {
   onCancelTurns?: (requestIds: string[]) => Promise<boolean>
   /** #1006 — the room's agent question chains; the ones rooted at this
    *  thread show a call tree above it and label their messages. */
+  selectedBranch: PeerBranch | null
+  onBranchChange: (branch: PeerBranch | null) => void
   peerChains?: PeerChain[]
   /** Stops a chain; omitted when the viewer may not stop agents. */
   onCancelPeerChain?: (chainId: string) => Promise<boolean>
@@ -95,6 +98,8 @@ export default function ThreadPanel({
   onClose,
   workers = [],
   onCancelTurns,
+  selectedBranch,
+  onBranchChange,
   peerChains = [],
   onCancelPeerChain,
 }: ThreadPanelProps) {
@@ -106,23 +111,26 @@ export default function ThreadPanel({
 
   // #1006 — question chains asked under this thread's root.
   const threadChains = useMemo(() => chainsForThread(peerChains, root.id), [peerChains, root.id])
-  const chain = primaryChain(threadChains)
+  // A different chain may become primary while the reader is inspecting a branch.
+  const chain = selectedBranch
+    ? threadChains.find(item => item.id === selectedBranch.chainId)
+    : primaryChain(threadChains)
   const chainTree = useMemo(() => (chain ? buildChainTree(chain) : null), [chain])
   const placements = useMemo(() => messagePlacements(threadChains), [threadChains])
-  // The branch filter belongs to one thread; switching threads drops it.
-  const [branch, setBranch] = useState<{ rootId: string; nodeId: string } | null>(null)
-  const branchEntry = branch?.rootId === root.id ? chainTree?.byId.get(branch.nodeId) ?? null : null
+  const branchEntry = selectedBranch ? chainTree?.byId.get(selectedBranch.nodeId) : null
   const branchIds = useMemo(
-    () => (branchEntry && chainTree ? branchMessageIds(chainTree, branchEntry.node.id) : null),
-    [branchEntry, chainTree],
+    () => (selectedBranch && chainTree ? branchMessageIds(chainTree, selectedBranch.nodeId) : null),
+    [selectedBranch, chainTree],
   )
-  const shownReplies = branchIds ? replies.filter(msg => branchIds.has(msg.id)) : replies
-  const selectBranch = (nodeId: string | null) => setBranch(nodeId ? { rootId: root.id, nodeId } : null)
+  // A missing selection must never silently turn into an unfiltered conversation.
+  const shownReplies = selectedBranch ? replies.filter(msg => branchIds?.has(msg.id)) : replies
+  const selectBranch = (nodeId: string | null) =>
+    onBranchChange(nodeId && chain ? { chainId: chain.id, nodeId } : null)
 
   // ESC closes the panel, matching the rail's drawer behaviour.
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape' && !e.isComposing && !e.defaultPrevented) onClose()
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
@@ -133,7 +141,7 @@ export default function ThreadPanel({
   useEffect(() => {
     if (focusedMessageId) return
     scrollToEnd(bottomRef.current)
-  }, [replies.length, workers.length, focusedMessageId])
+  }, [root.id, selectedBranch?.chainId, selectedBranch?.nodeId, shownReplies.length, focusedMessageId])
 
   return (
     <>
@@ -189,7 +197,7 @@ export default function ThreadPanel({
         </div>
 
         <ScrollArea className="min-w-0 flex-1">
-          <div className="flex flex-col gap-4 px-6 py-4">
+          <div className={chain ? "flex flex-col gap-3 p-4" : "flex flex-col gap-4 px-6 py-4"}>
             {chain && (
               <PeerChainTree
                 key={chain.id}
@@ -208,7 +216,7 @@ export default function ThreadPanel({
               />
             </div>
 
-            <div className="flex items-center gap-3" aria-hidden="true">
+            {!selectedBranch && <div className="flex items-center gap-3" aria-hidden="true">
               <span className="h-px flex-1 bg-[var(--color-border)]" />
               <span className="text-badge font-semibold text-[var(--color-foreground-subtle)]">
                 {replies.length === 0
@@ -216,15 +224,17 @@ export default function ThreadPanel({
                   : t(replies.length === 1 ? 'chat.replyCountOne' : 'chat.replyCount', { count: replies.length })}
               </span>
               <span className="h-px flex-1 bg-[var(--color-border)]" />
-            </div>
+            </div>}
 
-            {branchEntry && (
+            {selectedBranch && (
               <div
                 data-testid="peer-branch-filter"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] bg-[var(--color-surface-selected)] px-3 py-1"
+                className="flex items-center justify-between gap-1 rounded-[var(--radius-md)] bg-[var(--color-surface-selected)] ps-3 pe-1 py-1"
               >
-                <p className="min-w-0 text-caption font-medium text-[var(--color-foreground)]">
-                  {t('peerChains.tree.filtering', { label: rowLabel(branchEntry) })}
+                <p className="min-w-0 text-badge font-medium [overflow-wrap:anywhere] text-[var(--color-foreground)]">
+                  {branchEntry
+                    ? t('peerChains.tree.filtering', { label: rowLabel(branchEntry) })
+                    : t('peerChains.summary.missing')}
                 </p>
                 <Button type="button" variant="ghost" size="sm" onClick={() => selectBranch(null)}>
                   <span className="text-caption font-medium">{t('peerChains.tree.showAll')}</span>
@@ -251,7 +261,7 @@ export default function ThreadPanel({
                 </div>
               )
             })}
-            {workers.length > 0 && (
+            {!selectedBranch && workers.length > 0 && (
               <ul className="flex flex-col gap-1" data-testid="thread-workers">
                 {workers.map(worker => (
                   <li key={worker.participantId} className="flex min-h-[var(--control-icon-size)] items-center gap-2">
@@ -291,7 +301,8 @@ export default function ThreadPanel({
             roomId={roomId}
             placeholder={t('chat.replyPlaceholder')}
             autoFocus
-            draftKey={threadDraftKey(root.id)}
+            key={root.id}
+            draftKey={threadDraftKey(roomId, root.id)}
           />
         </div>
       </aside>

@@ -10,7 +10,7 @@ import { useFeedback } from '@/components/feedback/FeedbackProvider'
 
 interface GoalsPanelProps {
   agentId: string | null
-  /** #312 — display name surfaced from AgentSettingsDialog so the
+  /** #312 — display name surfaced from AgentSettingsPage so the
    *  GoalForm picker can render a proper label. The dialog is
    *  always single-agent so the picker has exactly one option. */
   agentName?: string
@@ -31,7 +31,7 @@ function statusDot(status: Goal['status']): string {
 }
 
 /**
- * AgentSettingsDialog Goals section (#302).
+ * AgentSettingsPage Goals section (#302).
  *
  * Cross-room view of every responsibility this agent owns. Sits
  * above the Tasks section since "what is this agent committed to

@@ -10,6 +10,7 @@ import {
   messagePlacements,
   placementLabel,
   primaryChain,
+  questionProgress,
 } from './peerChains'
 import { node, sampleChain } from './peerChains.fixtures'
 
@@ -136,5 +137,16 @@ describe('currentActivity', () => {
     const finishing = sampleChain()
     finishing.nodes = finishing.nodes.map(entry => ({ ...entry, state: 'completed' }))
     expect(currentActivity(finishing)).toEqual({ kind: 'finishing', name: 'A' })
+  })
+})
+
+describe('questionProgress', () => {
+  it('counts distinct requests to the same agent and keeps unsuccessful outcomes separate', () => {
+    const first = node({ id: '1', target_name: 'QA' })
+    const nodes = [first, first, node({ id: '2', target_name: 'QA', state: 'failed' }),
+      node({ id: '3', state: 'timeout' }), node({ id: '4', state: 'cancelled' })]
+    expect(questionProgress([sampleChain({ nodes })])).toEqual({
+      total: 4, completed: 1, failed: 1, timeout: 1, cancelled: 1,
+    })
   })
 })

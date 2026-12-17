@@ -15,8 +15,8 @@
 const drafts = new Map<string, string>()
 
 /** Stable key for a thread's composer, shared by both layouts. */
-export function threadDraftKey(rootMessageId: string): string {
-  return `thread:${rootMessageId}`
+export function threadDraftKey(roomId: string, rootMessageId: string): string {
+  return `thread:${roomId}:${rootMessageId}`
 }
 
 export function readDraft(key: string | undefined): string {
@@ -35,7 +35,12 @@ export function clearDraft(key: string | undefined): void {
   drafts.delete(key)
 }
 
-/** Test seam — drafts are module state that would otherwise leak between cases. */
+export function clearRoomDrafts(roomId: string): void {
+  const prefix = threadDraftKey(roomId, '')
+  for (const key of drafts.keys()) if (key.startsWith(prefix)) drafts.delete(key)
+}
+
+/** Drafts must not cross account boundaries. */
 export function resetDrafts(): void {
   drafts.clear()
 }

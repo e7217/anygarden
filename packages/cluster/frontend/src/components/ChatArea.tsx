@@ -22,7 +22,7 @@ import { isHiddenSystemMessage } from '@/lib/systemMessages'
 import { alignsRight } from '@/lib/messageLayout'
 import { useLocale } from '@/i18n/LocaleProvider'
 import PeerChainProgressCard from '@/components/peer-chains/PeerChainProgressCard'
-import { activeChainsForMessage, chainAnchorId, type PeerChain } from '@/lib/peerChains'
+import { chainAnchorId, type PeerBranch, type PeerChain } from '@/lib/peerChains'
 
 interface ChatAreaProps {
   messages: ChatMessage[]
@@ -49,7 +49,8 @@ interface ChatAreaProps {
   threadIndex?: ThreadIndex
   /** Root id of the thread currently open in the side panel. */
   activeThreadRootId?: string | null
-  onOpenThread?: (rootMessageId: string) => void
+  selectedBranch?: PeerBranch | null
+  onOpenThread?: (rootMessageId: string, branch?: PeerBranch) => void
   /** ENG-09 — show a stop control beside working agents. Off for guests,
    *  whom the cancel endpoint rejects. */
   canCancelTurns?: boolean
@@ -95,6 +96,7 @@ export default function ChatArea({
   typingSince = {},
   threadIndex,
   activeThreadRootId,
+  selectedBranch,
   onOpenThread,
   canCancelTurns = true,
   openTurns = [],
@@ -260,14 +262,15 @@ export default function ChatArea({
     ),
     [threadIndex, onOpenThread, timeline],
   )
-  // #1006 — running chains grouped by the message they hang off, once per
+  // #1006 — active and past chains grouped by the message they hang off, once per
   // change instead of a scan of every chain for every row on each render.
   const chainsByMessage = useMemo(() => {
     const byMessage = new Map<string, PeerChain[]>()
     for (const chain of peerChains) {
-      if (chain.state !== 'active') continue
+      if (!chain.nodes.length) continue
       const anchor = chainAnchorId(chain)
-      if (!byMessage.has(anchor)) byMessage.set(anchor, activeChainsForMessage(peerChains, anchor))
+      if (!byMessage.has(anchor)) byMessage.set(anchor, [])
+      byMessage.get(anchor)!.push(chain)
     }
     return byMessage
   }, [peerChains])
@@ -298,8 +301,14 @@ export default function ChatArea({
   const typingAgentIds = (cancellable ? mainTypingIds : [])
     .filter(pid => participants[pid]?.kind === 'agent')
 
+  // A reader inspecting an older request should not be pulled to the
+  // latest answer when a branch or its parent finishes.
+  const followLatest = useRef(true)
   useEffect(() => {
-    if (focusedMessageId) return
+    followLatest.current = true
+  }, [currentRoomId])
+  useEffect(() => {
+    if (focusedMessageId || !followLatest.current) return
     scrollToEnd(bottomRef.current)
   }, [messages, typingNames.length, focusedMessageId])
 
@@ -362,7 +371,16 @@ export default function ChatArea({
         onDismiss={handleDismiss}
         onScrollTo={handleScrollTo}
       />
-      <ScrollArea className="flex-1 bg-[var(--color-surface)]" ref={scrollRootRef}>
+      <ScrollArea
+        className="flex-1 bg-[var(--color-surface)]"
+        ref={scrollRootRef}
+        onScrollCapture={event => {
+          const viewport = getViewport()
+          if (viewport && event.target === viewport) {
+            followLatest.current = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop < 24
+          }
+        }}
+      >
         <div data-testid="chat-column" className="chat-column flex flex-col gap-5 py-4">
           {/* With a thread index, only top-level messages appear here —
               replies live in the panel. ``roots`` preserves stream order
@@ -396,6 +414,7 @@ export default function ChatArea({
                     participants={participants}
                     isMine={alignsRight(msg, msg.participant_id === myParticipantId)}
                     active={activeThreadRootId === msg.id}
+                    selectedBranch={activeThreadRootId === msg.id ? selectedBranch : null}
                     onOpen={onOpenThread}
                     workingNames={threadTypingIds.get(msg.id)?.map(nameOf)}
                     workingSince={threadSince(msg.id)}
@@ -407,7 +426,7 @@ export default function ChatArea({
                 )}
                 {/* #1013 — the reply row above carries a chain's progress;
                     the card is only for a message that has no such row. */}
-                {!hostsThread && chains.map(chain => (
+                {!hostsThread && chains.filter(chain => chain.state === 'active').map(chain => (
                   <PeerChainProgressCard
                     key={chain.id}
                     chain={chain}

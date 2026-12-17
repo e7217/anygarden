@@ -2,11 +2,33 @@
 
 A link `A → B` lets A ask B for help from any room. Agents choose whether help is useful from the current task and each peer's public description. Edit that description in the agent's settings; relationships do not carry conditions or instructions. A reply returns to the requesting agent without a reverse link.
 
-Open **Overview** at the top of the sidebar. When there are two or more agents, it is also the home screen: `/` without a room opens it, including after a room is archived or deleted. With fewer agents, home keeps the welcome screen. Hover, select or keyboard-focus an agent to reveal the small hollow connection point on its right. Drag from that point onto another agent, or use **Add link** to choose the two agents. On touch screens, tap the agent to select it; **Add link** also remains available without dragging. Select a link to delete it or add the reverse relationship. Each agent is a circle with its engine's logo, and its name sits under it on up to two lines. The circle grows 5% for each agent it links to, with no cap. Links have no arrowheads: a link leaves the asking agent's right point and enters the answering agent's left point, so the side it meets shows its direction. Selecting an agent highlights related paths while keeping all names readable. In its details, select a linked agent's name to open that agent and bring it into view, or use the button at the end of its row to delete that link. Cycles may be configured, but a running question cannot call an ancestor again.
+Open **Agents → Members** to search by name or filter by status and engine. Select a member to see their previous chats and the project rooms they participate in. Both lists only show rooms you can open. Administrators can also search by model or machine and open the selected agent’s settings. Use **Show on map** to find that agent on the map. When you return from a chat with your browser’s Back button, the member list restores your search, filters, selection and scroll position.
+
+Open **Agents → Map** at the top of the sidebar. When there are two or more agents, it is also the home screen: `/` without a room opens it, including after a room is archived or deleted. With fewer agents, home keeps the welcome screen. Hover, select or keyboard-focus an agent to reveal the small hollow connection point on its right. Drag from that point onto another agent, or use **Add link** to choose the two agents. On touch screens, tap the agent to select it; **Add link** also remains available without dragging. Select a link to delete it or add the reverse relationship. Each agent is a circle with its engine's logo, and its name sits under it on up to two lines. A circle grows from 40px to at most 72px as the number of agents it can ask directly increases. In the left-to-right layout a link leaves the asking agent's right point and enters the answering agent's left point.
+
+The map opens in **Radial** mode by default. Each group is arranged around the agent that can ask the most peers directly. Select an agent to see the direction of its highlighted paths. Running links also show direction. Turn off **Radial** for the left-to-right map. The browser remembers the last layout, manual positions and zoom for each user. Rearranging affects only the current view.
+
+Selecting an agent highlights related paths. Zoom in to read names on crowded maps. In its details, select a linked agent's name to open that agent and bring it into view, or use the button at the end of its row to delete that link. Cycles may be configured, but a running question cannot call an ancestor again.
 
 Select an agent to see its description, accessible previous conversations and connections. Open a conversation by title to continue in that room. Administrators can explicitly start a new conversation. Other users can open conversations they already have access to. Conversation history is stored by DM room, not by the engine's internal session ID. The map remembers each user's layout and viewport in that browser.
 
-## Overview (#1023)
+## Edit an agent
+
+Administrators can open **Settings** from a member, the map, an agent conversation, the sender menu or Machines. Creating an agent opens the same page. Use the return button in the header to go back. Members restores the search, filters, selected agent, list position and keyboard focus. A direct visit to `/agents/:agentId/settings` returns to Members.
+
+The left menu becomes a section picker on smaller screens. Name and description changes save when the field loses focus. Permission changes save on selection. **Instructions** has its own **Save** button. Drafts stay in memory for each agent when you leave and return within the same tab. Save before closing or reloading. If the server copy changes, copy your draft before discarding changes and reloading the latest version. Offline machine instructions are read-only.
+
+To delete an agent, open **Manage agent**, choose **Delete agent** and confirm the name in the prompt.
+
+## Follow a request in chat
+
+When an agent asks for help, the original message shows a reply count and a collaboration summary. Select the reply count to read the whole thread. Expand the summary to see each question, who received it and its status. Indented questions came from the agent above them. Select a question to follow that branch in the thread, then choose **Show all** to return to the complete conversation.
+
+The count tracks answered questions. Failed, stopped and timed-out questions have their own labels. The initiating agent may still be writing the final reply after every question has an answer. Once the chain ends, the summary folds. You can reopen it. A thread you opened stays on its selected branch and keeps your draft. Closing the thread discards its draft and restores the previous context panel.
+
+**Stop** beside the summary applies to every active question and open turn in that thread, including branches hidden by a filter. Confirming keeps existing replies and leaves other threads alone.
+
+## Map activity (#1023)
 
 The map shows what is happening now, limited to rooms the person can open:
 

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { dropAgentDrafts, setDraftOwner } from '@/lib/agentDrafts'
 import { apiFetch } from '@/lib/api';
 
 // #851 — where an agent runs. ``is_local`` is true for this node's own
@@ -166,6 +167,7 @@ const TRANSITIONAL_POLL_MS = 1500;
 
 export function useAgents() {
   const [agents, setAgents] = useState<Agent[]>([]);
+  const [listStatus, setListStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const mutationRevision = useRef(0);
   const listRequest = useRef(0);
   // Tracks agent ids whose start/stop mutation is still awaiting the
@@ -179,10 +181,25 @@ export function useAgents() {
   const fetchAgents = useCallback(async () => {
     const revision = mutationRevision.current;
     const request = ++listRequest.current;
-    const resp = await apiFetch('/api/v1/agents');
-    if (resp.ok) {
+    const current = () => revision === mutationRevision.current && request === listRequest.current;
+    try {
+      const resp = await apiFetch('/api/v1/agents');
+      if (!resp.ok) {
+        if (current()) {
+          if (resp.status === 401 || resp.status === 403) { setDraftOwner(null); setAgents([]); }
+          setListStatus('error');
+        }
+        return;
+      }
       const rows: Agent[] = await resp.json();
-      if (revision === mutationRevision.current && request === listRequest.current) setAgents(rows);
+      if (current()) {
+        if (!Array.isArray(rows)) { setListStatus('error'); return; }
+        setAgents(rows);
+        setListStatus('ready');
+      }
+    } catch (error) {
+      if (current()) setListStatus('error');
+      throw error;
     }
   }, []);
 
@@ -220,7 +237,10 @@ export function useAgents() {
   }, [fetchAgents]);
 
   const deleteAgent = useCallback(async (id: string) => {
-    await apiFetch(`/api/v1/agents/${id}`, { method: 'DELETE' });
+    const resp = await apiFetch(`/api/v1/agents/${id}`, { method: 'DELETE' });
+    if (!resp.ok) throw new Error('Failed to delete agent');
+    mutationRevision.current += 1;
+    dropAgentDrafts(id);
     // Remove from local state immediately
     setAgents(prev => prev.filter(a => a.id !== id));
   }, []);
@@ -532,6 +552,7 @@ export function useAgents() {
 
   return {
     agents,
+    listStatus,
     pendingIds,
     availableEngines,
     fetchAvailableEngines,

@@ -171,6 +171,37 @@ class TestRoomCRUD:
             assert "general" in names
 
     @pytest.mark.asyncio
+    async def test_agent_membership_only_narrows_readable_project_rooms(self, room_env):
+        app = room_env["app"]
+        project_id = room_env["project"].id
+        user_id = room_env["user"].id
+        async with app.state.session_factory() as db:
+            agent = Agent(name="qa", engine="codex")
+            hidden = Room(project_id=project_id, name="private")
+            unrelated = Room(project_id=project_id, name="other")
+            dm = Room(project_id=project_id, name="DM", is_dm=True)
+            db.add_all([agent, hidden, unrelated, dm])
+            await db.flush()
+            agent_id = agent.id
+            for room in [hidden, dm, room_env["room"]]:
+                db.add(Participant(room_id=room.id, agent_id=agent_id))
+            for room in [unrelated, dm]:
+                db.add(Participant(room_id=room.id, user_id=user_id))
+            await db.commit()
+
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test",
+            headers={"Authorization": f"Bearer {room_env['token']}"},
+        ) as client:
+            response = await client.get("/api/v1/rooms", params={"participant_agent_id": agent_id})
+            assert response.status_code == 200
+            assert [r["name"] for r in response.json()] == ["general"]
+            missing = await client.get("/api/v1/rooms?participant_agent_id=unknown")
+            assert missing.json() == []
+            conflicting = await client.get(f"/api/v1/rooms?is_dm=true&participant_agent_id={agent_id}")
+            assert conflicting.json() == []
+
+    @pytest.mark.asyncio
     async def test_list_rooms_is_dm_filter(self, room_env) -> None:
         """is_dm filter separates DM rooms from regular rooms."""
         app = room_env["app"]

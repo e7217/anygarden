@@ -32,16 +32,10 @@ describe('AgentSettingsMenu', () => {
     expect(screen.queryByTestId('agent-menu-settings')).toBeNull()
   })
 
-  it('separates Delete behind a divider and styles it as destructive', () => {
-    render(
-      <AgentSettingsMenu
-        onOpenSettings={vi.fn()}
-        onDelete={vi.fn()}
-      />,
-    )
+  it('keeps destructive actions out of the row menu', () => {
+    render(<AgentSettingsMenu onOpenSettings={vi.fn()} contextWindowOptOut={false} onToggleContextWindowOptOut={vi.fn()} />)
     fireEvent.click(screen.getByTestId('agent-settings-menu-trigger'))
-    const del = screen.getByTestId('agent-menu-delete')
-    expect(del.className).toMatch(/text-\[var\(--color-destructive\)\]/)
+    expect(screen.queryByTestId('agent-menu-delete')).not.toBeInTheDocument()
   })
 
   it('closes on Escape and returns focus to the row action', () => {

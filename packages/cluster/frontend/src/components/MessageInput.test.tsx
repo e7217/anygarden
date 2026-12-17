@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
+import { clearRoomDrafts, readDraft, threadDraftKey, resetDrafts } from '@/lib/composerDrafts'
 import MessageInput from './MessageInput'
 import { RoomFileUploadError, type RoomSharedFile } from '@/lib/roomFiles'
 
@@ -51,6 +52,7 @@ URL.revokeObjectURL = vi.fn()
 
 afterEach(() => {
   cleanup()
+  resetDrafts()
   vi.clearAllMocks()
 })
 
@@ -525,4 +527,36 @@ describe('MessageInput /clear (#986)', () => {
       expect(screen.getByTestId('slash-error')).toHaveTextContent('Only a room admin or owner can clear sessions.'),
     )
   })
+})
+
+it('isolates Korean drafts by room and root and clears only the revoked room', () => {
+  const editor = (room: string, root: string) => (
+    <MessageInput key={root} roomId={room} draftKey={threadDraftKey(room, root)} onSend={vi.fn()} onTyping={vi.fn()} />
+  )
+  const { rerender } = render(editor('one', 'a'))
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '첫 답글' } })
+  rerender(editor('one', 'b'))
+  expect(screen.getByRole('textbox')).toHaveValue('')
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '두 번째' } })
+  rerender(editor('two', 'c'))
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '다른 방' } })
+  rerender(editor('one', 'a'))
+  expect(screen.getByRole('textbox')).toHaveValue('첫 답글')
+  clearRoomDrafts('one')
+  expect(readDraft(threadDraftKey('one', 'a'))).toBe('')
+  expect(readDraft(threadDraftKey('one', 'b'))).toBe('')
+  expect(readDraft(threadDraftKey('two', 'c'))).toBe('다른 방')
+})
+
+it.each([undefined, 'thread:a:1'])('commits IME text before sending from %s', draftKey => {
+  const onSend = vi.fn()
+  render(<MessageInput draftKey={draftKey} onSend={onSend} onTyping={vi.fn()} />)
+  const editor = screen.getByRole('textbox')
+  fireEvent.change(editor, { target: { value: '확인' } })
+  fireEvent.keyDown(editor, { key: 'Enter', isComposing: true })
+  fireEvent.keyDown(editor, { key: 'Enter', keyCode: 229 })
+  expect(onSend).not.toHaveBeenCalled()
+  expect(editor).toHaveValue('확인')
+  fireEvent.keyDown(editor, { key: 'Enter' })
+  expect(onSend).toHaveBeenCalledWith('확인', undefined)
 })

@@ -5,9 +5,17 @@
 #   2. component .d.ts tree              → findTypesRoot (dist/types/)
 # Everything lands under packages/cluster/frontend/dist/ (gitignored).
 # Run from the repo root.  Referenced by cfg.buildCmd so re-sync regenerates it.
-set -uo pipefail
+set -euo pipefail
 FE="packages/cluster/frontend"
 DIST="$FE/dist"
+node <<'JS'
+const fs = require('node:fs')
+const { componentSrcMap } = require('./.design-sync/config.json')
+for (const [name, source] of Object.entries(componentSrcMap)) {
+  fs.accessSync('packages/cluster/frontend/' + source)
+  fs.accessSync('.design-sync/previews/' + name + '.tsx')
+}
+JS
 rm -rf "$DIST"
 mkdir -p "$DIST/types"
 
@@ -18,18 +26,15 @@ mkdir -p "$DIST/types"
 # prepend the Inter @import the app loads from Google Fonts (see index.html) so
 # the bundle is self-contained.
 TMP="$(mktemp -d)"
-( cd "$FE" && npx vite build --outDir "$TMP" --emptyOutDir ) >/dev/null 2>&1
-CSS="$(ls "$TMP"/assets/index-*.css 2>/dev/null | head -1)"
-if [ -z "$CSS" ]; then echo "ERROR: no compiled index-*.css produced" >&2; exit 1; fi
+trap 'rm -rf "$TMP"' EXIT
+( cd "$FE" && npx vite build --outDir "$TMP" --emptyOutDir ) >/dev/null
+sheets=("$TMP"/assets/index-*.css)
+CSS="${sheets[0]}"
+if [ ! -f "$CSS" ]; then echo "ERROR: no compiled index-*.css produced" >&2; exit 1; fi
 {
   echo "@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');"
   cat "$CSS"
-  # Alias the bare shadcn-style tokens a few components reference (ChatInput uses
-  # --input/--ring/--muted-foreground) onto the prefixed @theme tokens that are
-  # actually defined. Without these, those components render with a missing
-  # border / undefined focus ring. --color-surface-muted is referenced by app
-  # screens only (not the synced primitives) but aliased here to keep the
-  # token closure clean.
+  # Keep bare shadcn-style aliases available for older consumers.
   echo ":root{--input:var(--color-input);--ring:var(--color-ring);--muted-foreground:var(--color-muted-foreground);--color-surface-muted:var(--color-surface-alt);}"
   # Ship the FULL @theme token palette as an explicit :root block. Tailwind v4
   # tree-shakes unused theme vars out of its compiled output, but a design system
@@ -46,8 +51,7 @@ echo "css: $DIST/ds-styles.css ($(du -h "$DIST/ds-styles.css" | cut -f1))"
 
 # 2. Component .d.ts ----------------------------------------------------------
 # Emit declarations for src/components/ui only (+ the cn() helper it imports).
-# Ephemeral tsconfig; tsc may report type errors but still emits (noEmitOnError
-# defaults false), so don't gate on its exit code.
+trap 'rm -f "$FE/tsconfig.ds-dts.json"' EXIT
 cat > "$FE/tsconfig.ds-dts.json" <<'JSON'
 {
   "extends": "./tsconfig.json",
@@ -59,9 +63,9 @@ cat > "$FE/tsconfig.ds-dts.json" <<'JSON'
     "rootDir": "src",
     "skipLibCheck": true
   },
-  "include": ["src/components/ui/**/*", "src/lib/utils.ts"]
+  "include": ["src/components/ui/**/*", "src/lib/utils.ts", "src/i18n/locales/catalogs.d.ts"],
+  "exclude": ["**/*.test.tsx", "**/*.test.ts"]
 }
 JSON
-( cd "$FE" && npx tsc -p tsconfig.ds-dts.json ) >/dev/null 2>&1
-rm -f "$FE/tsconfig.ds-dts.json"
+( cd "$FE" && npx tsc -p tsconfig.ds-dts.json )
 echo "dts: $(find "$DIST/types" -name '*.d.ts' | wc -l) .d.ts files"

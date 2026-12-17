@@ -10,6 +10,7 @@
  * a canvas.
  */
 import dagre from 'dagre'
+import { radialCenters } from './radialAgentLayout'
 import { apiFetch } from '@/lib/api'
 import { deriveAgentOnline } from '@/lib/agent-liveness'
 
@@ -210,9 +211,19 @@ function cycleThrough(component: string[], outgoing: Map<string, string[]>): str
   return [start]
 }
 
-/** #1031 — a circle that grows 5% per distinct outgoing link, with no cap. */
+/** Diameter in graph pixels. Each additional direct peer has less visual weight. */
+const MIN_DIAMETER = 40
+export const MAX_AGENT_DIAMETER = 72
+
 export function agentNodeDiameter(outgoingCount: number) {
-  return Math.round(40 * (1 + 0.05 * Math.max(0, outgoingCount)))
+  const fraction = 1 - Math.exp(-Math.max(0, outgoingCount) / 9)
+  return Math.round(MIN_DIAMETER + (MAX_AGENT_DIAMETER - MIN_DIAMETER) * fraction)
+}
+
+/** React Flow positions refer to the top left, but resizing should keep the centre still. */
+export function resizeAroundCenter(position: { x: number; y: number }, previous: number, next: number) {
+  const shift = (previous - next) / 2
+  return shift ? { x: position.x + shift, y: position.y + shift } : position
 }
 
 /** The name sits under the circle: at most this wide and two lines tall. */
@@ -228,7 +239,7 @@ export function agentNodeBox(outgoingCount: number) {
 /** Distinct agents each agent may ask, counting only links between listed agents. */
 export function outgoingCounts(agents: readonly Pick<LinkAgent, 'id'>[], links: readonly AgentLink[]) {
   const ids = new Set(agents.map(a => a.id)), targets = new Map<string, Set<string>>()
-  for (const l of links) if (ids.has(l.from_agent_id) && ids.has(l.to_agent_id)) {
+  for (const l of links) if (l.from_agent_id !== l.to_agent_id && ids.has(l.from_agent_id) && ids.has(l.to_agent_id)) {
     const set = targets.get(l.from_agent_id) ?? new Set<string>()
     set.add(l.to_agent_id); targets.set(l.from_agent_id, set)
   }
@@ -248,32 +259,105 @@ const GRID_GAP = 24
 const FRAME_PADDING = 16
 const FRAME_LABEL = 28
 
+/** A routing lane through the gap between two rows of a large peer group. */
+export interface PeerLane {
+  startX: number
+  y: number
+  targetX: number
+  targetY: number
+}
+
+// Bundle only terminal peers with a single parent. Every shared, cyclic or
+// delegating agent keeps its own rank in the directional graph.
+function leafGroups(agents: readonly Pick<LinkAgent, 'id'>[], links: readonly AgentLink[], counts: Map<string, number>) {
+  const ids = new Set(agents.map(agent => agent.id))
+  const parents = new Map<string, Set<string>>()
+  for (const { from_agent_id: from, to_agent_id: to } of links) {
+    if (counts.has(to) || !ids.has(from) || !ids.has(to)) continue
+    if (!parents.has(to)) parents.set(to, new Set())
+    parents.get(to)!.add(from)
+  }
+  const groups = new Map<string, string[]>()
+  for (const { id } of agents) {
+    const sources = parents.get(id)
+    if (sources?.size !== 1) continue
+    const [source] = sources
+    if (!groups.has(source)) groups.set(source, [])
+    groups.get(source)!.push(id)
+  }
+  return [...groups.values()].filter(ids => ids.length > 8)
+}
+
+const PEER_COLUMN = AGENT_NAME_WIDTH + 52
+const PEER_ROW = agentNodeBox(0).height + GRID_GAP
+
+function leafGrid(ids: string[]) {
+  // Even row count leaves a clear horizontal channel through the middle.
+  const rows = 2 * Math.ceil(Math.sqrt(ids.length * 1.5) / 2)
+  const columns = Math.ceil(ids.length / rows)
+  return { ids, rows, columns, width: columns * PEER_COLUMN, height: rows * PEER_ROW }
+}
+
 /**
- * Linked agents run left to right by who may ask whom; #1065 — unlinked
+ * Linked agents radiate from hubs or run left to right. #1065 — unlinked
  * agents sit in a grid under them instead of stacking in the first column.
  * Positions are each circle's top-left corner.
  */
-export function layoutAgentPositions(agents: readonly Pick<LinkAgent, 'id'>[], links: readonly AgentLink[]) {
+export function layoutAgentMap(agents: readonly Pick<LinkAgent, 'id'>[], links: readonly AgentLink[], layout: 'layered' | 'radial' | 'radial-portrait' = 'layered') {
   const counts = outgoingCounts(agents, links), unlinked = unlinkedAgentIds(agents, links)
   const at = new Map<string, { x: number; y: number }>()
+  const lanes = new Map<string, PeerLane>()
   let width = 0, bottom = 0
-  if (unlinked.size < agents.length) {
+  if (layout !== 'layered' && unlinked.size < agents.length) {
+    const connected = agents.map(a => a.id).filter(id => !unlinked.has(id))
+    const centers = radialCenters(connected, links, counts, layout === 'radial-portrait')
+    const top = Math.min(...[...centers.values()].map(center => center.y))
+    for (const [id, center] of centers) {
+      const diameter = agentNodeDiameter(counts.get(id) ?? 0)
+      const x = center.x + LAYOUT_MARGIN + AGENT_NAME_WIDTH / 2
+      const y = center.y - top + LAYOUT_MARGIN + MAX_AGENT_DIAMETER / 2
+      at.set(id, resizeAroundCenter({ x, y }, 0, diameter))
+      width = Math.max(width, x + AGENT_NAME_WIDTH / 2 + LAYOUT_MARGIN)
+      bottom = Math.max(bottom, y + diameter / 2 + AGENT_NAME_HEIGHT)
+    }
+  } else if (unlinked.size < agents.length) {
     const graph = new dagre.graphlib.Graph()
     graph.setGraph({ rankdir: 'LR', nodesep: 48, ranksep: 96, marginx: LAYOUT_MARGIN, marginy: LAYOUT_MARGIN })
     graph.setDefaultEdgeLabel(() => ({}))
-    // Lay out the circle with its name under it so names never overlap a neighbour.
-    for (const a of agents) if (!unlinked.has(a.id)) graph.setNode(a.id, agentNodeBox(counts.get(a.id) ?? 0))
+    // Reserve a single Dagre box for a grid, using its first agent as the representative.
+    const grids = new Map(leafGroups(agents, links, counts).map(ids => [ids[0], leafGrid(ids)]))
+    const grouped = new Set([...grids.values()].flatMap(grid => grid.ids.slice(1)))
+    for (const { id } of agents) {
+      if (unlinked.has(id) || grouped.has(id)) continue
+      const grid = grids.get(id)
+      graph.setNode(id, grid ? { width: grid.width, height: grid.height } : agentNodeBox(counts.get(id) ?? 0))
+    }
     for (const l of links) if (graph.hasNode(l.from_agent_id) && graph.hasNode(l.to_agent_id)) graph.setEdge(l.from_agent_id, l.to_agent_id)
     dagre.layout(graph)
     for (const id of graph.nodes()) {
-      const n = counts.get(id) ?? 0, box = graph.node(id), size = agentNodeBox(n)
+      const n = counts.get(id) ?? 0, box = graph.node(id), grid = grids.get(id)
+      if (grid) {
+        const left = box.x - grid.width / 2
+        grid.ids.forEach((peer, i) => {
+          const column = i % grid.columns
+          const row = Math.floor(i / grid.columns)
+          const x = left + (column + 0.5) * PEER_COLUMN
+          const y = box.y + (row + 0.5 - grid.rows / 2) * PEER_ROW - AGENT_NAME_HEIGHT / 2
+          const radius = agentNodeDiameter(0) / 2
+          at.set(peer, { x: x - radius, y: y - radius })
+          lanes.set(peer, { startX: left, y: box.y, targetX: x - radius, targetY: y })
+        })
+        bottom = Math.max(bottom, box.y + grid.height / 2)
+        continue
+      }
+      const size = agentNodeBox(n)
       at.set(id, { x: box.x - agentNodeDiameter(n) / 2, y: box.y - size.height / 2 })
       bottom = Math.max(bottom, box.y + size.height / 2)
     }
     width = graph.graph().width ?? 0
   }
   const rest = agents.filter(a => unlinked.has(a.id))
-  if (!rest.length) return at
+  if (!rest.length) return { positions: at, lanes }
   const box = agentNodeBox(0), d = agentNodeDiameter(0)
   const cellWidth = box.width + GRID_GAP, cellHeight = box.height + GRID_GAP
   const columns = Math.min(rest.length, at.size
@@ -284,7 +368,7 @@ export function layoutAgentPositions(agents: readonly Pick<LinkAgent, 'id'>[], l
     x: LAYOUT_MARGIN + (i % columns) * cellWidth + (box.width - d) / 2,
     y: top + Math.floor(i / columns) * cellHeight,
   }))
-  return at
+  return { positions: at, lanes }
 }
 
 /**

@@ -4,11 +4,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { createElement } from 'react';
 import { apiFetch } from '@/lib/api';
+import { clearRoomDrafts } from '@/lib/composerDrafts';
 import { getAuthToken } from '@/lib/authStorage';
 
 // How often a signed-out provider looks for a token (a localStorage read,
@@ -168,6 +170,14 @@ export function RoomsProvider({ children }: { children: ReactNode }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [rooms, setRooms] = useState<Record<string, Room[]>>({});
   const [agentDMs, setAgentDMs] = useState<Room[]>([]);
+  const previousDMs = useRef<Room[]>([]);
+  useEffect(() => {
+    const visible = new Set(agentDMs.map(room => room.id));
+    for (const room of previousDMs.current) {
+      if (!visible.has(room.id)) clearRoomDrafts(room.id);
+    }
+    previousDMs.current = agentDMs;
+  }, [agentDMs]);
   const [status, setStatus] = useState<RoomsStatus>('idle');
 
   // ---- Silent fetchers --------------------------------------
@@ -216,6 +226,7 @@ export function RoomsProvider({ children }: { children: ReactNode }) {
     try {
       const resp = await apiFetch('/api/v1/rooms?is_dm=true');
       if (resp.ok) setAgentDMs(await resp.json());
+      else if (resp.status === 403 || resp.status === 401) setAgentDMs([]);
     } catch (e) {
       console.warn('RoomsProvider.fetchAgentDMs failed (silent)', e);
     }
@@ -274,6 +285,7 @@ export function RoomsProvider({ children }: { children: ReactNode }) {
         (async () => {
           const r = await apiFetch('/api/v1/rooms?is_dm=true');
           if (r.ok) setAgentDMs(await r.json());
+          else if (r.status === 403 || r.status === 401) setAgentDMs([]);
         })(),
       ]);
       setStatus('ready');

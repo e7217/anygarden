@@ -1,8 +1,8 @@
 # Anygarden UI — build conventions
 
 **Quiet teal** design system, light by default with a dark theme (React 19 + Radix primitives + Tailwind v4).
-Teal marks interactive intent only (primary action `#0f766e`, white text via `--color-on-brand`); green/amber/red
-mark success/caution/error. Text is a tinted near-black (`#122522`), never pure black. Dividers use `--color-border`;
+Teal marks interactive intent only (primary action `--color-brand`, white text via `--color-on-brand`); green/amber/red
+mark success/caution/error. Text follows `--color-foreground` in both themes. Dividers use `--color-border`;
 elevation is reserved for overlays and raised cards. See the repo root `DESIGN.md` for the full contract.
 
 ## Setup — no provider needed
@@ -16,7 +16,7 @@ on-brand as soon as the stylesheet is present. Just compose the components.
 - Compound parts are separate exports: `Card`+`CardHeader/CardTitle/CardDescription/CardContent/CardFooter`,
   `Table`+`TableHeader/TableBody/TableRow/TableHead/TableCell/TableCaption`,
   `Tabs`+`TabsList/TabsTrigger/TabsContent`, `Dialog`+`DialogContent/DialogHeader/DialogTitle/DialogDescription/DialogFooter`,
-  `Avatar`+`AvatarImage/AvatarFallback`, `ChatBubble`+`ChatBubbleAvatar/ChatBubbleMessage/ChatBubbleTimestamp`.
+  `Avatar`+`AvatarImage/AvatarFallback`.
 
 ## Styling idiom — className + CSS-variable tokens
 
@@ -27,16 +27,25 @@ spacing. Reference them as `var(--token)` in `style={{…}}` or via the matching
 **Color** (`var(--color-*)`):
 `background` · `foreground` (tinted near-black) · `foreground-muted` (secondary text) · `foreground-subtle`
 · `surface` · `surface-alt` (secondary sections) · `surface-elevated` · `surface-hover` · `surface-selected` · `surface-dark`
-· `brand` (`#0f766e`, interactive intent only) · `brand-hover` · `brand-text` (teal links/labels) · `on-brand` · `brand-tint-bg` / `brand-tint-text` (pill badges)
-· `success` · `warning` · `danger` (`#c83a2b`, destructive) · `border` (dividers) · `border-strong` (inputs) · `overlay` (modal backdrops)
+· `brand` (interactive intent) · `brand-hover` · `brand-text` (teal links/labels) · `on-brand` · `brand-tint-bg` / `brand-tint-text` (pill badges)
+· `success` · `warning` · `danger` (destructive text) · `danger-solid` (destructive fill) · `border` (dividers) · `border-strong` (inputs) · `overlay` (modal backdrops)
 · `status-online` · `tone-1..8` / `tone-N-fg` (seeded avatar tints).
 
-**Radius** (`var(--radius*)`): `--radius` 4px (buttons/inputs) · `-sm` 5px · `-md` 8px · `-lg` 12px (cards/dialogs) · `-xl` 16px · `-pill`.
+**Radius** (`var(--radius*)`): `--radius` 4px (base) · `-sm` 5px (buttons and fields) · `-md` 8px · `-lg` 12px (cards/dialogs) · `-xl` 16px · `-pill`.
 **Spacing** (`var(--space-N)`): 1=4px 2=8px 3=12px 4=16px 5=20px 6=24px (canonical card/dialog/section pad) 8=32px 12=48px.
 **Shadow** (`var(--shadow-*)`): `whisper` · `card` (standard elevation) · `deep` (dialogs/popovers) · `focus`.
-**Type utilities** (class — sets size + weight + line-height + tracking together; color is NOT set, apply `var(--color-foreground*)` separately): `text-display` 48 · `text-title` 32 · `text-heading` 24 · `text-lead` 20 · `text-body` 16 · `text-caption` 14 · `text-badge` 12 (compact metadata only). Body is 16px Inter.
+**Type utilities** (apply text color separately through `var(--color-foreground*)` and specify weight for body, caption and badge): `text-display` 48 · `text-title` 32 · `text-heading` 24 · `text-lead` 20 · `text-body` 16 · `text-caption` 14 · `text-badge` 12 (compact metadata only). Body is 16px Inter.
 **Custom utilities**: `shadow-card` · `shadow-deep` · `shadow-whisper` · `surface-alt`.
 **Font**: Inter (`var(--font-sans)`), loaded via the stylesheet.
+
+## Workspace primitives
+
+- `AgentTaskRow` groups one operation with its status. Supply `onSelect` only when a related detail exists.
+- `AgentApproval` shows the precise question, impact and status. Omit `decision` after resolution or expiry. Lock both actions with `busy` during submission. Confirmation of approval does not confirm delivery.
+- `AgentNodeCard` takes a full `label`, a `detail` line, optional decorative `icon`, controlled `selected` and `onClick`. Its footprint comes from `--agent-node-width` and `--agent-node-height`. Keep connection ports outside the button.
+- Pair `Input` and `Select` using `density="compact"` with a small toolbar button. Regular forms use the default density. Both adapt to touch.
+- Apply `agent-member-row` and `agent-run-row` to table rows, and `agent-setting-row` to field wrappers. Allow additional lines to increase height. Use `--agent-panel-padding` and `--agent-section-gap` for grouping.
+- Use `Badge` variants `warning`, `success` and `destructive` with explicit labels for pending, approved and rejected decisions. Track delivery separately.
 
 ## Compound parts & key patterns
 
@@ -46,10 +55,8 @@ spacing. Reference them as `var(--token)` in `style={{…}}` or via the matching
   - `Tabs` → `TabsList` · `TabsTrigger` · `TabsContent` (a trigger and its panel are linked by matching `value`).
   - `Dialog` → `DialogTrigger` · `DialogContent` (which wraps `DialogHeader`/`DialogTitle`/`DialogDescription`/`DialogFooter`).
   - `Avatar` → `AvatarImage` + `AvatarFallback` — **Avatar renders nothing without one of these children.**
-  - `ChatBubble` → `ChatBubbleAvatar` · `ChatBubbleMessage` · `ChatBubbleTimestamp` · `ChatBubbleAction`. Set `variant`/`layout` once on `ChatBubble`; it auto-injects them into the children.
-- **Controlled state** — `Dialog` and `Tabs` are Radix-controlled. Pass `open`+`onOpenChange` (with a `DialogTrigger`/`useState`) and `value`+`onValueChange` so they can actually open and dismiss; a hardcoded `open` with no handler can't be closed. `Input`/`ChatInput` use `value`+`onChange`.
-- **ChatMessageList** fills its parent (`h-full`) and scrolls internally — place it in a height-constrained box (fixed height, or a flex child with `min-h-0`). It auto-scrolls to the newest child; `smooth` animates that scroll.
-- **Accessibility** — icon-only buttons (`Button size="icon"`, `ChatBubbleAction`) require an `aria-label`. `Dialog` should keep a `DialogTitle` (Radix wires it as the accessible name).
+- **Controlled state** — `Dialog` and `Tabs` are Radix-controlled. Pass `open`+`onOpenChange` (with a `DialogTrigger`/`useState`) and `value`+`onValueChange` so they can actually open and dismiss; a hardcoded `open` with no handler can't be closed. `Input`/`Select`/`Textarea` use `value`+`onChange`.
+- **Accessibility** — icon-only buttons (`Button size="icon"`) require an `aria-label`. `Dialog` should keep a `DialogTitle` (Radix wires it as the accessible name).
 
 ## Where the truth lives
 
@@ -66,7 +73,7 @@ spacing. Reference them as `var(--token)` in `style={{…}}` or via the matching
   </CardHeader>
   <CardContent>
     <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center' }}>
-      <Badge>online</Badge>
+      <Badge variant="success">online</Badge>
       <span style={{ color: 'var(--color-foreground-muted)' }}>last activity 4m ago</span>
     </div>
   </CardContent>

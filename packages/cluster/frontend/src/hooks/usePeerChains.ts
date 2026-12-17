@@ -50,10 +50,15 @@ export function usePeerChains(
         `/api/v1/rooms/${encodeURIComponent(room)}/peer-chains?limit=${PEER_CHAINS_LIMIT}`,
         { signal: controller.signal },
       )
-      if (!resp.ok) return
+      if (!resp.ok) {
+        if ([401, 403, 404].includes(resp.status) && !controller.signal.aborted && roomRef.current === room) {
+          setChains([])
+        }
+        return
+      }
       const body = await resp.json() as { chains?: PeerChain[] }
       if (controller.signal.aborted || roomRef.current !== room) return
-      setChains(Array.isArray(body?.chains) ? body.chains : [])
+      setChains(Array.isArray(body?.chains) ? body.chains.filter(chain => chain.room_id === room) : [])
     } catch {
       // Keep the last known chains; the next poll corrects them.
     }
@@ -96,6 +101,7 @@ export function usePeerChains(
         { method: 'POST' },
       )
       if (!resp.ok) return false
+      if (roomRef.current !== room) return true
       setChains(previous => previous.map(chain => (chain.id === chainId ? { ...chain, state: 'cancelled' } : chain)))
       void refresh()
       return true
@@ -104,5 +110,5 @@ export function usePeerChains(
     }
   }, [refresh])
 
-  return { chains, cancel, refresh }
+  return { chains: roomRef.current === roomId ? chains : [], cancel, refresh }
 }

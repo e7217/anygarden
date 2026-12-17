@@ -282,3 +282,38 @@ export function currentActivity(chain: PeerChain): ChainActivity {
 function unique(values: string[]): string[] {
   return Array.from(new Set(values))
 }
+
+/** A question belongs to one chain even when several share the same thread. */
+export interface PeerBranch {
+  chainId: string
+  nodeId: string
+}
+
+export function questionProgress(chains: PeerChain[]) {
+  const counts = { total: 0, completed: 0, failed: 0, timeout: 0, cancelled: 0 }
+  const seen = new Set<string>()
+  for (const { nodes } of chains) {
+    for (const { id, state } of nodes) {
+      if (seen.has(id)) continue
+      seen.add(id)
+      counts.total++
+      if (state === 'completed' || state === 'failed' || state === 'timeout' || state === 'cancelled') {
+        counts[state]++
+      }
+    }
+  }
+  return counts
+}
+
+/** Parent before children, with siblings kept in creation order. */
+export function questionRows(chain: PeerChain) {
+  const tree = buildChainTree(chain)
+  const rows: ChainTreeNode[] = []
+  const stack = [...tree.roots].reverse()
+  while (stack.length) {
+    const entry = stack.pop()!
+    rows.push(entry)
+    for (let i = entry.children.length - 1; i >= 0; i--) stack.push(entry.children[i])
+  }
+  return rows
+}

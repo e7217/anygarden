@@ -1,20 +1,20 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import {
   BaseEdge, Controls, Background, Handle, NodeToolbar, Position, ReactFlow, ReactFlowProvider,
-  applyNodeChanges, getBezierPath, useNodesInitialized, useNodesState,
+  applyNodeChanges, getBezierPath, useNodesInitialized, useNodesState, useInternalNode,
   ViewportPortal, useReactFlow, useStore, useUpdateNodeInternals,
   type Connection, type Edge, type EdgeChange, type EdgeProps, type EdgeTypes, type FinalConnectionState,
   type Node, type NodeChange, type NodeProps, type NodeTypes,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import './agentLinks.css'
-import { CircleAlert, Clock3, LayoutGrid, Maximize2, Settings } from 'lucide-react'
+import { CircleAlert, Clock3, LayoutGrid, Maximize2, Orbit, Settings } from 'lucide-react'
 import type { MessageKey } from '@/i18n/messages'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { useAgentLinkView } from '@/hooks/useAgentLinkView'
 import { EngineGlyph } from '@/components/EngineGlyph'
-import { agentNodeDiameter, layoutAgentPositions, outgoingCounts, reachableFrom, unlinkedAgentIds, unlinkedFrame, topAlert, type ActivePeerEdge, type AgentActivity, type AgentAlertKind, type AgentAlerts, type AgentLink, type LinkAgent } from '@/lib/agentLinks'
+import { agentNodeDiameter, MAX_AGENT_DIAMETER, AGENT_NAME_HEIGHT, resizeAroundCenter, layoutAgentMap, type PeerLane, outgoingCounts, reachableFrom, unlinkedAgentIds, unlinkedFrame, topAlert, type ActivePeerEdge, type AgentActivity, type AgentAlertKind, type AgentAlerts, type AgentLink, type LinkAgent } from '@/lib/agentLinks'
 
 export type LinkSelection = { kind: 'agent'; id: string } | { kind: 'link'; id: string } | null
 interface Props {
@@ -125,23 +125,71 @@ function nodeIdAt(event: MouseEvent | TouchEvent) {
   if (!point) return null
   return document.elementFromPoint(point.clientX, point.clientY)?.closest('.react-flow__node')?.getAttribute('data-id') ?? null
 }
+/** Attach each radial link to the circumference facing its peer. The
+ * horizontal handles remain available for drag-to-connect in both views. */
+const RadialEdge = memo(function RadialEdge({ id, source, target, style, data }: EdgeProps) {
+  const from = useInternalNode(source)
+  const to = useInternalNode(target)
+  if (!from?.measured.width || !to?.measured.width) return null
+  const r1 = from.measured.width / 2, r2 = to.measured.width / 2
+  const x1 = from.internals.positionAbsolute.x + r1, y1 = from.internals.positionAbsolute.y + r1
+  const x2 = to.internals.positionAbsolute.x + r2, y2 = to.internals.positionAbsolute.y + r2
+  const distance = Math.hypot(x2 - x1, y2 - y1)
+  if (distance <= r1 + r2) return null
+  const dx = (x2 - x1) / distance, dy = (y2 - y1) / distance
+  const startX = x1 + dx * r1, startY = y1 + dy * r1
+  const endX = x2 - dx * r2, endY = y2 - dy * r2
+  const bow = data?.reciprocal ? 28 : 0
+  const cx = (startX + endX) / 2 - dy * bow, cy = (startY + endY) / 2 + dx * bow
+  const path = `M ${startX} ${startY} Q ${cx} ${cy} ${endX} ${endY}`
+  const mx = cx + dy * bow / 2, my = cy - dx * bow / 2
+  const t = 0.74
+  const x = startX + (endX - startX) * t - 2 * t * (1 - t) * dy * bow
+  const y = startY + (endY - startY) * t + 2 * t * (1 - t) * dx * bow
+  const angle = Math.atan2(endY - startY + (2 - 4 * t) * dx * bow, endX - startX - (2 - 4 * t) * dy * bow)
+  return <>
+    <BaseEdge id={id} path={path} style={style} interactionWidth={28} />
+    <path className="agent-link-direction" d="M -4 -4 L 1 0 L -4 4" fill="none" stroke={style?.stroke}
+      strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden
+      transform={`translate(${x} ${y}) rotate(${angle * 180 / Math.PI})`} />
+    {data?.live === true && <BusyDots x={mx} y={my} />}
+  </>
+})
+
+function BusyDots({ x, y }: { x: number; y: number }) {
+  return <g className="agent-link-edge-busy" transform={`translate(${x} ${y})`} aria-hidden="true">
+    <rect x={-12} y={-7} width={24} height={14} rx={7} />
+    <circle cx={-5} r={1.7} /><circle r={1.7} /><circle cx={5} r={1.7} />
+  </g>
+}
+
 const LinkEdge = memo(function LinkEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, style, data }: EdgeProps) {
   // A stronger curve keeps the run into each card level instead of hooking at the end.
   const [bezier, midX, midY] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, curvature: 0.5 })
-  // A return connection uses a separate lane, keeping both arrows readable.
-  const y = Math.max(sourceY, targetY) + 64
+  // Leave room for both lines of the name below even the largest hub.
+  const y = Math.max(sourceY, targetY) + MAX_AGENT_DIAMETER / 2 + AGENT_NAME_HEIGHT + 8
   const back = sourceX > targetX
-  const path = back
+  const lane = data?.lane as PeerLane | undefined
+  // A manually moved leaf immediately gets its own curve again.
+  const bundled = lane && sourceX < lane.startX && Math.abs(targetX - lane.targetX) < 3 && Math.abs(targetY - lane.targetY) < 3
+  let path = back
     ? `M ${sourceX} ${sourceY} C ${sourceX + 48} ${sourceY}, ${sourceX + 48} ${y}, ${sourceX} ${y} L ${targetX - 24} ${y} C ${targetX - 48} ${y}, ${targetX - 48} ${targetY}, ${targetX} ${targetY}`
     : bezier
-  const [x, badgeY] = back ? [(sourceX + targetX) / 2, y] : [midX, midY]
+  let [x, badgeY] = back ? [(sourceX + targetX) / 2, y] : [midX, midY]
+  if (bundled) {
+    const bend = targetX - 60
+    const direction = targetY < lane.y ? -1 : 1
+    const middle = (sourceX + lane.startX) / 2
+    path = `M ${sourceX} ${sourceY} C ${middle} ${sourceY}, ${middle} ${lane.y}, ${lane.startX} ${lane.y}`
+      + ` H ${bend - 8} Q ${bend} ${lane.y} ${bend} ${lane.y + direction * 8}`
+      + ` V ${targetY - direction * 12} Q ${bend} ${targetY} ${bend + 12} ${targetY} H ${targetX}`
+    x = targetX - 30
+    badgeY = targetY
+  }
   return <>
     <BaseEdge id={id} path={path} style={style} interactionWidth={28} />
     {/* #1047 — a question running now carries the answering dots halfway along its line. */}
-    {data?.live === true && <g className="agent-link-edge-busy" transform={`translate(${x} ${badgeY})`} aria-hidden="true">
-      <rect x={-12} y={-7} width={24} height={14} rx={7} />
-      <circle cx={-5} r={1.7} /><circle r={1.7} /><circle cx={5} r={1.7} />
-    </g>}
+    {data?.live === true && <BusyDots x={x} y={badgeY} />}
   </>
 })
 // Reserve room for the top-right tools, the bottom-left zoom controls and the last row's names.
@@ -150,7 +198,7 @@ const fitViewOptions = (toolbar: HTMLElement | null) => ({
   padding: { top: `${Math.max(64, (toolbar?.offsetHeight ?? 0) + 32)}px`, bottom: '64px', left: '64px', right: '24px' }, maxZoom: 1,
 } as const)
 const nodeTypes: NodeTypes = { agent: LinkAgentNode }
-const edgeTypes: EdgeTypes = { link: LinkEdge }
+const edgeTypes: EdgeTypes = { link: LinkEdge, radial: RadialEdge }
 
 type Translate = ReturnType<typeof useLocale>['t']
 /** COL-20 — the card lists every alert, each opening its room or item. */
@@ -168,10 +216,13 @@ function alertLinesFor(alerts: AgentAlerts, room: (id: string) => string, t: Tra
   if (alerts.queued_tasks > 0) lines.push({ key: 'queued', kind: 'queued', text: t('agentLinks.alert.queued', { count: alerts.queued_tasks }) })
   return lines
 }
-function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, activity, activeEdges, roomName, onOpenRoom, alerts, onOpenHref, onOpenSettings, focusAgent, summary, leadingActions, actions }: Props) {
+function CanvasInner({ radial, toggleLayout, restoreFocus, agents, links, userId, selection, onSelect, onConnect, activity, activeEdges, roomName, onOpenRoom, alerts, onOpenHref, onOpenSettings, focusAgent, summary, leadingActions, actions }: Props & { radial: boolean; toggleLayout: () => void; restoreFocus: boolean }) {
   const { t } = useLocale()
   const rf = useReactFlow()
-  const { view, savePosition, saveViewport, reset } = useAgentLinkView(userId)
+  const counts = useMemo(() => outgoingCounts(agents, links), [agents, links])
+  const { view, saveCenters, saveViewport } = useAgentLinkView(userId, counts, radial)
+  const centerOf = useCallback((id: string, position: { x: number; y: number }) =>
+    resizeAroundCenter(position, agentNodeDiameter(counts.get(id) ?? 0), 0), [counts])
   const initialView = useRef(view)
   const initialized = useNodesInitialized()
   const restored = useRef(false)
@@ -183,8 +234,9 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
   const selectionRef = useRef(selection)
   selectionRef.current = selection
   const select = useCallback((next: LinkSelection) => { selectionRef.current = next; onSelect(next) }, [onSelect])
-  const counts = useMemo(() => outgoingCounts(agents, links), [agents, links])
-  const positions = useMemo(() => layoutAgentPositions(agents, links), [agents, links])
+  const portrait = canvasWidth ? canvasWidth < canvasHeight : window.innerWidth < window.innerHeight
+  const layout = !radial ? 'layered' : portrait ? 'radial-portrait' : 'radial'
+  const { positions, lanes } = useMemo(() => layoutAgentMap(agents, links, layout), [agents, links, layout])
   const unlinked = useMemo(() => unlinkedAgentIds(agents, links), [agents, links])
   const [localNodes, setLocalNodes] = useNodesState<Node<AgentNodeData>>([])
   useEffect(() => {
@@ -203,7 +255,11 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
         // COL-20 — an agent that cannot answer shows its outline only, no badges.
         const mine = now.state === 'unavailable' ? undefined : alerts?.get(a.id)
         const alertLines = mine ? alertLinesFor(mine, id => `#${roomName?.(id) ?? t('agentLinks.someRoom')}`, t) : []
-        return { ...existing, id: a.id, type: 'agent', position: existing?.position ?? initialView.current.positions[a.id] ?? positions.get(a.id)!,
+        const saved = initialView.current.centers[a.id]
+        const position = existing
+          ? resizeAroundCenter(existing.position, existing.data.diameter, diameter)
+          : saved ? resizeAroundCenter(saved, 0, diameter) : positions.get(a.id)!
+        return { ...existing, id: a.id, type: 'agent', position,
           style: { width: diameter, height: diameter }, data: { name: a.name, engine: a.engine ?? null, diameter, status: now.state, statusText,
             room: firstRoom ? { id: firstRoom, label } : null, onOpenRoom,
             alert: topAlert(mine), queued: mine?.queued_tasks ?? 0, alertLines, onOpenHref,
@@ -274,12 +330,13 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
     const drag = groupDrag.current, delta = groupMove(event)
     groupDrag.current = null
     if (!drag?.moved || !delta) return
-    for (const [id, from] of drag.from) savePosition(id, { x: from.x + delta.dx, y: from.y + delta.dy })
-  }, [groupMove, savePosition])
+    saveCenters(Object.fromEntries([...drag.from].map(([id, from]) =>
+      [id, centerOf(id, { x: from.x + delta.dx, y: from.y + delta.dy })])))
+  }, [groupMove, centerOf, saveCenters])
   const reach = useMemo(() => selection?.kind === 'agent' ? reachableFrom(selection.id, links) : null, [selection, links])
   const names = useMemo(() => new Map(agents.map(a => [a.id, a.name])), [agents])
   const nodes = useMemo(() => localNodes.map(node => {
-    return { ...node, selected: selection?.kind === 'agent' && selection.id === node.id,
+    return { ...node, zIndex: 3, selected: selection?.kind === 'agent' && selection.id === node.id,
       // The state moved off the circle into its card, so the accessible name keeps it.
       ariaLabel: [t('agentLinks.agentNode', { name: node.data.name }), node.data.statusText,
         node.data.alert && t(ALERT_LABELS[node.data.alert]),
@@ -290,13 +347,17 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
     const ids = new Set(agents.map(a => a.id))
     // #1035 — no arrowheads: a link always leaves the asker's right port and
     // enters the answerer's left port, so the side it meets tells its direction.
+    const type = radial ? 'radial' : 'link'
+    const pairs = new Set(links.map(link => `${link.from_agent_id}>${link.to_agent_id}`))
     const linked = links.map(l => {
       const emphasized = selection?.kind === 'link' && selection.id === l.id || !!reach?.links.has(l.id)
       const live = running.delete(`${l.from_agent_id}>${l.to_agent_id}`)
       // #1047 — teal belongs to a question running now; the selected agent's paths are drawn in ink.
       const color = live ? 'var(--color-brand-text)' : emphasized ? 'var(--color-foreground)' : 'var(--color-foreground-subtle)'
       // COL-19 — only a question running now flows; a resting link is a still line.
-      return { id: l.id, source: l.from_agent_id, target: l.to_agent_id, type: 'link', animated: live, data: { live },
+      return { id: l.id, source: l.from_agent_id, target: l.to_agent_id, type, animated: live,
+        data: { live, lane: lanes.get(l.to_agent_id), reciprocal: pairs.has(`${l.to_agent_id}>${l.from_agent_id}`) },
+        zIndex: live ? 2 : emphasized ? 1 : 0,
         selected: selection?.kind === 'link' && selection.id === l.id, focusable: true,
         ariaLabel: t(live ? 'agentLinks.linkLabelActive' : 'agentLinks.linkLabel', { from: names.get(l.from_agent_id) ?? '?', to: names.get(l.to_agent_id) ?? '?' }),
         className: [emphasized && 'is-emphasized', live && 'is-active', selection && !emphasized && !live && 'is-dimmed'].filter(Boolean).join(' ') || undefined,
@@ -304,11 +365,11 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
     })
     // A question between room members needs no link; draw it dashed while it runs.
     const unlinked = [...running].map(key => key.split('>')).filter(([from, to]) => ids.has(from) && ids.has(to)).map(([from, to]) => ({
-      id: `activity:${from}>${to}`, source: from, target: to, type: 'link', animated: true, data: { live: true },
+      id: `activity:${from}>${to}`, source: from, target: to, type, animated: true, data: { live: true, reciprocal: pairs.has(`${to}>${from}`) },
       selectable: false, focusable: false, className: 'is-activity',
       style: { stroke: 'var(--color-brand-text)', strokeDasharray: '3 4' } }))
     return [...linked, ...unlinked]
-  }, [agents, links, activeEdges, selection, reach, names, t])
+  }, [agents, links, activeEdges, selection, reach, names, lanes, radial, t])
   const onNodesChange = useCallback((changes: NodeChange<Node<AgentNodeData>>[]) => {
     const rest: NodeChange<Node<AgentNodeData>>[] = []
     for (const change of changes) {
@@ -333,16 +394,15 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
     if (to && canLink(state.fromNode.id, to)) onConnect(state.fromNode.id, to)
   }, [canLink, onConnect])
   const rearrange = useCallback(() => {
-    reset()
     setLocalNodes(nodes => nodes.map(node => ({ ...node, position: positions.get(node.id) ?? node.position })))
-    for (const [id, pos] of positions) savePosition(id, pos)
+    saveCenters(Object.fromEntries([...positions].map(([id, pos]) => [id, centerOf(id, pos)])), true)
     requestAnimationFrame(() => { void rf.fitView({ ...fitOptions(), duration: viewportDuration() }) })
-  }, [reset, positions, savePosition, rf, setLocalNodes, fitOptions])
-  return <div className="agent-links-root relative h-full w-full" role="application" aria-label={t('agentLinks.canvasLabel')} onKeyDown={e => { if (e.key === 'Escape') select(null) }}>
+  }, [centerOf, positions, saveCenters, rf, setLocalNodes, fitOptions])
+  return <div data-layout={radial ? 'radial' : 'layered'} className="agent-links-root relative h-full w-full" role="application" aria-label={t('agentLinks.canvasLabel')} onKeyDown={e => { if (e.key === 'Escape') select(null) }}>
     <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
       onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
       onConnect={c => { if (c.source && c.target) onConnect(c.source, c.target) }} onConnectEnd={onConnectEnd} isValidConnection={isValidConnection}
-      onNodeDragStop={(_, node) => savePosition(node.id, node.position)}
+      onNodeDragStop={(_, node) => saveCenters({ [node.id]: centerOf(node.id, node.position) })}
       onMoveEnd={(_, viewport) => { if (restored.current) saveViewport(viewport) }}
       onPaneClick={() => select(null)} deleteKeyCode={null} connectionRadius={32}
       connectionLineStyle={{ stroke: 'var(--color-brand-text)', strokeWidth: 1.5 }}
@@ -362,7 +422,16 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
       <div className="pointer-events-auto">{summary}</div>
       <div className="pointer-events-auto ml-auto flex flex-wrap justify-end gap-2">
         {leadingActions}
-        <Button variant="outline" size="sm" onClick={rearrange} title={t('agentLinks.rearrangeHint')}><LayoutGrid />{t('agentLinks.rearrange')}</Button>
+        <Button variant="outline" size="sm" autoFocus={restoreFocus} aria-pressed={radial} aria-label={t('agentLinks.radial')}
+          className="max-sm:w-[var(--control-icon-size)] max-sm:px-0 aria-pressed:border-[var(--color-brand)] aria-pressed:bg-[var(--color-brand-tint-bg)] aria-pressed:text-[var(--color-brand-tint-text)]"
+          onClick={toggleLayout} title={t(radial ? 'agentLinks.layeredHint' : 'agentLinks.radialHint')}>
+          <Orbit /><span className="hidden sm:inline">{t('agentLinks.radial')}</span>
+        </Button>
+        <Button variant="outline" size="sm" onClick={rearrange} aria-label={t('agentLinks.rearrange')}
+          className="max-sm:w-[var(--control-icon-size)] max-sm:px-0"
+          title={t(radial ? 'agentLinks.radialHint' : 'agentLinks.rearrangeHint')}>
+          <LayoutGrid /><span className="hidden sm:inline">{t('agentLinks.rearrange')}</span>
+        </Button>
         <Button variant="outline" size="icon" onClick={() => void rf.fitView({ ...fitOptions(), duration: viewportDuration() })} aria-label={t('agentLinks.fitView')} title={t('agentLinks.fitView')}><Maximize2 /></Button>
         {actions}
       </div>
@@ -370,5 +439,19 @@ function CanvasInner({ agents, links, userId, selection, onSelect, onConnect, ac
   </div>
 }
 export default function AgentLinksCanvas(props: Props) {
-  return <ReactFlowProvider><CanvasInner {...props} /></ReactFlowProvider>
+  const key = props.userId ? `anygarden_agent_links_layout_${props.userId}` : null
+  const [radial, setRadial] = useState(() => {
+    try { return !key || localStorage.getItem(key) !== 'layered' } catch { return true }
+  })
+  const switched = useRef(false)
+  const toggleLayout = () => {
+    switched.current = true
+    if (key) {
+      try { localStorage.setItem(key, radial ? 'layered' : 'radial') } catch { /* Session only. */ }
+    }
+    setRadial(!radial)
+  }
+  return <ReactFlowProvider key={radial ? 'radial' : 'layered'}>
+    <CanvasInner {...props} restoreFocus={switched.current} radial={radial} toggleLayout={toggleLayout} />
+  </ReactFlowProvider>
 }

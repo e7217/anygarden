@@ -152,6 +152,7 @@ async function stubWebSocket(page: Page) {
       onmessage: ((e: unknown) => void) | null = null
 
       constructor(_url: string, _protocols?: string | string[]) {
+        if (_url.includes('/ws/rooms/')) window.__wsPush = frame => this.onmessage?.({ data: JSON.stringify(frame) })
         setTimeout(() => this.onopen?.({}), 0)
       }
       send(data: string) {
@@ -469,4 +470,142 @@ test.describe('thread composer contract', () => {
       page.getByTestId('thread-panel-root').getByPlaceholder('Reply to thread…'),
     ).toHaveValue('')
   })
+})
+
+// A real DM with three peer questions. The final reply is written by the
+// initiating agent after its last child has already answered.
+async function collaborationRoom(page: Page, collapsed: boolean) {
+  await page.addInitScript(collapsed => {
+    localStorage.setItem('anygarden_locale', 'en')
+    localStorage.setItem('anygarden_right_sidebar_collapsed', String(collapsed))
+  }, collapsed)
+  await stubWebSocket(page)
+  await stubApi(page)
+  const people = ['개발자', '프론트엔드', '품질 검증', '코드 리뷰']
+  const questions = ['입력란별 오류 안내를 추가해 주세요.', '모바일에서 오류 메시지 위치를 확인해 주세요.', '입력값 검증 로직을 검토해 주세요.']
+  const request = '로그인 화면에서 잘못 입력한 항목을 바로 알 수 있게 개선해 줘.'
+  const result = '입력값 검증 로직을 확인했습니다. 비밀번호가 로그에 남지 않습니다.'
+  const room = { id: ROOM_ID, name: '로그인 화면 개선', project_id: null, is_dm: true, representative_agent_id: 'agent-0' }
+  const participants = [
+    { id: MY_PARTICIPANT, user_id: user.id, display_name: '민지', kind: 'user' },
+    ...people.map((display_name, i) => ({
+      id: 'p' + i, display_name, kind: 'agent', agent_id: 'agent-' + i, joined_via: i ? 'link' : 'direct',
+    })),
+  ]
+  let phase: 'working' | 'finishing' | 'done' = 'working'
+  let visible = true
+  const history = [
+    message({ content: request }),
+    ...questions.map((content, i) => message({
+      id: 'q' + i, participant_id: i === 1 ? 'p1' : 'p0', content, seq: i + 2,
+      parent_message_id: ROOT_ID, root_message_id: ROOT_ID, metadata: { kind: 'peer_query' },
+    })),
+    message({ id: 'review', participant_id: 'p3', content: result, seq: 5, parent_message_id: ROOT_ID, root_message_id: ROOT_ID }),
+  ]
+  await page.route('**/api/v1/rooms?*', route => fulfillJson(route, 200,
+    visible && new URL(route.request().url()).searchParams.get('is_dm') === 'true' ? [room] : []))
+  await page.route('**/api/v1/rooms/room-1', route => fulfillJson(route, 200, { ...room, participants }))
+  await page.route('**/api/v1/rooms/room-1/messages?*', route => fulfillJson(route, 200, history))
+  await page.route('**/api/v1/rooms/room-1/peer-chains?*', route => fulfillJson(route, 200, { chains: [{
+    id: 'collaboration', room_id: ROOM_ID, thread_root_id: ROOT_ID, origin_message_id: ROOT_ID,
+    state: phase === 'done' ? 'done' : 'active', started_at: history[0].created_at, max_depth: 2,
+    agent_count: 4, call_count: 3, root: { name: people[0], participant_id: 'p0', agent_id: 'agent-0' },
+    nodes: questions.map((question, i) => ({
+      id: 'n' + i, parent_id: i === 1 ? 'n0' : null, depth: i === 1 ? 2 : 1,
+      caller_name: people[i === 1 ? 1 : 0], target_name: people[i + 1], target_participant_id: 'p' + (i + 1),
+      question, question_message_id: 'q' + i, reply_message_id: i === 2 ? 'review' : null,
+      state: phase !== 'working' || i === 2 ? 'completed' : i === 0 ? 'waiting' : 'answering',
+      created_at: history[0].created_at,
+    })),
+  }] }))
+  await signIn(page)
+  await page.goto('/rooms/' + ROOM_ID)
+  const toggle = page.getByTestId('peer-summary-toggle')
+  await expect(toggle).toHaveAccessibleName(/1\/3 answered/)
+  return {
+    toggle, result, questions,
+    async advance(to: 'finishing' | 'done') {
+      phase = to
+      if (to === 'done') {
+        await page.evaluate(frame => window.__wsPush(frame), message({
+          type: 'message', id: 'final', participant_id: 'p0', seq: 6,
+          content: '입력란 아래에 오류 안내를 추가했습니다. 모바일에서도 확인했고 코드 검토를 마쳤습니다.',
+        }))
+      }
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    },
+    async revoke() {
+      visible = false
+      await page.evaluate(room_id => window.__wsPush({
+        type: 'room_membership_changed', action: 'removed', room_id, user_id: 'e2e-user',
+      }), ROOM_ID)
+    },
+  }
+}
+
+for (const collapsed of [false, true]) {
+  test(`collaboration keeps the selected path, draft and previous rail (collapsed=${collapsed})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const { toggle, result, questions, advance } = await collaborationRoom(page, collapsed)
+    const panel = page.getByTestId('thread-panel-root')
+    const rail = page.getByTestId('right-rail-root')
+    const main = page.getByPlaceholder('Type a message... (@ to mention, # for rooms)')
+    await expect(page.locator('main textarea')).toHaveCount(1)
+    await main.fill('본문 초안')
+    await toggle.press('Enter')
+    await expect(panel).toHaveCount(0)
+    await expect(rail).toBeVisible({ visible: !collapsed })
+    await page.locator('[data-question-id="n2"] button').click()
+    await expect(panel.getByText(result)).toBeVisible()
+    await expect(panel.getByText(questions[0])).toHaveCount(0)
+    await panel.getByRole('button', { name: 'Show all', exact: true }).click()
+    await expect(panel.getByText(questions[0])).toBeVisible()
+    await page.locator('[data-question-id="n1"] button').click()
+    await expect(panel.getByTestId('peer-branch-filter')).toContainText('프론트엔드 → 품질 검증')
+    const reply = panel.getByPlaceholder('Reply to thread…')
+    await reply.fill('모바일도 확인해 주세요')
+    await advance('finishing')
+    await expect(toggle).toHaveAccessibleName(/3\/3 answered.*finishing/)
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await advance('done')
+    await expect(page.locator('[data-message-id="final"]')).toHaveCount(1)
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(reply).toBeFocused()
+    await expect(reply).toHaveValue('모바일도 확인해 주세요')
+    await expect(main).toHaveValue('본문 초안')
+    await expect(panel.getByTestId('peer-branch-filter')).toContainText('품질 검증')
+    await page.keyboard.press('Escape')
+    await expect(rail).toBeVisible({ visible: !collapsed })
+    await expect(threadTrigger(page)).toBeFocused()
+    await toggle.click()
+    await expect(page.locator('[data-question-id="n1"] button')).toBeVisible()
+  })
+}
+
+test('revoking DM access removes an open thread and its messages', async ({ page }) => {
+  const { toggle, revoke } = await collaborationRoom(page, true)
+  await toggle.click()
+  await page.locator('[data-question-id="n2"] button').click()
+  await page.getByPlaceholder('Reply to thread…').fill('private')
+  await revoke()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByTestId('thread-panel-root')).toHaveCount(0)
+  await expect(page.locator('[data-message-id="msg-root"]')).toHaveCount(0)
+})
+
+test('compact collaboration can be operated by pointer and keyboard at all chat widths', async ({ page }) => {
+  const { toggle } = await collaborationRoom(page, true)
+  for (const width of [375, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 850 })
+    await toggle.click()
+    const row = page.locator('[data-question-id="n1"] button')
+    await expect(row).toBeVisible()
+    expect(await page.getByTestId('chat-column').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await row.press('Enter')
+    await expect(page.getByTestId('peer-branch-filter')).toContainText('품질 검증')
+    await page.keyboard.press('Escape')
+    await expect(row).toBeFocused()
+    await toggle.press('Space')
+    await expect(row).toHaveCount(0)
+  }
 })

@@ -16,19 +16,19 @@ export const AgentRoster = () => (
         </TableRow>
       </TableHeader>
       <TableBody>
-        <TableRow data-state="selected">
+        <TableRow className="agent-member-row" data-state="selected">
           <TableCell style={{ fontWeight: 500 }}>orchestrator</TableCell>
           <TableCell>Claude</TableCell>
-          <TableCell><Badge>online</Badge></TableCell>
+          <TableCell><Badge variant="success">online</Badge></TableCell>
           <TableCell style={{ textAlign: 'right' }}>128</TableCell>
         </TableRow>
-        <TableRow>
+        <TableRow className="agent-member-row">
           <TableCell style={{ fontWeight: 500 }}>reviewer</TableCell>
           <TableCell>Codex</TableCell>
           <TableCell><Badge variant="secondary">idle</Badge></TableCell>
           <TableCell style={{ textAlign: 'right' }}>42</TableCell>
         </TableRow>
-        <TableRow>
+        <TableRow className="agent-member-row">
           <TableCell style={{ fontWeight: 500 }}>builder</TableCell>
           <TableCell>Gemini</TableCell>
           <TableCell><Badge variant="destructive">error</Badge></TableCell>

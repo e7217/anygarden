@@ -20,7 +20,8 @@ interface RoomMemory {
 export default function MemoryPanel({ agentId, active }: { agentId: string; active: boolean }) {
   const { t } = useLocale()
   const location = useLocation()
-  const initialRoom = useRef(location.pathname.match(/^\/rooms\/([^/]+)$/)?.[1] ?? '')
+  const source = typeof location.state?.settingsFrom === 'string' ? location.state.settingsFrom : location.pathname
+  const initialRoom = useRef(source.match(/^\/rooms\/([^/]+)$/)?.[1] ?? '')
   const [rooms, setRooms] = useState<RoomChoice[]>([])
   const [roomId, setRoomId] = useState('')
   const [snapshot, setSnapshot] = useState<RoomMemory | null>(null)

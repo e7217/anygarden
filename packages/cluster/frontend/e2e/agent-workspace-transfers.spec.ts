@@ -61,6 +61,7 @@ test('a large drop streams to the machine and a folder downloads as zip [WS-07]'
   await expect(page.getByTestId('workspace-upload-results')).toContainText('dataset.binUploaded')
   expect(uploads).toEqual([{ path: 'dataset.bin', size: 3 * 1024 * 1024 }])
 
+  await page.getByTestId('workspace-entry-results').hover()
   const download = page.waitForEvent('download')
   await page.getByTestId('workspace-zip-results').click()
   expect((await download).suggestedFilename()).toBe('results.zip')

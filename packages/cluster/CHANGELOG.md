@@ -63,6 +63,12 @@
 
 ### Changed
 
+- Agents opens a radial relationship map and a searchable member directory.
+  Chat keeps delegation details in the existing thread. Each agent has a
+  settings page with one workspace tree for instructions, skills and work
+  files. Edits stay in tab memory until saved or discarded. The room list
+  supports filtering visible project rooms by `participant_agent_id`.
+
 - The codex-cli default model is now `gpt-6.2-sol` (was `gpt-6.1-sol`)
   (#1055). Agents left on the default model switch to it as well.
   **Update Codex CLI to 0.170.0 or later on every machine first:** codex

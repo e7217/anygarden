@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { setDraftOwner } from '@/lib/agentDrafts'
 import { apiFetch } from '@/lib/api';
 import {
   clearAuthSession,
@@ -31,6 +32,7 @@ export function useAuth() {
           if (devResp.ok) {
             const data = await devResp.json();
             setRegisteredToken(data.token);
+            setDraftOwner(data.user);
             setUser(data.user);
             setLoading(false);
             return;
@@ -43,7 +45,11 @@ export function useAuth() {
 
     try {
       const resp = await apiFetch('/api/v1/auth/me');
-      if (resp.ok) setUser(await resp.json());
+      if (resp.ok) {
+        const current = await resp.json();
+        setDraftOwner(current);
+        setUser(current);
+      }
       else { clearAuthSession(); setUser(null); }
     } catch { setUser(null); }
     setLoading(false);
@@ -58,6 +64,7 @@ export function useAuth() {
     if (!resp.ok) throw new Error((await resp.json()).detail || 'Login failed');
     const data = await resp.json();
     setRegisteredToken(data.token);
+    setDraftOwner(data.user);
     setUser(data.user);
     return data;
   };

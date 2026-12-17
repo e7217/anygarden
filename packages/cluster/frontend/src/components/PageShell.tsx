@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import type { useAgents } from '@/hooks/useAgents'
 import Sidebar from '@/components/Sidebar'
 import SidebarExpandButton from '@/components/SidebarExpandButton'
 import { Button } from '@/components/ui/button'
@@ -31,20 +32,26 @@ interface PageShellProps {
    *  layout — such as Topology's canvas — pass
    *  ``false`` and lay out the remaining space themselves. */
   scroll?: boolean
+  /** Share the admin's existing directory and mutation state with the sidebar. */
+  agentStore?: ReturnType<typeof useAgents>
+  /** A workspace with its own tabs can reuse the mobile menu trigger. */
+  navigation?: ReactNode
+  compactTitle?: boolean
 }
 
-export default function PageShell({ title, children, scroll = true }: PageShellProps) {
+export default function PageShell({ title, children, scroll = true, agentStore, navigation, compactTitle }: PageShellProps) {
   const { t } = useLocale()
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   return (
     <div className="flex h-dvh overflow-hidden bg-[var(--color-background)]">
-      <Sidebar selectedRoom={null} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <Sidebar agentStore={agentStore} selectedRoom={null} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <SidebarExpandButton />
       <main className="flex min-w-0 flex-1 flex-col md:min-w-[var(--chat-min-w)] overflow-hidden bg-[var(--color-background)]">
         {/* Mobile top bar — hidden on desktop where the rail is pinned. */}
-        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface)] px-4 md:hidden">
+        <div className={`flex shrink-0 items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface)] px-3 md:px-5 ${navigation ? 'h-[var(--agent-header-height)]' : 'h-14 md:hidden'}`}>
           <Button
+            className="md:hidden"
             variant="ghost"
             size="icon"
             onClick={() => setSidebarOpen(true)}
@@ -52,7 +59,7 @@ export default function PageShell({ title, children, scroll = true }: PageShellP
           >
             <Menu className="h-5 w-5" />
           </Button>
-          <span className="text-caption font-semibold tracking-tight">{title}</span>
+          {navigation ? <><h1 className={compactTitle ? 'sr-only' : 'sr-only text-lead md:not-sr-only md:mr-5'}>{title}</h1>{navigation}</> : <span className="text-caption font-semibold tracking-tight">{title}</span>}
         </div>
         {scroll ? <div className="flex-1 overflow-auto">{children}</div> : children}
       </main>

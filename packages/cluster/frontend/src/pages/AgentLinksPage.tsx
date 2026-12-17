@@ -1,12 +1,14 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
-import { AlertTriangle, ArrowLeftRight, ChevronRight, Network, PanelRightClose, PanelRightOpen, Plus, RefreshCcw, Trash2, X } from 'lucide-react'
+import { Users, Workflow, AlertTriangle, ArrowLeftRight, ChevronRight, Network, PanelRightClose, PanelRightOpen, Plus, RefreshCcw, Trash2, X } from 'lucide-react'
 import PageShell from '@/components/PageShell'
 import PanelResizeHandle from '@/components/PanelResizeHandle'
 import { Button } from '@/components/ui/button'
-import AgentLinksCanvas, { type LinkSelection } from '@/components/agent-links/AgentLinksCanvas'
+import AgentLinksCanvas from '@/components/agent-links/AgentLinksCanvas'
 import LinkCreateDialog, { linkErrorMessage, type LinkCreateTarget } from '@/components/agent-links/LinkCreateDialog'
 import { useFeedback } from '@/components/feedback/FeedbackProvider'
-import { useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { AGENT_MAP_PATH, AGENT_MEMBERS_PATH, emptyFilters, useAgentWorkspace } from '@/hooks/useAgentWorkspace'
+import { AgentMembers, MemberDetails, matchesMember } from '@/components/agent-links/AgentMembers'
 import AgentConversationsPanel from '@/components/agent-links/AgentConversationsPanel'
 import AgentOverviewChips from '@/components/agent-links/AgentOverviewSummary'
 import SidebarCreateAgentDialog from '@/components/SidebarCreateAgentDialog'
@@ -49,13 +51,12 @@ function Notice({ title, body, action, tone = 'neutral' }: { title: string; body
 
 /**
  * The empty overview's way forward for an admin: the same create-agent flow
- * as the sidebar's "+" (machine picked inside the dialog). Mounted only in
- * that state, so the page does not load the agent list otherwise.
+ * as the sidebar's "+" (machine picked inside the dialog).
  */
-function AddAgentAction({ onCreated }: { onCreated: () => void }) {
+function AddAgentAction({ store, onCreated }: { store: AgentStore; onCreated: () => void }) {
   const { t } = useLocale()
   const [open, setOpen] = useState(false)
-  const { createAgent, fetchEngineCatalog, availableEngines } = useAgents()
+  const { createAgent, fetchEngineCatalog, availableEngines } = store
   return (
     <>
       <Button onClick={() => setOpen(true)}><Plus /> {t('agentLinks.addAgent')}</Button>
@@ -65,10 +66,11 @@ function AddAgentAction({ onCreated }: { onCreated: () => void }) {
         createAgent={createAgent}
         fetchEngineCatalog={fetchEngineCatalog}
         availableEngines={availableEngines}
-        onCreated={() => {
+        onCreated={created => {
           // The new agent's DM room belongs in the sidebar too.
           window.dispatchEvent(new CustomEvent('anygarden:rooms:invalidate'))
           onCreated()
+          requestAgentAction(created.id, 'settings')
         }}
       />
     </>
@@ -84,22 +86,52 @@ function AddAgentAction({ onCreated }: { onCreated: () => void }) {
  * whole width and a row of counts at its top left sums up what needs the
  * person (#1067).
  */
+type AgentStore = ReturnType<typeof useAgents>
+type Viewer = { id: string; is_admin: boolean }
+
 export default function AgentLinksPage() {
+  const { user } = useAuth()
+  if (!user) return null
+  return user.is_admin ? <AdminWorkspace key={user.id} user={user}/> : <Workspace key={user.id} user={user}/>
+}
+
+// Only admins mount useAgents. Its mutations and list back both the sidebar
+// chat list and the directory, including when the sidebar is folded.
+function AdminWorkspace({ user }: { user: Viewer }) {
+  const store = useAgents()
+  return <Workspace user={user} store={store}/>
+}
+
+function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
   const { t } = useLocale()
   const { confirm, notify } = useFeedback()
   const { graph, loading, errorStatus, refresh, create, remove } = useAgentLinks()
-  const { user } = useAuth()
+  const members = useLocation().pathname === AGENT_MEMBERS_PATH
   const [saving, setSaving] = useState(0)
-  const [selection, setSelection] = useState<LinkSelection>(null)
+  const { selection, setSelection, filters, setFilters, view } = useAgentWorkspace(JSON.stringify([user.id,user.is_admin]))
   const [editor, setEditor] = useState<LinkCreateTarget | null>(null)
   const navigate = useNavigate()
   const activeTurns = useActiveTurns(true)
-  const activeEdges = useActivePeerEdges(true)
-  const alerts = useAgentAlerts(true)
-  const inbox = useProjectInbox(user?.id ?? null)
+  const activeEdges = useActivePeerEdges(!members)
+  const alerts = useAgentAlerts(!members)
+  const inbox = useProjectInbox(members ? null : user.id)
   const { rooms: roomsByProject, agentDMs } = useRooms()
 
+  const adminById = useMemo(() => new Map(store?.agents.map(a => [a.id, a])), [store?.agents])
   const agents = useMemo(() => graph?.agents ?? [], [graph])
+  // Refresh the public graph after creating, editing or deleting an agent.
+  const previous = useRef<typeof adminById | null>(null)
+  useEffect(() => {
+    if (store?.listStatus !== 'ready') return
+    const before = previous.current
+    previous.current = adminById
+    if (!before || before === adminById) return
+    if (before.size !== adminById.size || [...adminById.values()].some(agent => {
+      const old = before.get(agent.id)
+      return !old || old.name !== agent.name || old.engine !== agent.engine ||
+        old.description !== agent.description || old.actual_state !== agent.actual_state
+    })) void refresh()
+  }, [adminById, store?.listStatus, refresh])
   const links = useMemo(() => graph?.links ?? [], [graph])
   const nameOf = useCallback(
     (id: string) => agents.find(agent => agent.id === id)?.name ?? id.slice(0, 8),
@@ -115,6 +147,9 @@ export default function AgentLinksPage() {
     () => new Map(agents.map(agent => [agent.id, agentActivity(agent, activeTurns.roomsByAgent.get(agent.id) ?? [])])),
     [agents, activeTurns],
   )
+  const directory = useMemo(() => agents.map(agent=>({ agent, activity:activity.get(agent.id)!, admin:adminById.get(agent.id) })), [agents, activity, adminById])
+  const rows = useMemo(()=>directory.filter(row=>matchesMember(row,filters)),[directory,filters])
+  const engines = useMemo(()=>Array.from(new Set(agents.flatMap(agent=>agent.engine?[agent.engine]:[]))).sort(),[agents])
   const running = useMemo(() => [...activeTurns.roomIds].map(id => ({
     room: { id, name: roomName(id) ?? t('agentLinks.someRoom') },
     agentIds: agents.filter(agent => activity.get(agent.id)?.roomIds.includes(id)).map(agent => agent.id),
@@ -128,17 +163,17 @@ export default function AgentLinksPage() {
   )
   const openRoom = useCallback((id: string) => navigate(`/rooms/${id}`), [navigate])
   const openHref = useCallback((href: string) => navigate(href), [navigate])
-  // #1077 — the sidebar owns the agent settings dialog; ask it to open, as a chat sender's menu does.
+  // Use the same ID-based route as a chat sender's menu.
   const openSettings = useCallback((agentId: string) => requestAgentAction(agentId, 'settings'), [])
 
   // Drop a selection whose agent or link disappeared (deleted, refetched).
   useEffect(() => {
-    if (!selection) return
+    if (!selection || !graph) return
     const exists = selection.kind === 'agent'
       ? agents.some(agent => agent.id === selection.id)
       : links.some(link => link.id === selection.id)
     if (!exists) setSelection(null)
-  }, [selection, agents, links])
+  }, [selection, agents, links, graph])
 
   const askDelete = useCallback(async (link: AgentLink) => {
     const names = { from: nameOf(link.from_agent_id), to: nameOf(link.to_agent_id) }
@@ -185,6 +220,43 @@ export default function AgentLinksPage() {
   const selectedLink = selection?.kind === 'link' ? links.find(link => link.id === selection.id) ?? null : null
   const selectedAgent = selection?.kind === 'agent' ? agents.find(agent => agent.id === selection.id) ?? null : null
 
+  function openMemberSettings(id: string, focus: 'row' | 'detail') {
+    // Navigation may unmount the list before a batched selection update commits.
+    view.current.selection = { kind: 'agent', id }
+    view.current.focus = focus
+    openSettings(id)
+  }
+  const member = rows.find(row=>row.agent.id===selectedAgent?.id)
+  const memberActive = members && !!member
+  useEffect(() => {
+    if (!members || !graph || store?.listStatus==='loading') return
+    if (selection?.kind==='link' || (selection && !member)) setSelection(null)
+  }, [members, graph, store?.listStatus, selection, member, setSelection])
+
+  const tabs = (
+    <nav aria-label={t('agentLinks.navLabel')} className="flex h-full min-w-0 items-stretch gap-4 sm:gap-6">
+      {(
+        [
+          [AGENT_MAP_PATH, t('agentLinks.map'), Workflow, !members],
+          [AGENT_MEMBERS_PATH, t('agentLinks.members'), Users, members],
+        ] as const
+      ).map(([path, label, Icon, active]) => (
+        <Link
+          key={path}
+          to={path}
+          aria-current={active ? 'page' : undefined}
+          onClick={() => {
+            if (path === AGENT_MEMBERS_PATH && selectedAgent && !member) setFilters(emptyFilters)
+          }}
+          className="flex items-center gap-2 border-b-2 border-transparent px-1 text-caption font-medium text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)] aria-[current=page]:border-[var(--color-brand-text)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--color-brand-text)]"
+        >
+          <Icon aria-hidden size={16} />
+          {label}
+        </Link>
+      ))}
+    </nav>
+  )
+
   let body: ReactNode
   if (loading && !graph) {
     body = <div role="status" className="flex flex-1 items-center justify-center bg-[var(--color-surface-alt)] text-caption font-medium text-[var(--color-foreground-muted)]">{t('agentLinks.loading')}</div>
@@ -199,9 +271,51 @@ export default function AgentLinksPage() {
   } else if (agents.length === 0) {
     // Only an admin can add agents, so only an admin gets the action; everyone
     // else is told who can.
-    body = user?.is_admin
-      ? <Notice title={t('agentLinks.noAgentsTitle')} body={t('agentLinks.noAgentsAdminBody')} action={<AddAgentAction onCreated={() => void refresh()} />} />
+    body = store
+      ? <Notice title={t('agentLinks.noAgentsTitle')} body={t('agentLinks.noAgentsAdminBody')} action={<AddAgentAction store={store} onCreated={() => void refresh()} />} />
       : <Notice title={t('agentLinks.noAgentsTitle')} body={t('agentLinks.noAgentsBody')} />
+  } else if (members) {
+    body = (
+      <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row">
+        <AgentMembers
+          rows={rows}
+          engines={engines}
+          selectedId={member?.agent.id}
+          filters={filters}
+          view={view}
+          onSettings={id => openMemberSettings(id, 'row')}
+          isAdmin={user.is_admin}
+          retryAdmin={store?.listStatus === 'error' ? () => void store.fetchAgents().catch(() => {}) : undefined}
+          onFilter={(next) => {
+            setFilters(next)
+            if (member && !matchesMember(member, next)) setSelection(null)
+          }}
+          onSelect={(id) => {
+            if (id) openAgent(id)
+            else setSelection(null)
+          }}
+        />
+        {member && (
+          <DetailsPanel
+            key={member.agent.id}
+            label={t('agentLinks.details')}
+            layout={panel}
+            panelRef={panelRef}
+            onClose={() => setSelection(null)}
+          >
+            <MemberDetails
+              member={member}
+              onSettings={() => openMemberSettings(member.agent.id, 'detail')}
+              user={user}
+              counts={{
+                in: links.filter((link) => link.to_agent_id === member.agent.id).length,
+                out: links.filter((link) => link.from_agent_id === member.agent.id).length,
+              }}
+            />
+          </DetailsPanel>
+        )}
+      </div>
+    )
   } else {
     body = (
       <div className="relative flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -226,7 +340,7 @@ export default function AgentLinksPage() {
               alerts={alerts}
               onOpenHref={openHref}
               onOpenSettings={user?.is_admin ? openSettings : undefined}
-              focusAgent={focusAgent}
+              focusAgent={focusAgent?.id === selectedAgent?.id ? focusAgent : null}
               summary={<AgentOverviewChips needsYou={needsYou} running={running} activeEdges={activeEdges} roomsWithNews={roomsWithNews} nameOf={nameOf} />}
               leadingActions={
                 <>
@@ -311,15 +425,57 @@ export default function AgentLinksPage() {
   }
 
   return (
-    <PageShell title={t('agentLinks.title')} scroll={false}>
-      <h1 className="sr-only">{t('agentLinks.title')}</h1>
+    <PageShell
+      title={t('agentLinks.title')}
+      scroll={false}
+      agentStore={store}
+      navigation={
+        <>
+          {tabs}
+          <div className="ml-auto flex items-center gap-2">
+            {memberActive && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="hidden lg:inline-flex"
+                aria-controls={PANEL_ID}
+                aria-expanded={!panel.collapsed}
+                aria-label={panel.collapsed ? t('agentLinks.showPanel') : t('agentLinks.hidePanel')}
+                onClick={panel.toggleCollapsed}
+              >
+                {panel.collapsed ? <PanelRightOpen /> : <PanelRightClose />}
+              </Button>
+            )}
+            {members && (
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label={t('common.refresh')}
+                disabled={loading}
+                onClick={() => {
+                  void refresh()
+                  void store?.fetchAgents().catch(() => {})
+                }}
+              >
+                <RefreshCcw />
+              </Button>
+            )}
+          </div>
+        </>
+      }
+    >
+      {errorStatus !== null && graph && (
+        <p role="alert" className="px-4 py-2 text-caption text-[var(--color-danger)]">
+          {t('agentLinks.loadFailed', { status: errorStatus })}
+        </p>
+      )}
       {body}
       <LinkCreateDialog
         target={editor}
         onClose={() => setEditor(null)}
         agents={agents}
         links={links}
-        onCreate={async input => {
+        onCreate={async (input) => {
           const link = await create(input)
           setSelection({ kind: 'link', id: link.id })
         }}
