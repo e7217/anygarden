@@ -14,6 +14,15 @@ from anygarden.interactions import (
 )
 
 
+@pytest.fixture
+def config(config, tmp_path):
+    # WebSocket shutdown can invalidate the SQLite connection (#726). Keep
+    # the accepted answer available for the database checks after disconnect.
+    return config.model_copy(
+        update={"db_url": f"sqlite+aiosqlite:///{tmp_path / 'interactions.db'}"}
+    )
+
+
 def valid_request(kind: str = "question", **over):
     base = {
         "kind": kind,
