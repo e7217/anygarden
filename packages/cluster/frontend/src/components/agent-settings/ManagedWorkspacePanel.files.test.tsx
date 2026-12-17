@@ -17,7 +17,14 @@ const folder = (entries: WorkspaceEntry[], manage = true): ManagedWorkspaceResul
   snapshot: { status: 'ready', cwd: '/srv/agents/agent', engine: 'codex-cli', permission_level: 'standard', reported_at: '2026-10-19T00:00:00Z', runtime_generation: 1, live: true, path: '', entries, next_cursor: null, text: null, preview_status: null, edit_token: TOKEN },
 })
 const json = (value: unknown, status = 200) => ({ ok: status < 400, status, json: async () => value, blob: async () => new Blob(['x']) }) as Response
-afterEach(() => { cleanup(); vi.resetAllMocks() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.resetAllMocks() })
+
+// The unified tree mounts before the machine returns the folder and edit token.
+// Wait for the upload control, which is available only for writable folders.
+async function writableFileList() {
+  await screen.findByRole('button', { name: 'Upload file' })
+  return screen.getByTestId('workspace-file-list')
+}
 
 function serve(entries: () => WorkspaceEntry[], posts: Array<{ url: string; body: Record<string, string> }>, uploadStatus: () => number = () => 200) {
   fetchMock.mockImplementation(async (path, init) => {
@@ -63,7 +70,7 @@ it('uploads dropped files and asks before replacing one [WS-02]', async () => {
   serve(() => [entry('b.txt')], posts, () => (++uploads === 2 ? 409 : 200))
   const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
   render(<ManagedWorkspacePanel agentId="agent" />)
-  const list = await screen.findByTestId('workspace-file-list')
+  const list = await writableFileList()
   const files = [new File(['A'], 'a.txt'), new File(['B'], 'b.txt'), new File(['x'.repeat(1024 * 1024 + 1)], 'big.bin')]
   fireEvent.dragEnter(list, { dataTransfer: { types: ['Files'], files } })
   expect(screen.getByTestId('workspace-drop-overlay')).toBeInTheDocument()
@@ -83,7 +90,7 @@ it('skips a conflicting file when replacing is declined', async () => {
   serve(() => [entry('b.txt')], posts, () => 409)
   vi.spyOn(window, 'confirm').mockReturnValue(false)
   render(<ManagedWorkspacePanel agentId="agent" />)
-  const list = await screen.findByTestId('workspace-file-list')
+  const list = await writableFileList()
   fireEvent.drop(list, { dataTransfer: { types: ['Files'], files: [new File(['B'], 'b.txt')] } })
   expect(await screen.findByTestId('workspace-upload-results')).toHaveTextContent('b.txtSkipped')
   expect(posts.map(post => post.url.split('/').pop())).toEqual(['upload'])
@@ -117,7 +124,7 @@ describe('large transfers (#914)', () => {
     vi.stubGlobal('XMLHttpRequest', FakeXhr)
     fetchMock.mockResolvedValue(json(transferFolder([])))
     render(<ManagedWorkspacePanel agentId="agent" />)
-    const list = await screen.findByTestId('workspace-file-list')
+    const list = await writableFileList()
     const big = new File([new Uint8Array(2 * 1024 * 1024)], 'big.bin')
     fireEvent.drop(list, { dataTransfer: { types: ['Files'], files: [big] } })
     expect(await screen.findByTestId('workspace-upload-results')).toHaveTextContent('big.binUploaded')
@@ -125,7 +132,6 @@ describe('large transfers (#914)', () => {
     expect(FakeXhr.sent[0].method).toBe('PUT')
     expect(FakeXhr.sent[0].url).toBe(`/api/v1/agents/agent/workspace/upload-stream?path=big.bin&edit_token=${TOKEN}`)
     expect(FakeXhr.sent[0].body).toBe(big)
-    vi.unstubAllGlobals()
   })
 
   it('downloads a folder as zip [WS-07]', async () => {
