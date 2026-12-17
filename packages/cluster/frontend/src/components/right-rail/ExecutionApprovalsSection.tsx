@@ -9,11 +9,17 @@ import { useLocale } from '@/i18n/LocaleProvider'
 
 type Decide = ReturnType<typeof useExecutionApprovals>['decide']
 
+function isPending(approval: ExecutionApproval) {
+  return approval.status === 'pending' && approval.is_current === true
+    && !approval.revoked && !approval.permit_revoked
+    && (!approval.disposition || approval.disposition === 'current')
+}
+
 export function ApprovalCard({ approval, decide, onNavigate, taskHref, sourceTaskHref, compact = false, expanded = false }: { approval: ExecutionApproval; decide: Decide; onNavigate?: () => void; taskHref?: string; sourceTaskHref?: string; compact?: boolean; expanded?: boolean }) {
   const { t, formatDate } = useLocale()
   const [sending, setSending] = useState<ApprovalDecision | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const pending = approval.status === 'pending' && approval.is_current === true
+  const pending = isPending(approval)
   const status = approval.status === 'pending' && !pending ? t('executionApprovals.inactive') : t(`executionApprovals.status.${approval.status}`)
   const action = approval.action_kind === 'submission' ? t('executionApprovals.submitArtifact') : approval.action_kind === 'deployment' ? t('executionApprovals.deployArtifact') : approval.action_kind
   const timestamp = approval.finished_at ?? approval.executed_at ?? approval.decided_at ?? approval.created_at
@@ -59,7 +65,7 @@ export default function ExecutionApprovalsSection({ roomId, onNavigate }: { room
   const { t } = useLocale()
   const { approvals, error, decide } = useExecutionApprovals(roomId)
   if (approvals.length === 0 && !error) return null
-  const pending = approvals.filter(approval => approval.status === 'pending' && approval.is_current === true)
+  const pending = approvals.filter(isPending)
   const history = approvals.filter(approval => !pending.includes(approval))
   return <section data-testid="execution-approvals-section" className="min-w-0 space-y-2 border-b border-[var(--color-border)] px-3 py-2">
     <h3 className="text-caption font-semibold">{t('executionApprovals.title')} · {pending.length}</h3>

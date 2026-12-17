@@ -2499,3 +2499,54 @@ async def test_delegate_to_subroom_result_wakes_the_lead_to_complete(harness):
         summary="Login bug fixed: emails are normalized before comparison.",
     )
     assert completed["status"] == "completed"
+
+
+@pytest.mark.req("EXE-06")
+async def test_history_links_only_request_and_delivery_turns(harness, monkeypatch):
+    _Portal(monkeypatch)
+    ready = await _ready_for_approval(harness)
+    approval = await _request_approval(harness, ready)
+    async with harness.sessions() as db:
+        owner = await db.scalar(select(User).where(User.email == "owner@anygarden.io"))
+        owner.is_admin = True
+        await db.commit()
+
+    async def check_link(turn):
+        response = await harness.client.get(
+            f"/api/v1/turns/{turn.request_id}", headers=harness.user(),
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["approval_room_id"] == harness.ids["lead_room"]
+        assert response.json()["approval_ids"] == [approval["id"]]
+        url = f"/api/v1/rooms/{harness.ids['lead_room']}/execution-approvals"
+        for key, expected in [(turn.request_id, [approval["id"]]), ("unrelated", [])]:
+            listed = await harness.client.get(url, params={"request_id": key}, headers=harness.user())
+            assert [item["id"] for item in listed.json()] == expected
+
+    await check_link(ready["releaser_turn"])
+    assert (await _decide(harness, approval["id"], "approve")).status_code == 200
+    await harness.end_turn(ready["releaser_turn"])
+    resumed = await harness.deliver("releaser")
+    await harness.tool(resumed, "execute_approved_project_action", approval_id=approval["id"])
+    await check_link(resumed)
+
+
+@pytest.mark.req("EXE-06")
+async def test_history_disables_approval_after_input_change(harness):
+    ready = await _ready_for_approval(harness)
+    approval = await _request_approval(harness, ready)
+    url = f"/api/v1/rooms/{harness.ids['lead_room']}/execution-approvals"
+    params = {"request_id": ready["releaser_turn"].request_id}
+    # The ordinary room contract is still accessible without admin rights.
+    assert (await harness.client.get(url, headers=harness.user())).status_code == 200
+    assert (await harness.client.get(url, params=params, headers=harness.user())).status_code == 403
+    async with harness.sessions() as db:
+        owner = await db.get(User, harness.ids["owner"])
+        owner.is_admin = True
+        execution = await db.get(ProjectExecution, ready["execution"]["execution_id"])
+        execution.input_revision += 1
+        await db.commit()
+    listed = await harness.client.get(url, params=params, headers=harness.user())
+    row, = listed.json()
+    assert not row["is_current"] and not row["can_decide"]
+    assert (await _decide(harness, approval["id"], "approve")).status_code == 409

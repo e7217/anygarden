@@ -28,6 +28,7 @@ from anygarden.db.models import (
     Agent,
     AgentFile,
     AgentToken,
+    AgentTurn,
     Machine,
     MachineEngine,
     Participant,
@@ -2183,6 +2184,7 @@ async def get_agent_activity(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     outcome: str | None = None,
     engine: str | None = None,
+    request_id: str | None = None,
     before_timestamp: datetime | None = None,
     before_id: Annotated[str | None, Query(min_length=1, max_length=36)] = None,
     after_timestamp: datetime | None = None,
@@ -2221,6 +2223,18 @@ async def get_agent_activity(
         )
         .limit(limit)
     )
+    if request_id is not None:
+        from anygarden.rooms.authorization import accessible_room_ids
+
+        turn = await db.get(AgentTurn, request_id)
+        if turn is None or turn.agent_id != agent_id or turn.room_id not in await accessible_room_ids(
+            db, identity=identity, scope="turns.activity"
+        ):
+            raise HTTPException(404, "Turn not available")
+        stmt = stmt.where(
+            ActivityLog.request_id == request_id,
+            or_(ActivityLog.room_id == turn.room_id, ActivityLog.room_id.is_(None)),
+        )
     if before:
         stmt = stmt.where(
             or_(

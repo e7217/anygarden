@@ -12,7 +12,7 @@ export interface ActivityLog {
 interface Cursor { timestamp: string; id: string }
 type Operation = 'initial' | 'refresh' | 'older'
 interface Snapshot {
-  agentId: string | null
+  scope: string | null
   logs: ActivityLog[]
   loaded: boolean
   pending: Operation | null
@@ -25,7 +25,7 @@ const PAGE_SIZE = 50
 const UPDATE_SIZE = 200
 const MAX_UPDATE_PAGES = 5
 export const ACTIVITY_POLL_MS = 5000
-const empty = (agentId: string | null): Snapshot => ({ agentId, logs: [], loaded: false, pending: null, error: null, hasMore: false, olderCursor: null, catchupCursor: null })
+const empty = (scope: string | null): Snapshot => ({ scope, logs: [], loaded: false, pending: null, error: null, hasMore: false, olderCursor: null, catchupCursor: null })
 
 function mergeRows(previous: ActivityLog[], incoming: ActivityLog[]): ActivityLog[] {
   const rows = new Map(previous.map(row => [row.id, row]))
@@ -58,8 +58,9 @@ export function hasPendingActivity(logs: ActivityLog[]): boolean {
 }
 
 /** Cursor-backed event history. Old pages stay visible while new events catch up. */
-export function useAgentActivity(agentId: string | null, active = true) {
-  const [snapshot, setSnapshot] = useState<Snapshot>(() => empty(agentId))
+export function useAgentActivity(agentId: string | null, active = true, requestId?: string) {
+  const scope = requestId ? JSON.stringify([agentId, requestId]) : agentId
+  const [snapshot, setSnapshot] = useState<Snapshot>(() => empty(scope))
   const snapshotRef = useRef(snapshot)
   const generation = useRef(0)
   const mounted = useRef(false)
@@ -68,15 +69,16 @@ export function useAgentActivity(agentId: string | null, active = true) {
   const publish = useCallback((next: Snapshot) => { snapshotRef.current = next; setSnapshot(next) }, [])
 
   const load = useCallback(async (operation: Operation) => {
-    if (!mounted.current || !agentId || !active || inFlight.current || snapshotRef.current.agentId !== agentId) return
+    if (!mounted.current || !agentId || !active || inFlight.current || snapshotRef.current.scope !== scope) return
     const context = generation.current
     const controller = new AbortController()
     inFlight.current = controller
     const valid = () => mounted.current && generation.current === context && !controller.signal.aborted
-    const current = snapshotRef.current.agentId === agentId ? snapshotRef.current : empty(agentId)
+    const current = snapshotRef.current.scope === scope ? snapshotRef.current : empty(scope)
     publish({ ...current, pending: operation, error: null })
     async function page(direction?: 'before' | 'after', cursor?: Cursor, limit = PAGE_SIZE + 1): Promise<ActivityLog[]> {
       const query = new URLSearchParams({ limit: String(limit) })
+      if (requestId) query.set('request_id', requestId)
       if (direction && cursor) {
         query.set(`${direction}_timestamp`, cursor.timestamp)
         query.set(`${direction}_id`, cursor.id)
@@ -87,7 +89,7 @@ export function useAgentActivity(agentId: string | null, active = true) {
       const rows: unknown = await response.json()
       if (!valid()) throw new Error('obsolete activity response')
       if (!Array.isArray(rows)) throw new Error('invalid activity response')
-      return rows as ActivityLog[]
+      return requestId ? (rows as ActivityLog[]).filter(row => row.request_id === requestId) : rows as ActivityLog[]
     }
     try {
       if (operation === 'refresh' && current.logs.length > 0) {
@@ -119,14 +121,14 @@ export function useAgentActivity(agentId: string | null, active = true) {
         publish({ ...snapshotRef.current, pending: null })
       }
     }
-  }, [agentId, active, publish])
+  }, [agentId, active, publish, scope, requestId])
 
   useEffect(() => {
     generation.current += 1
     mounted.current = true
     inFlight.current?.abort()
     inFlight.current = null
-    if (snapshotRef.current.agentId !== agentId) publish(empty(agentId))
+    if (snapshotRef.current.scope !== scope) publish(empty(scope))
     else if (snapshotRef.current.pending) publish({ ...snapshotRef.current, pending: null })
     if (active && agentId) void load(snapshotRef.current.loaded ? 'refresh' : 'initial')
     return () => {
@@ -135,7 +137,7 @@ export function useAgentActivity(agentId: string | null, active = true) {
       inFlight.current?.abort()
       inFlight.current = null
     }
-  }, [agentId, active, load, publish])
+  }, [agentId, active, load, publish, scope])
 
   useEffect(() => {
     const changed = () => setVisible(document.visibilityState !== 'hidden')
@@ -143,7 +145,7 @@ export function useAgentActivity(agentId: string | null, active = true) {
     return () => document.removeEventListener('visibilitychange', changed)
   }, [])
 
-  const state = snapshot.agentId === agentId ? snapshot : empty(agentId)
+  const state = snapshot.scope === scope ? snapshot : empty(scope)
   const updating = hasPendingActivity(state.logs) || Boolean(state.catchupCursor)
   useEffect(() => {
     if (!active || !visible || !updating || state.pending || state.error) return

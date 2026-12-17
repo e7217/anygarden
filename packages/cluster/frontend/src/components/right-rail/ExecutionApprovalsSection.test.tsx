@@ -30,9 +30,36 @@ describe('compact approval disclosure', () => {
     fireEvent.click(button)
     await waitFor(() => expect(decide).toHaveBeenCalledWith('approval', 'approve'))
   })
-  it.each([{ can_decide: false }, { is_current: false }])('does not expose decisions when disallowed: %j', changes => {
+  it.each([{ can_decide: false }, { is_current: false }, { revoked: true }, { permit_revoked: true }, { disposition: 'superseded' as const }])('does not expose decisions when disallowed: %j', changes => {
     render(<MemoryRouter><ApprovalCard compact approval={{ ...approval, ...changes }} decide={vi.fn()} /></MemoryRouter>)
     expect(screen.queryByTestId('execution-approval-approve-approval')).not.toBeInTheDocument()
     expect(screen.queryByTestId('execution-approval-reject-approval')).not.toBeInTheDocument()
   })
+})
+
+it.each(['failed', 'unknown'] as const)('[COL-24] separates approval from %s delivery', status => {
+  const record: ExecutionApproval = { ...approval, decision: 'approve', status }
+  render(<MemoryRouter><ApprovalCard approval={record} decide={vi.fn()} expanded /></MemoryRouter>)
+  expect(screen.getByTestId('execution-effect-approval')).toHaveTextContent(
+    status === 'unknown' ? 'No automatic resend' : 'Transmission failed',
+  )
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull()
+})
+
+it('[COL-24] disables both decisions while one is pending', async () => {
+  let finish!: () => void
+  const decide = vi.fn(() => new Promise<{approval: null; error: string}>(resolve => {
+    finish = () => resolve({ approval: null, error: 'Connection lost' })
+  }))
+  render(<MemoryRouter><ApprovalCard approval={approval} decide={decide} /></MemoryRouter>)
+  const approve = screen.getByTestId('execution-approval-approve-approval')
+  const reject = screen.getByTestId('execution-approval-reject-approval')
+  fireEvent.click(approve)
+  expect(approve).toBeDisabled()
+  expect(reject).toBeDisabled()
+  fireEvent.click(reject)
+  expect(decide).toHaveBeenCalledTimes(1)
+  finish()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Connection lost')
 })
