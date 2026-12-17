@@ -5,6 +5,21 @@ The agent settings Activity section shows stored lifecycle events grouped by
 Refresh and failed-page retry preserve previously loaded records. Older pages
 remain available while in-progress requests receive new events.
 
+## Run history
+
+**Agents → Runs** is the administrator view of durable turns. Each row identifies one `request_id`. Agent settings still shows lifecycle events, including system events without a request ID.
+
+| Endpoint | Contract |
+| --- | --- |
+| `GET /api/v1/turns` | Array, descending by `(created_at, request_id)`. Existing `room_id`, `agent_id`, `state` and `limit` parameters still work. `q` matches the agent name, readable room name or title. The title falls back to the first 160 characters of the triggering message. |
+| `GET /api/v1/turns/{request_id}` | One run with `parents`, `children`, `approval_room_id` and `approval_ids`. Missing IDs return 404. Relationships come from peer requests, logged parent IDs or parent tasks. |
+| `GET /api/v1/agents/{agent_id}/activity?request_id=…` | Restricts the existing event cursor to a single readable turn belonging to this agent. |
+| `GET /api/v1/rooms/{room_id}/execution-approvals?request_id=…` | The administrator filter matches the approval request or delivery turn. Room permissions still govern the ordinary unfiltered view and decisions. |
+
+Supply both `before_created_at` (with timezone) and `before_request_id` from the last visible row to fetch older runs. This boundary is exclusive. Partial cursors return 422. The UI requests one extra row to detect another page and never uses the activity cursor for this list. Run queries pause while the tab is hidden. Switching views cancels outstanding reads.
+
+The room content check covers the search predicate as well as the displayed excerpt and message link. Recovery metadata may remain when the content is unavailable. A run's status, engine outcome, human decision and delivery result are independent. A missing relationship, historical model or machine is never inferred from the current agent configuration.
+
 ## API contract
 
 `GET /api/v1/agents/{agent_id}/activity` remains an **array** of `ActivityLogOut`.
@@ -15,6 +30,7 @@ Existing callers with no cursor retain latest-first behavior and a default
 | --- | --- |
 | `limit` | Integer from 1 to 200, inclusive; default 50 |
 | `outcome`, `engine` | Existing optional exact-match filters |
+| `request_id` | Optional exact run ID, checked against the agent and room access |
 | `before_timestamp` + `before_id` | Older rows, ordered by `(timestamp DESC, id DESC)` |
 | `after_timestamp` + `after_id` | Newer rows, ordered by `(timestamp ASC, id ASC)` |
 
