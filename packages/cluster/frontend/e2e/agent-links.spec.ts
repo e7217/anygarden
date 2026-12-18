@@ -1069,10 +1069,13 @@ test.describe('Agent directory', () => {
     await expect(row.getByRole('button', { name: 'Settings for Developer' })).toBeFocused()
     await expect(search).toHaveValue('custom-v1')
     await expect(row).toHaveAttribute('data-state', 'selected')
-    await page.getByTestId('sidebar-tasks').click()
-    await expect(page.locator('#inbox-type')).toHaveValue('task')
+    await expect(page.getByTestId('sidebar-tasks')).toHaveCount(0)
     await page.getByTestId('sidebar-inbox').click()
-    await expect(page.locator('#inbox-type')).toHaveValue('')
+    await page.getByTestId('inbox-tab-task').click()
+    await expect(page).toHaveURL(/inbox\?type=task$/)
+    await expect(page.getByTestId('sidebar-inbox')).toHaveAttribute('aria-current', 'page')
+    await page.getByTestId('sidebar-inbox').click()
+    await expect(page.getByTestId('inbox-tab-all')).toHaveAttribute('aria-current', 'page')
   })
 
   test('narrow directory retains scroll and the selected row after a tab switch', async ({ page }) => {

@@ -21,6 +21,7 @@ import { useActiveTurns } from '@/hooks/useActiveTurns'
 import { useAgentAlerts } from '@/hooks/useAgentAlerts'
 import { useActivePeerEdges } from '@/hooks/useActivePeerEdges'
 import { useOverviewPanelLayout } from '@/hooks/useOverviewPanelLayout'
+import { inboxAction } from '@/lib/inbox'
 import { useProjectInbox } from '@/hooks/useProjectInbox'
 import { useRooms } from '@/hooks/useRooms'
 import { useLocale } from '@/i18n/LocaleProvider'
@@ -423,6 +424,7 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
 
   return (
     <PageShell
+      inboxCount={inbox.items?.filter(inboxAction).length}
       title={t('agentLinks.title')}
       scroll={false}
       agentStore={store}

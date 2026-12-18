@@ -40,6 +40,9 @@ spacing. Reference them as `var(--token)` in `style={{…}}` or via the matching
 
 ## Workspace primitives
 
+- `DataTable` takes a localized `label` and the same header, body and row components as `Table`. Place it in a bounded flex column for scrolling. Mark a selected row with `data-state="selected"`. Use `workspace-ui` on the surrounding layout for desktop typography.
+- `DetailPanel` takes `label`, `closeLabel`, `onClose` and content. Set its width in the parent layout. Restore the opening control's focus on close.
+
 - `AgentTaskRow` groups one operation with its status. Supply `onSelect` only when a related detail exists.
 - `AgentApproval` shows the precise question, impact and status. Omit `decision` after resolution or expiry. Lock both actions with `busy` during submission. Confirmation of approval does not confirm delivery.
 - `AgentNodeCard` takes a full `label`, a `detail` line, optional decorative `icon`, controlled `selected` and `onClick`. Its footprint comes from `--agent-node-width` and `--agent-node-height`. Keep connection ports outside the button.

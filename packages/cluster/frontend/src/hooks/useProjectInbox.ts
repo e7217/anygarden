@@ -62,7 +62,9 @@ async function responseError(response: Response): Promise<string> {
 }
 
 export function useProjectInbox(userId: string | null) {
-  const scope = useMemo(() => ({ active: true, sequence: 0, controller: null as AbortController | null }), [userId])
+  const scope = useMemo(() => ({ active: true, sequence: 0, pending: new Set<string>(), controller: null as AbortController | null }), [userId])
+  // An action can outlive its detail panel when the user switches rows.
+  const [submitting, setSubmitting] = useState<ReadonlySet<string>>(new Set())
   const currentScope = useRef(scope)
   currentScope.current = scope
   const isCurrent = useCallback(() => scope.active && currentScope.current === scope, [scope])
@@ -75,8 +77,11 @@ export function useProjectInbox(userId: string | null) {
     scope.controller = controller
     try {
       const response = await apiFetch('/api/v1/inbox', { signal: controller.signal })
-      if ((response.status === 401 || response.status === 403) && isCurrent() && sequence === scope.sequence) {
-        setSnapshot({ scope, data: { items: [], projects: [] }, loading: false, error: await responseError(response) })
+      if (response.status === 401 || response.status === 403) {
+        const error = await responseError(response)
+        if (isCurrent() && sequence === scope.sequence) {
+          setSnapshot({ scope, data: { items: [], projects: [] }, loading: false, error })
+        }
         return
       }
       if (!response.ok) throw new Error(await responseError(response))
@@ -92,6 +97,7 @@ export function useProjectInbox(userId: string | null) {
   }, [userId, scope, isCurrent])
   useEffect(() => {
     scope.active = true
+    setSubmitting(new Set(scope.pending))
     void refresh()
     const onFocus = () => { if (document.visibilityState === 'visible') void refresh() }
     const interval = window.setInterval(onFocus, 15000)
@@ -112,11 +118,18 @@ export function useProjectInbox(userId: string | null) {
     }
   }, [scope, refresh])
   const mutate = useCallback(async <T extends ExecutionRequest | ExecutionApproval>(kind: 'question' | 'approval', id: string, url: string, body: object): Promise<{ record: T | null; error: string | null }> => {
-    if (!isCurrent()) return { record: null, error: null }
+    const key = `${kind}:${id}`
+    if (!isCurrent() || scope.pending.has(key)) return { record: null, error: null }
+    scope.pending.add(key)
+    setSubmitting(new Set(scope.pending))
     try {
       const response = await apiFetch(url, { method: 'POST', body: JSON.stringify(body) })
       if (!isCurrent()) return { record: null, error: null }
-      if (!response.ok) throw new Error(await responseError(response))
+      if (!response.ok) {
+        const error = await responseError(response)
+        if ([401, 403, 404, 409, 410].includes(response.status)) await refresh()
+        throw new Error(error)
+      }
       const record = await response.json() as T
       if (!isCurrent() || record.id !== id) return { record: null, error: null }
       ++scope.sequence
@@ -132,6 +145,9 @@ export function useProjectInbox(userId: string | null) {
       const message = error instanceof Error ? error.message : 'HTTP 500'
       if (isCurrent()) setSnapshot(previous => ({ ...previous, error: message }))
       return isCurrent() ? { record: null, error: message } : { record: null, error: null }
+    } finally {
+      scope.pending.delete(key)
+      if (isCurrent()) setSubmitting(new Set(scope.pending))
     }
   }, [scope, isCurrent, refresh])
   const answer = useCallback(async (id: string, answer: string) => {
@@ -143,5 +159,5 @@ export function useProjectInbox(userId: string | null) {
     return { approval: result.record, error: result.error }
   }, [mutate])
   const current = snapshot.scope === scope ? snapshot : { data: { items: [], projects: [] }, loading: true, error: null }
-  return { ...current.data, loading: current.loading, error: current.error, refresh, answer, decide }
+  return { ...current.data, loading: current.loading, error: current.error, submitting, refresh, answer, decide }
 }

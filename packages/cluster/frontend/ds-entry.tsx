@@ -19,3 +19,5 @@ export * from "@/components/ui/separator";
 export * from "@/components/ui/table";
 export * from "@/components/ui/tabs";
 export * from "@/components/ui/textarea";
+export * from "@/components/ui/data-table";
+export * from "@/components/ui/detail-panel";

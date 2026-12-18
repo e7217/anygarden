@@ -23,6 +23,7 @@ import { useLocale } from '@/i18n/LocaleProvider'
  * §5 "Layout Principles".
  */
 interface PageShellProps {
+  inboxCount?: number
   /** Mobile top-bar label. The bar is hidden ≥ md, where the rail is
    *  always visible and pages supply their own header/content. */
   title: string
@@ -36,20 +37,44 @@ interface PageShellProps {
   agentStore?: ReturnType<typeof useAgents>
   /** A workspace with its own tabs can reuse the mobile menu trigger. */
   navigation?: ReactNode
+  stackNavigation?: boolean
   compactTitle?: boolean
 }
 
-export default function PageShell({ title, children, scroll = true, agentStore, navigation, compactTitle }: PageShellProps) {
+export default function PageShell({
+  inboxCount,
+  title,
+  children,
+  scroll = true,
+  agentStore,
+  navigation,
+  stackNavigation,
+  compactTitle,
+}: PageShellProps) {
   const { t } = useLocale()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const headerLayout = stackNavigation
+    ? 'flex-wrap gap-y-0 md:h-[var(--agent-header-height)] md:flex-nowrap'
+    : navigation
+      ? 'h-[var(--agent-header-height)]'
+      : 'h-14 md:hidden'
+  const titleStyle = stackNavigation ? 'text-lead md:mr-3' : 'sr-only text-lead md:not-sr-only md:mr-5'
 
   return (
     <div className="flex h-dvh overflow-hidden bg-[var(--color-background)]">
-      <Sidebar agentStore={agentStore} selectedRoom={null} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <Sidebar
+        inboxCount={inboxCount}
+        agentStore={agentStore}
+        selectedRoom={null}
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
       <SidebarExpandButton />
       <main className="workspace-ui flex min-w-0 flex-1 flex-col md:min-w-[var(--chat-min-w)] overflow-hidden bg-[var(--color-background)]">
         {/* Mobile top bar — hidden on desktop where the rail is pinned. */}
-        <div className={`flex shrink-0 items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface)] px-3 md:px-5 ${navigation ? 'h-[var(--agent-header-height)]' : 'h-14 md:hidden'}`}>
+        <div
+          className={`flex shrink-0 items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface)] px-3 md:px-5 ${headerLayout}`}
+        >
           <Button
             className="md:hidden"
             variant="ghost"
@@ -59,7 +84,14 @@ export default function PageShell({ title, children, scroll = true, agentStore, 
           >
             <Menu className="h-5 w-5" />
           </Button>
-          {navigation ? <><h1 className={compactTitle ? 'sr-only' : 'sr-only text-lead md:not-sr-only md:mr-5'}>{title}</h1>{navigation}</> : <span className="text-caption font-semibold tracking-tight">{title}</span>}
+          {navigation ? (
+            <>
+              <h1 className={compactTitle ? 'sr-only' : titleStyle}>{title}</h1>
+              {navigation}
+            </>
+          ) : (
+            <span className="text-caption font-semibold tracking-tight">{title}</span>
+          )}
         </div>
         {scroll ? <div className="flex-1 overflow-auto">{children}</div> : children}
       </main>
