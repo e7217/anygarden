@@ -54,12 +54,14 @@ export function DetailsPanel({
   label,
   layout,
   panelRef,
+  inlineClose = false,
   onClose,
   children,
 }: {
   label: string
   layout: ReturnType<typeof useOverviewPanelLayout>
   panelRef: RefObject<HTMLElement | null>
+  inlineClose?: boolean
   onClose: () => void
   children: ReactNode
 }) {
@@ -90,7 +92,7 @@ export function DetailsPanel({
         showClassName="lg:block"
       />
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        <div className="mb-2 flex justify-end">
+        <div className={inlineClose ? 'float-right ml-2' : 'mb-2 flex justify-end'}>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label={t('agentLinks.closeDetails')}>
             <X />
           </Button>

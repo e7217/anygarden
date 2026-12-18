@@ -582,6 +582,17 @@ test.describe('agent links', () => {
     await expect(card).not.toContainText('Failed:')
     await expect(card).toContainText('Waiting for you: Create a room')
     await expect(card).toContainText('3 queued tasks')
+    // The mobile sheet takes over the selected card's room and alert actions.
+    await page.setViewportSize({ width: 375, height: 900 })
+    await dev.click()
+    await expect(card).toBeHidden()
+    const sheet = page.getByTestId('agent-reach-details')
+    await expect(sheet).toContainText('3 queued tasks')
+    const alert = sheet.getByRole('button', { name: 'Waiting for you: Create a room' })
+    await expect(alert).toBeVisible()
+    expect((await alert.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await alert.click()
+    await expect(page).toHaveURL(/rooms\/room-1$/)
   })
 
   test('[COL-23] an admin opens an agent\'s settings from the gear on its circle', async ({ page }) => {
@@ -806,6 +817,7 @@ test.describe('agent links', () => {
     await signIn(page)
     await page.goto('/agents/links')
     await page.getByTestId('rf__node-a-dev').click()
+    await page.locator('#agent-links-panel').getByRole('button', { name: 'Open chat' }).click()
     await expect(page.getByRole('link', { name: 'Release planning', exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Fix login', exact: true })).toBeVisible()
     await page.locator('.react-flow__controls-zoomin').click()
@@ -828,6 +840,7 @@ test.describe('agent links', () => {
     const node = page.getByTestId('rf__node-a-dev')
     await node.click()
     const details = page.getByRole('complementary', { name: 'Details', exact: true })
+    await page.locator('#agent-links-panel').getByRole('button', { name: 'Open chat' }).click()
     await expect(details.getByRole('link', { name: 'Release planning', exact: true })).toBeVisible()
     await expect.poll(async () => {
       const n = await node.boundingBox(), d = await details.boundingBox()
@@ -854,6 +867,7 @@ test.describe('agent links', () => {
     await signIn(page)
     await page.goto('/agents/links')
     await page.getByTestId('rf__node-a-dev').click()
+    await page.locator('#agent-links-panel').getByRole('button', { name: 'Open chat' }).click()
     await expect(page.getByRole('link', { name: 'Release planning', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'New conversation', exact: true })).toHaveCount(0)
   })
@@ -977,7 +991,7 @@ test.describe('Agent directory', () => {
     await stubApi(page, [], dmPosts, false)
     const adminCalls: string[] = []
     page.on('request', (request) => {
-      if (/^\/api\/v1\/agents(?:\/|$)/.test(new URL(request.url()).pathname)) adminCalls.push(request.url())
+      if (/^\/api\/v1\/(agents(?:\/|$)|turns$)/.test(new URL(request.url()).pathname)) adminCalls.push(request.url())
     })
     await signIn(page)
     await page.getByRole('link', { name: 'Members', exact: true }).click()
@@ -987,6 +1001,7 @@ test.describe('Agent directory', () => {
     const row = page.getByTestId('member-a-dev')
     await row.getByRole('button', { name: 'Developer' }).press('Enter')
     const panel = page.locator('#agent-links-panel')
+    await page.locator('#agent-links-panel').getByRole('button', { name: 'Open chat' }).click()
     await expect(panel.getByRole('link', { name: 'Fix login' })).toBeVisible()
     await expect(panel.getByRole('link', { name: /e2e-room/ })).toHaveAttribute('href', '/rooms/room-1')
     await expect(panel.getByRole('button', { name: 'Settings' })).toHaveCount(0)
@@ -996,6 +1011,7 @@ test.describe('Agent directory', () => {
     await page.goBack()
     await expect(search).toHaveValue('devel')
     await expect(row).toHaveAttribute('data-state', 'selected')
+    await expect(panel.getByRole('button', { name: 'Open chat' })).toHaveAttribute('aria-expanded', 'true')
     await panel.getByRole('link', { name: 'Fix login' }).click()
     await expect(page).toHaveURL(/\/rooms\/dm-dev-2$/)
     const chats = page.locator('#sidebar-agents-list').getByRole('group', { name: 'Developer' })
@@ -1397,3 +1413,54 @@ for (const theme of ['light', 'dark']) for (const locale of ['ko', 'en']) {
     }
   })
 }
+
+test('[COL-14] [COL-18] [COL-24] map and members share the selected agent, actions and latest run', async ({ page }) => {
+  const dms: string[] = []
+  const posted: unknown[] = []
+  await stubWebSocket(page)
+  await stubApi(page, posted, dms)
+  const calls = await stubRuns(page)
+  const dev = {
+    ...agents[0], desired_state: 'running', model: 'custom-v1', permission_level: 'standard',
+    placement: { machine_id: 'm', machine_name: 'studio-02', is_local: true },
+  }
+  await page.route('**/api/v1/agents', route => fulfillJson(route, 200, [dev]))
+  await page.route('**/api/v1/agents/a-dev', route => fulfillJson(route, 200, dev))
+  await page.route('**/api/v1/**/models', route => fulfillJson(route, 200, { models: [], reasoning_levels: [] }))
+  await page.route('**/api/v1/rooms?is_dm=true&representative_agent_id=a-dev', route =>
+    fulfillJson(route, 200, [{ id: 'dm-existing', name: 'Existing chat', is_dm: true, representative_agent_id: 'a-dev' }]))
+  await signIn(page)
+  await page.getByTestId('rf__node-a-dev').click()
+  const rail = page.getByTestId('agent-reach-details')
+  const latest = rail.getByTestId('agent-latest-run')
+  for (const view of ['Map', 'Members']) {
+    if (view === 'Members') await page.getByRole('link', { name: view, exact: true }).click()
+    await expect(rail.getByRole('heading', { name: 'Developer' })).toBeVisible()
+    await expect(rail.getByRole('link', { name: 'Open chat' })).toHaveAttribute('href', '/rooms/dm-existing')
+    await expect(rail.getByRole('button', { name: 'Settings', exact: true })).toBeVisible()
+    await expect(rail).toContainText('custom-v1')
+    await expect(rail).toContainText('studio-02')
+    await expect(rail.getByRole('button', { name: 'Reviewer', exact: true })).toHaveAccessibleDescription('Available')
+    await expect(latest.getByRole('link', { name: /Improve login/ })).toHaveAttribute('href', '/agents/runs?agent=a-dev&run=run-0')
+    await expect(latest.locator('time')).toHaveAttribute('datetime', /2026-12-17/)
+    if (view === 'Map') {
+      await expect(page.getByTestId('recent-runs').locator('a')).toHaveCount(4)
+      expect(calls.queries.filter(q => q.get('agent_id') === 'a-dev')).toHaveLength(1)
+      await rail.getByRole('button', { name: 'Settings', exact: true }).press('Enter')
+      await page.getByTestId('settings-return').click()
+      await expect(rail.getByRole('button', { name: 'Settings', exact: true })).toBeFocused()
+    }
+  }
+  await rail.getByRole('button', { name: 'Reviewer', exact: true }).click()
+  await expect(latest).toContainText('Review the changes')
+  await expect(latest).not.toContainText('Improve login')
+  await expect(rail.getByRole('link', { name: 'Open chat' })).toHaveCount(0)
+  await expect(rail.getByRole('button', { name: 'New conversation' })).toBeVisible()
+  await rail.getByRole('button', { name: 'Add link' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Agent it can ask', { exact: true }).selectOption('a-sec')
+  await dialog.getByRole('button', { name: 'Add link' }).click()
+  await expect(rail.getByRole('button', { name: 'Security', exact: true })).toBeVisible()
+  expect(posted).toEqual([{ from_agent_id: 'a-rev', to_agent_id: 'a-sec' }])
+  expect(dms).toEqual([])
+})

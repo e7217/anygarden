@@ -15,6 +15,7 @@ afterEach(() => { cleanup(); vi.resetAllMocks() })
 it('[COL-18] opens precisely the chosen conversation without creating a room', () => {
   setup(false)
   expect(screen.queryByRole('button', { name: 'New conversation' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Open chat' }))
   fireEvent.click(screen.getByRole('link', { name: 'Beta' }))
   expect(screen.getByText('/rooms/other')).toBeInTheDocument()
   expect(mocks.create).not.toHaveBeenCalled()

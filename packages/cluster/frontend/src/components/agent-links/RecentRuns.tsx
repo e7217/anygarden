@@ -1,18 +1,48 @@
-import { History } from 'lucide-react'
+import { ChevronRight, History } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { type Run, runQuery, runsPath, useRunResource } from '@/hooks/useAgentRuns'
 import { useLocale } from '@/i18n/LocaleProvider'
 
-export function RunHistoryLink({ agentId }: { agentId: string }) {
-  const { t } = useLocale()
+export function useRecentRuns(admin: boolean, members: boolean, agentId?: string) {
+  const enabled = admin && (!members || !!agentId)
+  return useRunResource<Run[]>(enabled ? runQuery(members ? 1 : 3, agentId) : null)
+}
+
+export type RecentRunResource = ReturnType<typeof useRecentRuns>
+
+export function LatestRun({ agentId, runs }: { agentId: string; runs: RecentRunResource }) {
+  const { t, formatDate } = useLocale()
+  const run = runs.data?.[0]
   return (
-    <Button variant="outline" size="sm" asChild>
-      <Link to={runsPath(agentId)}>
-        <History aria-hidden />
-        {t('runs.view')}
-      </Link>
-    </Button>
+    <section data-testid="agent-latest-run">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-caption font-semibold">{t('runs.recent')}</h3>
+        <Button variant="link" size="sm" className="px-0" asChild>
+          <Link to={runsPath(agentId)}>{t('runs.view')}<ChevronRight /></Link>
+        </Button>
+      </div>
+      {runs.error ? (
+        <div role="alert" className="flex flex-wrap items-center gap-1">
+          {t('runs.failed')}
+          <Button variant="link" size="sm" onClick={runs.refresh}>{t('common.retry')}</Button>
+        </div>
+      ) : run ? (
+        <Link to={runsPath(agentId, run.request_id)}
+          className="flex min-h-[var(--target-touch)] items-center gap-2 rounded-[var(--radius-sm)] hover:bg-[var(--color-surface-hover)]">
+          <span className="min-w-0 flex-1">
+            <span className="line-clamp-2 font-medium">{run.title || t('runs.untitled')}</span>
+            <time className="text-badge text-[var(--color-foreground-muted)]" dateTime={run.created_at}>
+              {formatDate(new Date(run.created_at), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+            </time>
+          </span>
+          <RunStatus state={run.state} />
+          <ChevronRight size={14} aria-hidden className="shrink-0" />
+        </Link>
+      ) : (
+        <p className="text-[var(--color-foreground-muted)]">{t(runs.data ? 'runs.empty' : 'common.loading')}</p>
+      )}
+    </section>
   )
 }
 
@@ -34,9 +64,9 @@ export function RunStatus({ state }: Pick<Run, 'state'>) {
   )
 }
 
-export function RecentRuns({ agentId }: { agentId?: string }) {
+export function RecentRuns({ agentId, runs }: { agentId?: string; runs: RecentRunResource }) {
   const { t } = useLocale()
-  const { data, error, refresh } = useRunResource<Run[]>(runQuery(3, agentId))
+  const { data, error, refresh } = runs
   return (
     <section
       aria-label={t('runs.recent')}
