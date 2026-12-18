@@ -249,8 +249,8 @@ export default function RoomEditDialog({ roomId, open, onOpenChange, onSaved }: 
           <DialogDescription>{t('rooms.editDescription')}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-2">
-          <div className="space-y-2">
+        <div className="form-stack">
+          <div className="form-field">
             <Label htmlFor="room-edit-name">{t('rooms.name')}</Label>
             <Input
               id="room-edit-name"
@@ -259,7 +259,7 @@ export default function RoomEditDialog({ roomId, open, onOpenChange, onSaved }: 
               autoFocus
             />
           </div>
-          <div className="space-y-2">
+          <div className="form-field">
             <Label htmlFor="room-edit-desc">{t('rooms.description')}</Label>
             <Textarea
               id="room-edit-desc"
@@ -274,13 +274,13 @@ export default function RoomEditDialog({ roomId, open, onOpenChange, onSaved }: 
               window silently changes how many tokens burn for every
               turn. */}
           {isAdmin && (
-            <div className="space-y-4 border-t border-[var(--color-border)] pt-4">
+            <div className="form-stack pt-1">
               {/* #148 + #225 — ambient context window toggle. Replaces
                   the machine-level ``ANYGARDEN_CONTEXT_WINDOW_ENABLED``
                   env knob with a per-room admin toggle. Default is
                   True (see migration 028); un-checking opts the room
                   out of ambient sharing to save tokens. */}
-              <div className="space-y-1.5">
+              <div className="form-field">
                 <label
                   htmlFor="room-edit-context-window"
                   className="flex cursor-pointer items-start gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-2.5"

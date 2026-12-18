@@ -221,17 +221,21 @@ export function Specimens({ dark, theme: setDark }: { dark: boolean; theme: (dar
           <div className="grid min-w-0 gap-[var(--agent-section-gap)]">
             <section className={section}>
               <h2 className="mb-2 text-section font-semibold">{t('에이전트 설정', 'Agent settings')}</h2>
-              <div className="agent-setting-row grid grid-cols-[1fr_2fr] items-center gap-3 border-b">
+              <div className="settings-field">
                 <Label htmlFor="name">{t('이름', 'Name')}</Label>
                 <Input id="name" key={agents[selected].name} defaultValue={agents[selected].name} />
               </div>
-              <div className="agent-setting-row grid grid-cols-[1fr_2fr] items-center gap-3">
+              <div className="settings-field">
                 <Label htmlFor="machine">{t('머신', 'Machine')}</Label>
                 <Select id="machine">
                   <option>studio-01</option>
                   <option>studio-02</option>
                 </Select>
               </div>
+              <dl className="settings-properties mt-3">
+                <dt>{t('엔진', 'Engine')}</dt>
+                <dd>codex-cli</dd>
+              </dl>
             </section>
             <section className={section}>
               <h2 className="mb-2 text-section font-semibold">{t('실행 기록과 승인', 'Runs and approvals')}</h2>

@@ -400,14 +400,14 @@ function AttachDialog({ template, agents, instancesByAgent, onClose }: AttachDia
             {t('admin.mcp.attachDescription')}
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-3 py-2">
+        <div className="form-stack">
           {eligibleAgents.length === 0 ? (
             <p className="text-caption text-[var(--color-foreground-muted)]">
               {t('admin.mcp.noEligibleAgents', { engines: template.supported_engines.join(', ') })}
             </p>
           ) : (
             <>
-              <div>
+              <div className="form-field">
                 <Label htmlFor="mcp-attach-agent">{t('admin.mcp.agent')}</Label>
                 <Select
                   id="mcp-attach-agent"
@@ -775,10 +775,10 @@ function CustomEditorDialog({ template, onClose, onSaved }: CustomEditorProps) {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3 py-2 px-1 max-h-[60vh] overflow-y-auto">
+        <div className="form-stack py-1 px-1 max-h-[60dvh] overflow-y-auto">
           {mode === 'simple' ? (
             <>
-              <div>
+              <div className="form-field">
                 <Label htmlFor="mcp-display">{t('admin.mcp.displayName')}</Label>
                 <Input
                   id="mcp-display"
@@ -787,7 +787,7 @@ function CustomEditorDialog({ template, onClose, onSaved }: CustomEditorProps) {
                   placeholder={t('admin.mcp.displayNamePlaceholder')}
                 />
               </div>
-              <div>
+              <div className="form-field">
                 <Label htmlFor="mcp-slug">
                   {t('admin.mcp.slug')}
                   {isCreate && !slugTouched && (
@@ -807,7 +807,7 @@ function CustomEditorDialog({ template, onClose, onSaved }: CustomEditorProps) {
                   disabled={!isCreate}
                 />
               </div>
-              <div>
+              <div className="form-field">
                 <Label htmlFor="mcp-desc">{t('admin.mcp.descriptionLabel')}</Label>
                 <Input
                   id="mcp-desc"
@@ -815,13 +815,13 @@ function CustomEditorDialog({ template, onClose, onSaved }: CustomEditorProps) {
                   onChange={e => setForm(prev => ({ ...prev, description: e.target.value }))}
                 />
               </div>
-              <div>
+              <div className="form-field">
                 <Label>{t('admin.mcp.transport')}</Label>
-                <div className="mt-1 inline-flex rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-2 py-1 text-badge text-[var(--color-foreground-muted)]">
+                <div className="self-start inline-flex rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-background)] px-2 py-1 text-badge text-[var(--color-foreground-muted)]">
                   stdio
                 </div>
               </div>
-              <div>
+              <div className="form-field">
                 <Label htmlFor="mcp-command">{t('admin.mcp.command')}</Label>
                 <Input
                   id="mcp-command"
@@ -830,7 +830,7 @@ function CustomEditorDialog({ template, onClose, onSaved }: CustomEditorProps) {
                   placeholder="npx"
                 />
               </div>
-              <div>
+              <div className="form-field">
                 <Label id="mcp-args-label">{t('admin.mcp.args')}</Label>
                 <div role="group" aria-labelledby="mcp-args-label" className="space-y-1.5 pt-1">
                   {form.args.map((arg, i) => (
@@ -857,7 +857,7 @@ function CustomEditorDialog({ template, onClose, onSaved }: CustomEditorProps) {
                   </Button>
                 </div>
               </div>
-              <div>
+              <div className="form-field">
                 <Label id="mcp-env-label">{t('admin.mcp.envVariables')}</Label>
                 <div role="group" aria-labelledby="mcp-env-label" className="space-y-1.5 pt-1">
                   {form.envRows.map((row, i) => (
@@ -901,7 +901,7 @@ function CustomEditorDialog({ template, onClose, onSaved }: CustomEditorProps) {
                   </Button>
                 </div>
               </div>
-              <div>
+              <div className="form-field">
                 <Label className="text-[var(--color-foreground-muted)]">
                   {t('admin.mcp.placeholders')}
                 </Label>
@@ -922,7 +922,7 @@ function CustomEditorDialog({ template, onClose, onSaved }: CustomEditorProps) {
             </>
           ) : (
             <>
-              <div>
+              <div className="form-field">
                 <Label htmlFor="mcp-slug-adv">{t('admin.mcp.slug')}</Label>
                 <Input
                   id="mcp-slug-adv"
@@ -932,7 +932,7 @@ function CustomEditorDialog({ template, onClose, onSaved }: CustomEditorProps) {
                   disabled={!isCreate}
                 />
               </div>
-              <div>
+              <div className="form-field">
                 <Label htmlFor="mcp-display-adv">{t('admin.mcp.displayName')}</Label>
                 <Input
                   id="mcp-display-adv"
@@ -940,7 +940,7 @@ function CustomEditorDialog({ template, onClose, onSaved }: CustomEditorProps) {
                   onChange={e => setForm(prev => ({ ...prev, displayName: e.target.value }))}
                 />
               </div>
-              <div>
+              <div className="form-field">
                 <Label htmlFor="mcp-desc-adv">{t('admin.mcp.descriptionLabel')}</Label>
                 <Input
                   id="mcp-desc-adv"
@@ -948,7 +948,7 @@ function CustomEditorDialog({ template, onClose, onSaved }: CustomEditorProps) {
                   onChange={e => setForm(prev => ({ ...prev, description: e.target.value }))}
                 />
               </div>
-              <div>
+              <div className="form-field">
                 <Label>{t('admin.mcp.supportedEngines')}</Label>
                 <div className="flex flex-wrap gap-2 pt-1">
                   {SUPPORTED_ENGINES.map(engine => (
@@ -966,7 +966,7 @@ function CustomEditorDialog({ template, onClose, onSaved }: CustomEditorProps) {
                   ))}
                 </div>
               </div>
-              <div>
+              <div className="form-field">
                 <Label htmlFor="mcp-env-adv">{t('admin.mcp.requiredEnvVars')}</Label>
                 <Input
                   id="mcp-env-adv"
@@ -975,7 +975,7 @@ function CustomEditorDialog({ template, onClose, onSaved }: CustomEditorProps) {
                   placeholder="API_KEY, ORG_ID"
                 />
               </div>
-              <div>
+              <div className="form-field">
                 <Label htmlFor="mcp-config-adv">config_per_engine (JSON)</Label>
                 <Textarea
                   id="mcp-config-adv"

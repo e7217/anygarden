@@ -96,7 +96,7 @@ interface DirectoryProps {
   onFilter: (filters: MemberFilters) => void
   onSelect: (id: string | null) => void
   onSettings: (id: string) => void
-  view: { current: { scroll: number; focus?: 'row' | 'detail' } }
+  view: { current: { scroll: number } }
   isAdmin: boolean
   retryAdmin?: () => void
 }
@@ -128,14 +128,6 @@ export function AgentMembers({
     if (!initial.current || view.current.scroll === 0) selected.current?.scrollIntoView?.({ block: 'nearest' })
     initial.current = false
   }, [selectedId, view])
-  useLayoutEffect(() => {
-    if (view.current.focus !== 'row' || !selectedId) return
-    const button = document.getElementById(`member-settings-${selectedId}`)
-    if (!button) return
-    view.current.focus = undefined
-    if (scroll.current) scroll.current.scrollTop = view.current.scroll
-    button.focus({ preventScroll: true })
-  }, [rows, selectedId, view])
   const change = (patch: Partial<MemberFilters>) => {
     if (scroll.current) scroll.current.scrollTop = 0
     view.current.scroll = 0

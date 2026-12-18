@@ -288,7 +288,7 @@ export function Settings({
     ['에이전트 연결', GitBranch],
   ] as const
   const select = (label: string, key: 'model' | 'permission' | 'machine', values: string[]) => (
-    <label className="setting agent-setting-row">
+    <label className="setting settings-field">
       {label}
       <Select value={draft[key]} onChange={(e) => save({ ...draft, [key]: e.target.value })}>
         {values.map((v) => (
@@ -324,21 +324,20 @@ export function Settings({
           </div>
           {page === 0 && (
             <>
-              <div className="setting agent-setting-row">
-                아이콘
-                <Face id={id} size={40} />
-              </div>
-              <label className="setting agent-setting-row">
-                이름
-                <Input required value={draft.name} onChange={(e) => save({ ...draft, name: e.target.value })} />
+              <label className="setting settings-field">
+                아이콘과 이름
+                <span className="flex items-center gap-3">
+                  <Face id={id} size={40} />
+                  <Input aria-label="이름" required value={draft.name} onChange={(e) => save({ ...draft, name: e.target.value })} />
+                </span>
               </label>
               {!draft.name.trim() && <p role="alert">이름을 입력하세요.</p>}
-              <label className="setting agent-setting-row">
+              <label className="setting settings-field">
                 공개 설명
                 <span>
                   <Textarea
-                    rows={3}
-                    className="min-h-20"
+                    rows={2}
+                    className="min-h-14"
                     value={draft.description}
                     onChange={(e) => save({ ...draft, description: e.target.value })}
                   />
@@ -346,13 +345,13 @@ export function Settings({
                 </span>
               </label>
               <h2>실행 환경</h2>
-              <div className="setting agent-setting-row">
-                엔진
-                <Engine id={id} />
-              </div>
+              <dl className="settings-properties mb-2">
+                <dt>엔진</dt>
+                <dd><Engine id={id} /></dd>
+              </dl>
               {select('실행 머신', 'machine', ['studio-01', 'studio-02', 'studio-03'])}
               {['모델', '권한'].map((label, i) => (
-                <div key={label} className="setting agent-setting-row">
+                <div key={label} className="setting settings-field">
                   {label}
                   <div className="line">
                     {i ? draft.permission : draft.model}

@@ -161,8 +161,8 @@ export default function ApiKeysDialog({ open, onOpenChange, isAdmin }: Props) {
           <DialogDescription>{t('apiKeys.description')}</DialogDescription>
         </DialogHeader>
 
-        <form className="space-y-3" onSubmit={handleCreate}>
-          <div className="space-y-1">
+        <form className="form-stack" onSubmit={handleCreate}>
+          <div className="form-field">
             <Label htmlFor="api-key-name">{t('apiKeys.name')}</Label>
             <Input
               id="api-key-name"
@@ -173,7 +173,7 @@ export default function ApiKeysDialog({ open, onOpenChange, isAdmin }: Props) {
             />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
+            <div className="form-field">
               <Label htmlFor="api-key-scope">{t('apiKeys.scope')}</Label>
               <Select
                 id="api-key-scope"
@@ -185,7 +185,7 @@ export default function ApiKeysDialog({ open, onOpenChange, isAdmin }: Props) {
                 {isAdmin && <option value="admin">{t('apiKeys.scopeAdmin')}</option>}
               </Select>
             </div>
-            <div className="space-y-1">
+            <div className="form-field">
               <Label htmlFor="api-key-expiry">{t('apiKeys.expiry')}</Label>
               <Select
                 id="api-key-expiry"

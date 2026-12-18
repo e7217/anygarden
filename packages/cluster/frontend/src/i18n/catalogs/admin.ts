@@ -1134,7 +1134,7 @@ export const adminKo: Record<keyof typeof adminEn, string> = {
   'admin.overview.connection': '연결',
   'admin.overview.turnTimeout': '활동 없음 한도',
   'admin.overview.timeoutLabel': '활동 없음 한도 (초)',
-  'admin.overview.timeoutHelp': '에이전트가 이 시간(초, 30~86400) 동안 아무 활동이 없으면 응답을 중단합니다. 오래 걸리는 작업은 계속 진행됩니다. 비우면 기본값이며 재시작 시 적용됩니다.',
+  'admin.overview.timeoutHelp': '설정한 시간(30~86,400초) 동안 활동이 없으면 응답을 중단합니다. 실행 중인 작업은 계속됩니다. 비워 두면 기본값을 사용하며 재시작 시 적용됩니다.',
   'admin.overview.timeoutInvalid': '초 단위 양의 정수를 입력하세요.',
   'admin.overview.default': '기본값',
   'admin.overview.permission': '권한',

@@ -143,12 +143,12 @@ export default function MachineChangeDialog({
           <DialogTitle>{t('admin.machineChange.title')}</DialogTitle>
           <DialogDescription>{t('admin.machineChange.description', { agent: agentName })}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
+        <div className="form-stack">
           <div className="space-y-1">
             <p className="text-caption font-medium text-[var(--color-foreground-muted)]">{t('admin.machineChange.current')}</p>
             <p className="text-caption text-[var(--color-foreground)]">{currentMachineName ?? t('admin.machineChange.none')}</p>
           </div>
-          <div className="space-y-2">
+          <div className="form-field">
             <Label htmlFor="machine-change-target">{t('admin.machineChange.target')}</Label>
             {list.kind === 'loading' && <p className="text-caption text-[var(--color-foreground-muted)]">{t('admin.machineChange.loading')}</p>}
             {list.kind === 'error' && <p role="alert" className="text-caption text-[var(--color-danger)]">{t('admin.machineChange.loadFailed')}</p>}

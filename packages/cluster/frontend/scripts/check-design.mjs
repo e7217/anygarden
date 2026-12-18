@@ -48,7 +48,7 @@ try {
               overflow: root.scrollWidth > innerWidth,
               node: [node.offsetWidth, node.offsetHeight],
               fields: Array.from(document.querySelectorAll('input,select'), (field) => field.offsetHeight),
-              rows: ['.agent-member-row', '.agent-run-row', '.agent-setting-row'].map(
+              rows: ['.agent-member-row', '.agent-run-row', '.settings-field', '.settings-properties dd'].map(
                 (s) => document.querySelector(s).offsetHeight,
               ),
               type: ['html', 'h1', 'h2', 'table', '#name', '.text-badge'].map(
@@ -69,8 +69,9 @@ try {
                     : ['16px', '24px', '16px', '14px', width < 768 ? '16px' : '14px', '12px'],
             context,
           )
-          const minima = compact ? [56, 48, 48] : [68, 56, 60]
+          const minima = compact ? [56, 48, 36, 24] : [68, 56, 44, 24]
           assert.ok(actual.rows.every((height, i) => height >= minima[i]), context + ' rows ' + actual.rows)
+          assert.equal(actual.rows[3], 24, context)
           assert.equal(actual.contrast.length, 3, context)
           assert.ok(Math.min(...actual.contrast) >= 4.5, context + ' approval contrast ' + actual.contrast)
         }

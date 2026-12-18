@@ -168,7 +168,7 @@ export default function AdminMachines() {
   // The hook keeps each response tied to its selected machine and request.
   const selectedAgentStates = useMemo(() => agents
     .filter(agent => agent.placed_on_machine_id === selectedId)
-    .map(agent => `${agent.id}:${agent.actual_state}`)
+    .map(agent => JSON.stringify([agent.id, agent.actual_state, agent.name, agent.engine, agent.model, agent.context_window_opt_out]))
     .sort().join(','), [agents, selectedId])
   const { data: detail, status: detailStatus, refresh: fetchDetail } = useMachineDetail(
     selectedMachine?.id ?? null, selectedAgentStates,
@@ -695,128 +695,108 @@ export default function AdminMachines() {
             </div>
 
             {/* Info */}
-            <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] shadow-[var(--shadow-card)]">
-              <div className="px-4 py-2.5 border-b border-[var(--color-border)]">
-                <h3 className="text-caption font-semibold text-[var(--color-foreground-muted)]">{t('admin.machines.info')}</h3>
-              </div>
-              <div className="grid grid-cols-1 gap-x-8 gap-y-2 px-4 py-3 text-caption sm:grid-cols-2">
-                <div>
-                  <span className="text-[var(--color-foreground-muted)]">{t('admin.machines.hostname')}</span>
-                  <p className="text-[var(--color-foreground)] font-medium break-all">{selectedMachine.hostname || '—'}</p>
-                </div>
-                <div>
-                  <span className="text-[var(--color-foreground-muted)]">{t('admin.machines.ipAddress')}</span>
-                  <p className="text-[var(--color-foreground)] font-medium">{selectedMachine.lan_ip || '—'}</p>
-                </div>
-                <div>
-                  <span className="text-[var(--color-foreground-muted)]">OS</span>
-                  <p className="text-[var(--color-foreground)] font-medium break-words">{selectedMachine.os_platform || '—'}</p>
-                </div>
-                <div>
-                  <span className="text-[var(--color-foreground-muted)]">CPU</span>
-                  <p className="text-[var(--color-foreground)] font-medium">{selectedMachine.cpu_cores ? t('admin.machines.cpuCores', { count: selectedMachine.cpu_cores }) : '—'}</p>
-                </div>
-                <div>
-                  <span className="text-[var(--color-foreground-muted)]">{t('admin.machines.memory')}</span>
-                  <p className="text-[var(--color-foreground)] font-medium">{selectedMachine.memory_gb ? `${selectedMachine.memory_gb} GB` : '—'}</p>
-                </div>
-                <div>
-                  <span className="text-[var(--color-foreground-muted)]">{t('admin.machines.version')}</span>
-                  <p className="text-[var(--color-foreground)] font-medium">
-                    {selectedMachine.daemon_version || '-'}
-                    {selectedMachine.update_status === 'updating' && (
-                      <span className="ml-2 text-badge text-[var(--color-foreground-muted)]">{t('admin.machines.updating')}</span>
-                    )}
-                    {selectedMachine.update_status === 'success' && (
-                      <span className="ml-2 text-badge text-[var(--color-brand-text)]">{t('admin.machines.updated')}</span>
-                    )}
-                    {selectedMachine.update_status === 'failed' && (
-                      <span
-                        className="ml-2 text-badge text-[var(--color-destructive)]"
-                        title={selectedMachine.update_error || undefined}
-                      >
-                        {t('admin.machines.updateFailed')}
-                      </span>
-                    )}
-                  </p>
-                </div>
-                <div>
-                  <span className="text-[var(--color-foreground-muted)]">{t('admin.machines.engines')}</span>
-                  <div className="flex flex-col gap-1.5 mt-0.5">
-                    {sortedMachineEngines.map(e => {
-                      const engineMeta = engineMetadataById.get(e.engine)
-                      const busy = engineBusy === `${selectedMachine.id}:${e.engine}`
-                      const online = selectedMachine?.status === 'online'
-                      return (
-                        <div key={e.engine} className="flex items-center gap-1.5 flex-wrap">
-                          <Badge variant="outline" className="text-badge">
-                            {ENGINE_LABELS[e.engine] ?? e.engine}
+            <section className="@container">
+              <h3 className="mb-2 text-caption font-semibold">{t('admin.machines.info')}</h3>
+              <dl className="settings-properties">
+                <dt>{t('admin.machines.hostname')}</dt>
+                <dd>{selectedMachine.hostname || '—'}</dd>
+                <dt>{t('admin.machines.ipAddress')}</dt>
+                <dd>{selectedMachine.lan_ip || '—'}</dd>
+                <dt>OS</dt>
+                <dd>{selectedMachine.os_platform || '—'}</dd>
+                <dt>CPU</dt>
+                <dd>{selectedMachine.cpu_cores ? t('admin.machines.cpuCores', { count: selectedMachine.cpu_cores }) : '—'}</dd>
+                <dt>{t('admin.machines.memory')}</dt>
+                <dd>{selectedMachine.memory_gb ? `${selectedMachine.memory_gb} GB` : '—'}</dd>
+                <dt>{t('admin.machines.version')}</dt>
+                <dd>
+                  {selectedMachine.daemon_version || '-'}
+                  {selectedMachine.update_status === 'updating' && (
+                    <span className="ml-2 text-badge text-[var(--color-foreground-muted)]">{t('admin.machines.updating')}</span>
+                  )}
+                  {selectedMachine.update_status === 'success' && (
+                    <span className="ml-2 text-badge text-[var(--color-brand-text)]">{t('admin.machines.updated')}</span>
+                  )}
+                  {selectedMachine.update_status === 'failed' && (
+                    <span
+                      className="ml-2 text-badge text-[var(--color-destructive)]"
+                      title={selectedMachine.update_error || undefined}
+                    >
+                      {t('admin.machines.updateFailed')}
+                    </span>
+                  )}
+                </dd>
+                <dt className="self-start pt-2">{t('admin.machines.engines')}</dt>
+                <dd className="grid grid-cols-1 gap-1.5">
+                  {sortedMachineEngines.map(e => {
+                    const engineMeta = engineMetadataById.get(e.engine)
+                    const busy = engineBusy === `${selectedMachine.id}:${e.engine}`
+                    const online = selectedMachine?.status === 'online'
+                    return (
+                      <div key={e.engine} className="flex items-center gap-1.5 flex-wrap">
+                        <Badge variant="outline" className="text-badge">
+                          {ENGINE_LABELS[e.engine] ?? e.engine}
+                        </Badge>
+                        {engineMeta?.deprecated ? (
+                          <Badge
+                            variant="outline"
+                            className={DEPRECATED_BADGE_CSS}
+                            title={engineMeta.deprecation_note ?? undefined}
+                          >
+                            {t('admin.machines.deprecated')}
                           </Badge>
-                          {engineMeta?.deprecated ? (
-                            <Badge
-                              variant="outline"
-                              className={DEPRECATED_BADGE_CSS}
-                              title={engineMeta.deprecation_note ?? undefined}
-                            >
-                              {t('admin.machines.deprecated')}
-                            </Badge>
-                          ) : null}
-                          {e.version && (
-                            <span className="font-mono text-badge text-[var(--color-foreground-muted)]">
-                              {e.version}
-                            </span>
-                          )}
-                          {e.update_available && e.latest_version && (
-                            <span className="font-mono text-badge text-[var(--color-brand-text)]">
-                              → {e.latest_version}
-                            </span>
-                          )}
-                          <EngineStatusBadge info={e} />
+                        ) : null}
+                        {e.version && (
+                          <span className="font-mono text-badge text-[var(--color-foreground-muted)]">
+                            {e.version}
+                          </span>
+                        )}
+                        {e.update_available && e.latest_version && (
+                          <span className="font-mono text-badge text-[var(--color-brand-text)]">
+                            → {e.latest_version}
+                          </span>
+                        )}
+                        <EngineStatusBadge info={e} />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleCheckEngine(e.engine)}
+                          disabled={busy || !online || !detailReady}
+                          title={online ? t('admin.machines.checkLatest') : t('admin.machines.offlineHint')}
+                        >
+                          {busy ? '…' : t('admin.machines.check')}
+                        </Button>
+                        {e.update_available && (
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => handleCheckEngine(e.engine)}
+                            onClick={() => handleUpdateEngine(e.engine)}
                             disabled={busy || !online || !detailReady}
-                            title={online ? t('admin.machines.checkLatest') : t('admin.machines.offlineHint')}
                           >
-                            {busy ? '…' : t('admin.machines.check')}
+                            {t('admin.machines.update')}
                           </Button>
-                          {e.update_available && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleUpdateEngine(e.engine)}
-                              disabled={busy || !online || !detailReady}
-                            >
-                              {t('admin.machines.update')}
-                            </Button>
-                          )}
-                        </div>
-                      )
-                    })}
-                    {detailReady && sortedMachineEngines.length === 0 && (
-                      <EngineSetupHint machineId={selectedMachine.id} machineName={selectedMachine.name}
-                        onDetected={() => { void fetchDetail(selectedMachine.id) }} />
-                    )}
-                  </div>
-                </div>
-                <div>
-                  <span className="text-[var(--color-foreground-muted)]">{t('admin.machines.activeAgents')}</span>
-                  <p className="text-[var(--color-foreground)] font-medium">
-                    {!detailReady ? '—' : selectedMachine.status === 'offline'
-                      ? <span className="text-[var(--color-foreground-subtle)]">{t('admin.machines.unknownOffline')}</span>
-                      : machineAgents.filter(a => a.actual_state === 'running' || a.actual_state === 'starting' || a.actual_state === 'pending').length}
-                  </p>
-                </div>
-              </div>
-            </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                  {detailReady && sortedMachineEngines.length === 0 && (
+                    <EngineSetupHint machineId={selectedMachine.id} machineName={selectedMachine.name}
+                      onDetected={() => { void fetchDetail(selectedMachine.id) }} />
+                  )}
+                </dd>
+                <dt>{t('admin.machines.activeAgents')}</dt>
+                <dd>
+                  {!detailReady ? '—' : selectedMachine.status === 'offline'
+                    ? <span className="text-[var(--color-foreground-subtle)]">{t('admin.machines.unknownOffline')}</span>
+                    : machineAgents.filter(a => a.actual_state === 'running' || a.actual_state === 'starting' || a.actual_state === 'pending').length}
+                </dd>
+              </dl>
+            </section>
 
             {/* Token & Control */}
-            <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] shadow-[var(--shadow-card)]">
-              <div className="px-4 py-2.5 border-b border-[var(--color-border)]">
-                <h3 className="text-caption font-semibold text-[var(--color-foreground-muted)]">{t('admin.machines.tokenControl')}</h3>
-              </div>
-              <div className="px-4 py-3 space-y-3">
+            <div>
+              <h3 className="mb-2 text-caption font-semibold">{t('admin.machines.tokenControl')}</h3>
+              <div className="form-stack">
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" size="sm" onClick={async () => {
                     if (!await confirmAction({ title: t('admin.machines.rotateToken'), description: t('admin.machines.confirmRotate') })) return
@@ -880,11 +860,9 @@ export default function AdminMachines() {
             </div>
 
             {/* History */}
-            <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] shadow-[var(--shadow-card)]">
-              <div className="px-4 py-2.5 border-b border-[var(--color-border)]">
-                <h3 className="text-caption font-semibold text-[var(--color-foreground-muted)]">{t('admin.machines.history')}</h3>
-              </div>
-              <div className="px-4 py-3 max-h-64 overflow-y-auto">
+            <div>
+              <h3 className="mb-2 text-caption font-semibold">{t('admin.machines.history')}</h3>
+              <div className="max-h-64 overflow-y-auto">
                 {!detailReady ? null : machineActivity.length === 0 ? (
                   <p className="text-caption font-medium text-[var(--color-foreground-muted)]">{t('admin.machines.noActivity')}</p>
                 ) : (
@@ -919,16 +897,16 @@ export default function AdminMachines() {
               {t('admin.machines.registerDescription')}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-2">
+          <div className="form-stack">
             <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-3 text-caption">
               <p className="font-medium">{t('admin.machines.prepare')}</p>
               <p className="mt-1 text-[var(--color-foreground-muted)]">{t('admin.machines.prepareDescription')}</p>
             </div>
-            <div className="space-y-2">
+            <div className="form-field">
               <Label htmlFor="register-machine-name">{t('admin.machines.name')}</Label>
               <Input id="register-machine-name" placeholder={t('admin.machines.namePlaceholder')} value={regName} onChange={e => setRegName(e.target.value)} />
             </div>
-            <div className="space-y-2">
+            <div className="form-field">
               <Label htmlFor="register-machine-description">{t('admin.machines.description')} <span className="text-[var(--color-foreground-subtle)]">{t('admin.machines.optional')}</span></Label>
               <Input id="register-machine-description" placeholder={t('admin.machines.descriptionPlaceholder')} value={regDescription} onChange={e => setRegDescription(e.target.value)} />
             </div>

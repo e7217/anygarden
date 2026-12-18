@@ -44,7 +44,7 @@ function ErrorLine({ error }: { error: string | null }) {
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="block space-y-1 text-caption">
+    <label className="form-field text-caption">
       <span className="text-[var(--color-foreground-muted)]">{label}</span>
       {children}
     </label>

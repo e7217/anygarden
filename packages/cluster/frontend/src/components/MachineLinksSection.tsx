@@ -150,7 +150,7 @@ export default function MachineLinksSection() {
             <DialogTitle>{t('admin.machineLinks.addTitle')}</DialogTitle>
             <DialogDescription>{t('admin.machineLinks.addDescription')}</DialogDescription>
           </DialogHeader>
-          <form className="space-y-2" onSubmit={event => { event.preventDefault(); void submit() }}>
+          <form className="form-field" onSubmit={event => { event.preventDefault(); void submit() }}>
             <Label htmlFor="machine-link-code">{t('admin.machineLinks.codeLabel')}</Label>
             <Textarea
               id="machine-link-code"
@@ -166,7 +166,7 @@ export default function MachineLinksSection() {
             />
             <p id="machine-link-code-hint" className="text-caption text-[var(--color-foreground-muted)]">{t('admin.machineLinks.codeHint')}</p>
             {error && <p role="alert" className="text-caption text-[var(--color-destructive)]">{error}</p>}
-            <DialogFooter>
+            <DialogFooter className="mt-2">
               <Button type="button" variant="outline" disabled={saving} onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
               <Button type="submit" disabled={saving || !code.trim()}>
                 {saving && <Loader2 className="animate-spin" />}

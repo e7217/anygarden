@@ -377,83 +377,80 @@ export default function OverviewPanel({
     }
   }
 
-  const rowsClass =
-    'grid grid-cols-1 items-center gap-x-2 text-caption @lg:grid-cols-[11rem_minmax(0,1fr)] [&>dt]:pt-3 [&>dt]:font-medium [&>dd]:min-w-0 [&>dd]:border-b [&>dd]:border-[var(--color-border-subtle)] [&>dd]:py-[var(--agent-setting-inset-y)] @lg:[&>dt]:py-[var(--agent-setting-inset-y)] @lg:[&>dd]:flex-wrap @lg:[&>dd]:min-h-[var(--agent-setting-row-height)] @lg:[&>dd]:content-center'
   return (
     <div className="@container" data-testid="overview-panel">
       <div hidden={section === 'permissions'}>
-        <div className="agent-setting-row grid items-center gap-2 border-b border-[var(--color-border-subtle)] py-[var(--agent-setting-inset-y)] @lg:grid-cols-[11rem_1fr]">
-          <span className="text-caption font-medium">{t('agentSetup.icon')}</span>
-          <button
-            type="button"
-            onClick={() => setShowPicker((v) => !v)}
-            aria-expanded={showPicker}
-            aria-label={t('admin.overview.changeAvatar')}
-            data-testid="overview-avatar-trigger"
-            className="w-fit rounded-full ring-offset-2 transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-focus)]"
-          >
-            <EntityAvatar
-              id={agent.id}
-              name={agent.name}
-              kind="agent"
-              engine={agent.engine}
-              size="lg"
-              avatarKind={narrowAvatarKind(agent.avatar_kind)}
-              avatarValue={agent.avatar_value}
-            />
-          </button>
-        </div>
-        <div className="agent-setting-row grid items-center gap-2 border-b border-[var(--color-border-subtle)] py-[var(--agent-setting-inset-y)] @lg:grid-cols-[11rem_1fr]">
-          <label className="text-caption font-medium" htmlFor="agent-settings-name">
-            {t('agentSetup.name')}
+        <div className="settings-field">
+          <label className="font-medium" htmlFor="agent-settings-name">
+            {t('agentSetup.iconAndName')}
           </label>
-          <div className="min-w-0 space-y-1">
-            <Input
-              id="agent-settings-name"
-              value={nameDraft}
-              onChange={(e) => setNameDraft(e.target.value)}
-              onBlur={() => void commitName()}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  ;(e.currentTarget as HTMLInputElement).blur()
-                } else if (e.key === 'Escape') {
-                  setNameDraft(agent.name)
-                  const input = e.currentTarget
-                  queueMicrotask(() => input.blur())
-                }
-              }}
-              disabled={nameSaving}
-              aria-label={t('admin.overview.agentName')}
-              data-testid="overview-name-input"
-              className="text-body font-medium"
-            />
-            {nameError ? (
-              <div
-                className="flex items-center gap-1 text-caption text-[var(--color-warning)]"
-                role="alert"
-                data-testid="overview-name-error"
-              >
-                <AlertCircle className="h-3 w-3" aria-hidden="true" />
-                {nameError}
-                <Button variant="link" size="sm" onClick={() => void commitName(failedName.current)}>
-                  {t('common.retry')}
-                </Button>
-              </div>
-            ) : null}
+          <div className="flex min-w-0 items-start gap-3">
+            <button
+              type="button"
+              onClick={() => setShowPicker((v) => !v)}
+              aria-expanded={showPicker}
+              aria-label={t('admin.overview.changeAvatar')}
+              data-testid="overview-avatar-trigger"
+              className="flex min-h-[var(--control-height)] w-fit shrink-0 items-center rounded-full ring-offset-2 transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-focus)]"
+            >
+              <EntityAvatar
+                id={agent.id}
+                name={agent.name}
+                kind="agent"
+                engine={agent.engine}
+                size="lg"
+                avatarKind={narrowAvatarKind(agent.avatar_kind)}
+                avatarValue={agent.avatar_value}
+              />
+            </button>
+            <div className="form-field flex-1 self-center">
+              <Input
+                id="agent-settings-name"
+                value={nameDraft}
+                onChange={(e) => setNameDraft(e.target.value)}
+                onBlur={() => void commitName()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    ;(e.currentTarget as HTMLInputElement).blur()
+                  } else if (e.key === 'Escape') {
+                    setNameDraft(agent.name)
+                    const input = e.currentTarget
+                    queueMicrotask(() => input.blur())
+                  }
+                }}
+                disabled={nameSaving}
+                aria-label={t('admin.overview.agentName')}
+                data-testid="overview-name-input"
+                className="text-body font-medium"
+              />
+              {nameError ? (
+                <div
+                  className="flex items-center gap-1 text-caption text-[var(--color-warning)]"
+                  role="alert"
+                  data-testid="overview-name-error"
+                >
+                  <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                  {nameError}
+                  <Button variant="link" size="sm" onClick={() => void commitName(failedName.current)}>
+                    {t('common.retry')}
+                  </Button>
+                </div>
+              ) : null}
 
-            {nameSaving && (
-              <span role="status" className="text-caption">
-                {t('admin.manifest.saving')}
-              </span>
-            )}
+              {nameSaving && (
+                <span role="status" className="text-caption">
+                  {t('admin.manifest.saving')}
+                </span>
+              )}
+            </div>
           </div>
         </div>
-        <div className="agent-setting-row grid items-center gap-2 border-b border-[var(--color-border-subtle)] py-[var(--agent-setting-inset-y)] @lg:grid-cols-[11rem_1fr]">
-          <label className="text-caption font-medium" htmlFor="agent-settings-description">
+        <div className="settings-field items-start">
+          <label className="font-medium @lg:pt-2" htmlFor="agent-settings-description">
             {t('agentSetup.description')}
           </label>
-          <div className="min-w-0 space-y-1">
+          <div className="form-field">
             <Textarea
               id="agent-settings-description"
               value={descriptionDraft}
@@ -472,7 +469,7 @@ export default function OverviewPanel({
               placeholder={t('admin.overview.descriptionPlaceholder')}
               aria-label={t('admin.overview.agentDescription')}
               data-testid="overview-description-input"
-              className="min-h-20"
+              className="min-h-14 leading-5"
             />
             <div className="flex items-start justify-between gap-3 text-badge text-[var(--color-foreground-subtle)]">
               <span>{t('admin.overview.descriptionVisibility')}</span>
@@ -520,11 +517,9 @@ export default function OverviewPanel({
           <AvatarPickerPanel agent={agent} updateAgent={updateAgent} onDone={() => setShowPicker(false)} />
         ) : null}
 
-        <h3 className="mt-8 border-b border-[var(--color-border)] pb-3 text-section font-semibold">
-          {t('agentSetup.environment')}
-        </h3>
-        <dl className={rowsClass}>
-          <dt className="text-[var(--color-foreground-muted)]">ID</dt>
+        <h3 className="settings-heading">{t('agentSetup.environment')}</h3>
+        <dl className="settings-properties">
+          <dt>ID</dt>
           <dd className="flex items-center gap-2 min-w-0">
             <span
               ref={idRef}
@@ -558,7 +553,7 @@ export default function OverviewPanel({
             ) : null}
           </dd>
 
-          <dt className="text-[var(--color-foreground-muted)]">{t('admin.overview.engine')}</dt>
+          <dt>{t('admin.overview.engine')}</dt>
           <dd className="flex items-center gap-2 text-[var(--color-foreground)]">
             <span>{agent.engine}</span>
             {canChangeEngine ? (
@@ -582,191 +577,7 @@ export default function OverviewPanel({
             ) : null}
           </dd>
 
-          <dt className="text-[var(--color-foreground-muted)]">{t('admin.overview.machine')}</dt>
-          <dd
-            className="flex flex-wrap items-center gap-2 text-[var(--color-foreground)]"
-            data-testid="overview-machine"
-          >
-            {agent.placed_on_machine_id ? (
-              <>
-                <span className="min-w-0 break-words">
-                  {agent.placement?.machine_name ?? agent.placed_on_machine_id}
-                </span>
-                <span className="text-caption font-medium text-[var(--color-foreground-muted)]">
-                  · {machineOffline ? t('admin.overview.machineOffline') : t('admin.overview.machineOnline')}
-                </span>
-              </>
-            ) : (
-              <span className="text-[var(--color-foreground-muted)]">{t('admin.overview.machineNone')}</span>
-            )}
-            {changeAgentMachine ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setMachineDialogOpen(true)}
-                data-testid="overview-change-machine"
-              >
-                {agent.placed_on_machine_id ? t('admin.overview.changeMachine') : t('admin.overview.chooseMachine')}
-              </Button>
-            ) : null}
-          </dd>
-
-          {(agent.engine === 'pi-cli' || agent.engine === 'codex-cli') && (
-            <>
-              <dt className="text-[var(--color-foreground-muted)]">{t('admin.overview.connection')}</dt>
-              <dd data-testid="overview-connection-summary">
-                {connectionSummary(
-                  agent,
-                  connectionState,
-                  catalogState.kind === 'ready' ? catalogState.catalog.default_model : undefined,
-                  t,
-                )}
-              </dd>
-            </>
-          )}
-
-          {/* #493 — Per-agent idle limit (seconds, #892). Blank = global default.
-            Engine-agnostic, so it renders for every agent (outside the
-            catalog-gated Model/Reasoning block). Blur-commits; the range is
-            validated server-side and a 422 surfaces in ``turnTimeoutError``. */}
-          <dt className="text-[var(--color-foreground-muted)]">{t('admin.overview.turnTimeout')}</dt>
-          <dd>
-            <Input
-              type="number"
-              inputMode="numeric"
-              min={30}
-              step={10}
-              value={turnTimeoutDraft}
-              onChange={(e) => setTurnTimeoutDraft(e.target.value)}
-              onBlur={() => void handleTurnTimeoutCommit()}
-              disabled={configSaving}
-              placeholder={t('admin.overview.default')}
-              aria-label={t('admin.overview.timeoutLabel')}
-              data-testid="overview-turn-timeout-input"
-            />
-            {turnTimeoutError ? (
-              <div
-                className="mt-1 flex items-center gap-1 text-caption text-[var(--color-warning)]"
-                role="alert"
-                data-testid="overview-turn-timeout-error"
-              >
-                <AlertCircle className="h-3 w-3" aria-hidden="true" />
-                {turnTimeoutError}
-                {turnTimeoutError !== t('admin.overview.timeoutInvalid') && (
-                  <Button variant="link" size="sm" onClick={() => void handleTurnTimeoutCommit()}>
-                    {t('common.retry')}
-                  </Button>
-                )}
-              </div>
-            ) : (
-              <p className="mt-1 text-caption text-[var(--color-foreground-muted)]">
-                {t('admin.overview.timeoutHelp')}
-              </p>
-            )}
-          </dd>
-        </dl>
-      </div>
-      <div hidden={section === 'overview'}>
-        <dl className={rowsClass}>
-          <dt className="text-[var(--color-foreground-muted)]">{t('admin.overview.permission')}</dt>
-          <dd>
-            <Select
-              value={agent.permission_level ?? ''}
-              onChange={(e) => void handlePermissionLevelChange(e.target.value)}
-              disabled={configSaving}
-              aria-label={t('admin.overview.permissionTier')}
-              data-testid="overview-permission-select"
-            >
-              <option value="">{t('admin.overview.permissionDefault')}</option>
-              <option value="restricted">{t('admin.overview.permissionRestricted')}</option>
-              <option value="standard">
-                {agent.engine === 'pi-cli'
-                  ? t('agentSetup.piStandardPermission')
-                  : t('admin.overview.permissionStandard')}
-              </option>
-              <option value="trusted">{t('admin.overview.permissionTrusted')}</option>
-            </Select>
-            {agent.engine === 'pi-cli' && (
-              <p className="mt-1 text-caption text-[var(--color-foreground-muted)]">
-                {t('agentSetup.piPermissionHint')}
-              </p>
-            )}
-            {configError && (
-              <p role="alert" data-testid="overview-config-error">
-                {configError}
-                <Button variant="link" size="sm" onClick={() => retryPermission.current()}>
-                  {t('common.retry')}
-                </Button>
-              </p>
-            )}
-            {agent.permission_level === 'trusted' ? (
-              <p
-                className="mt-1 text-badge text-[var(--color-foreground-muted)]"
-                data-testid="overview-permission-trusted-warning"
-              >
-                {t('admin.overview.trustedWarning')}
-              </p>
-            ) : null}
-          </dd>
-
-          {/* #938 — workspace tools act with the rights of the person who
-            wrote to the agent; hiring proposals still need an admin. */}
-          <dt className="text-[var(--color-foreground-muted)]">{t('admin.overview.workspaceTools')}</dt>
-          <dd className="space-y-2">
-            <div className="flex items-start gap-3">
-              <input
-                id={`${agent.id}-workspace-tools`}
-                type="checkbox"
-                checked={agent.workspace_tools ?? false}
-                onChange={(e) => void handleWorkspaceFlag('workspace_tools', e.target.checked)}
-                disabled={configSaving}
-                aria-describedby={`${agent.id}-workspace-tools-hint`}
-                data-testid="overview-workspace-tools"
-                className="mt-0.5 size-4 shrink-0 accent-[var(--color-brand)]"
-              />
-              <div className="min-w-0 space-y-1">
-                <label htmlFor={`${agent.id}-workspace-tools`} className="text-[var(--color-foreground)]">
-                  {t('admin.overview.workspaceToolsLabel')}
-                </label>
-                <p
-                  id={`${agent.id}-workspace-tools-hint`}
-                  className="text-caption text-[var(--color-foreground-muted)]"
-                >
-                  {t('admin.overview.workspaceToolsHint')}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-3">
-              <input
-                id={`${agent.id}-can-create-agents`}
-                type="checkbox"
-                checked={agent.can_create_agents ?? false}
-                onChange={(e) => void handleWorkspaceFlag('can_create_agents', e.target.checked)}
-                disabled={configSaving || !(agent.workspace_tools ?? false)}
-                aria-describedby={`${agent.id}-can-create-agents-hint`}
-                data-testid="overview-can-create-agents"
-                className="mt-0.5 size-4 shrink-0 accent-[var(--color-brand)]"
-              />
-              <div className="min-w-0 space-y-1">
-                <label htmlFor={`${agent.id}-can-create-agents`} className="text-[var(--color-foreground)]">
-                  {t('admin.overview.canCreateAgentsLabel')}
-                </label>
-                <p
-                  id={`${agent.id}-can-create-agents-hint`}
-                  className="text-caption text-[var(--color-foreground-muted)]"
-                >
-                  {t('admin.overview.canCreateAgentsHint')}
-                </p>
-              </div>
-            </div>
-          </dd>
-        </dl>
-      </div>
-      <div hidden={section === 'permissions'}>
-        <dl className={rowsClass}>
-          <MasterDesignation agent={agent} updateAgent={updateAgent} />
-
-          <dt className="text-[var(--color-foreground-muted)]">{t('admin.overview.state')}</dt>
+          <dt>{t('admin.overview.state')}</dt>
           <dd className="flex items-center gap-2">
             <PresenceDot variant="agent" online={agentOnline} agentState={displayState} />
             <span className="text-[var(--color-foreground)]">{displayState}</span>
@@ -819,6 +630,189 @@ export default function OverviewPanel({
             </dd>
           ) : null}
           {recentTurn}
+
+          <dt>{t('admin.overview.machine')}</dt>
+          <dd
+            className="flex flex-wrap items-center gap-2 text-[var(--color-foreground)]"
+            data-testid="overview-machine"
+          >
+            {agent.placed_on_machine_id ? (
+              <>
+                <span className="min-w-0 break-words">
+                  {agent.placement?.machine_name ?? agent.placed_on_machine_id}
+                </span>
+                <span className="text-caption font-medium text-[var(--color-foreground-muted)]">
+                  · {machineOffline ? t('admin.overview.machineOffline') : t('admin.overview.machineOnline')}
+                </span>
+              </>
+            ) : (
+              <span className="text-[var(--color-foreground-muted)]">{t('admin.overview.machineNone')}</span>
+            )}
+            {changeAgentMachine ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setMachineDialogOpen(true)}
+                data-testid="overview-change-machine"
+              >
+                {agent.placed_on_machine_id ? t('admin.overview.changeMachine') : t('admin.overview.chooseMachine')}
+              </Button>
+            ) : null}
+          </dd>
+
+          {(agent.engine === 'pi-cli' || agent.engine === 'codex-cli') && (
+            <>
+              <dt>{t('admin.overview.connection')}</dt>
+              <dd data-testid="overview-connection-summary">
+                {connectionSummary(
+                  agent,
+                  connectionState,
+                  catalogState.kind === 'ready' ? catalogState.catalog.default_model : undefined,
+                  t,
+                )}
+              </dd>
+            </>
+          )}
+
+          {/* #493 — Per-agent idle limit (seconds, #892). Blank = global default.
+            Engine-agnostic, so it renders for every agent (outside the
+            catalog-gated Model/Reasoning block). Blur-commits; the range is
+            validated server-side and a 422 surfaces in ``turnTimeoutError``. */}
+          <dt className="self-start pt-3">{t('admin.overview.turnTimeout')}</dt>
+          <dd className="pt-1">
+            <div className="flex items-center gap-1.5">
+              <Input
+                className="max-w-28"
+                type="number"
+                inputMode="numeric"
+                min={30}
+                step={10}
+                value={turnTimeoutDraft}
+                onChange={(e) => setTurnTimeoutDraft(e.target.value)}
+                onBlur={() => void handleTurnTimeoutCommit()}
+                disabled={configSaving}
+                placeholder={t('admin.overview.default')}
+                aria-label={t('admin.overview.timeoutLabel')}
+                data-testid="overview-turn-timeout-input"
+              />
+              <span aria-hidden>{t('agentSetup.seconds')}</span>
+            </div>
+            {turnTimeoutError ? (
+              <div
+                className="mt-1 flex items-center gap-1 text-caption text-[var(--color-warning)]"
+                role="alert"
+                data-testid="overview-turn-timeout-error"
+              >
+                <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                {turnTimeoutError}
+                {turnTimeoutError !== t('admin.overview.timeoutInvalid') && (
+                  <Button variant="link" size="sm" onClick={() => void handleTurnTimeoutCommit()}>
+                    {t('common.retry')}
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <p className="mt-1 text-badge text-[var(--color-foreground-muted)]">{t('admin.overview.timeoutHelp')}</p>
+            )}
+          </dd>
+        </dl>
+      </div>
+      <div hidden={section === 'overview'}>
+        <dl className="settings-options">
+          <dt className="@lg:pt-2">{t('admin.overview.permission')}</dt>
+          <dd>
+            <Select
+              className="max-w-xs"
+              value={agent.permission_level ?? ''}
+              onChange={(e) => void handlePermissionLevelChange(e.target.value)}
+              disabled={configSaving}
+              aria-label={t('admin.overview.permissionTier')}
+              data-testid="overview-permission-select"
+            >
+              <option value="">{t('admin.overview.permissionDefault')}</option>
+              <option value="restricted">{t('admin.overview.permissionRestricted')}</option>
+              <option value="standard">
+                {agent.engine === 'pi-cli'
+                  ? t('agentSetup.piStandardPermission')
+                  : t('admin.overview.permissionStandard')}
+              </option>
+              <option value="trusted">{t('admin.overview.permissionTrusted')}</option>
+            </Select>
+            {agent.engine === 'pi-cli' && (
+              <p className="mt-1 text-badge text-[var(--color-foreground-muted)]">{t('agentSetup.piPermissionHint')}</p>
+            )}
+            {configError && (
+              <p role="alert" data-testid="overview-config-error">
+                {configError}
+                <Button variant="link" size="sm" onClick={() => retryPermission.current()}>
+                  {t('common.retry')}
+                </Button>
+              </p>
+            )}
+            {agent.permission_level === 'trusted' ? (
+              <p
+                className="mt-1 text-badge text-[var(--color-foreground-muted)]"
+                data-testid="overview-permission-trusted-warning"
+              >
+                {t('admin.overview.trustedWarning')}
+              </p>
+            ) : null}
+          </dd>
+
+          {/* #938 — workspace tools act with the rights of the person who
+            wrote to the agent; hiring proposals still need an admin. */}
+          <dt>{t('admin.overview.workspaceTools')}</dt>
+          <dd className="space-y-4">
+            <div className="relative flex items-start gap-3">
+              <input
+                id={`${agent.id}-workspace-tools`}
+                type="checkbox"
+                checked={agent.workspace_tools ?? false}
+                onChange={(e) => void handleWorkspaceFlag('workspace_tools', e.target.checked)}
+                disabled={configSaving}
+                aria-describedby={`${agent.id}-workspace-tools-hint`}
+                data-testid="overview-workspace-tools"
+                className="mt-0.5 size-4 shrink-0 accent-[var(--color-brand)]"
+              />
+              <div className="min-w-0 space-y-1">
+                <label htmlFor={`${agent.id}-workspace-tools`} className="cursor-pointer text-[var(--color-foreground)] after:absolute after:inset-y-0 after:left-7 after:right-0">
+                  {t('admin.overview.workspaceToolsLabel')}
+                </label>
+                <p id={`${agent.id}-workspace-tools-hint`} className="text-badge text-[var(--color-foreground-muted)]">
+                  {t('admin.overview.workspaceToolsHint')}
+                </p>
+              </div>
+            </div>
+            <div className="relative flex items-start gap-3">
+              <input
+                id={`${agent.id}-can-create-agents`}
+                type="checkbox"
+                checked={agent.can_create_agents ?? false}
+                onChange={(e) => void handleWorkspaceFlag('can_create_agents', e.target.checked)}
+                disabled={configSaving || !(agent.workspace_tools ?? false)}
+                aria-describedby={`${agent.id}-can-create-agents-hint`}
+                data-testid="overview-can-create-agents"
+                className="mt-0.5 size-4 shrink-0 accent-[var(--color-brand)]"
+              />
+              <div className="min-w-0 space-y-1">
+                <label htmlFor={`${agent.id}-can-create-agents`} className="cursor-pointer text-[var(--color-foreground)] after:absolute after:inset-y-0 after:left-7 after:right-0">
+                  {t('admin.overview.canCreateAgentsLabel')}
+                </label>
+                <p
+                  id={`${agent.id}-can-create-agents-hint`}
+                  className="text-badge text-[var(--color-foreground-muted)]"
+                >
+                  {t('admin.overview.canCreateAgentsHint')}
+                </p>
+              </div>
+            </div>
+          </dd>
+        </dl>
+      </div>
+      <div hidden={section === 'permissions'}>
+        <h3 className="settings-heading">{t('agentSetup.chat')}</h3>
+        <dl className="settings-properties">
+          <MasterDesignation agent={agent} updateAgent={updateAgent} />
         </dl>
       </div>
       {configSaving && (

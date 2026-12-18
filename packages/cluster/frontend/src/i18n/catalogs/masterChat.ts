@@ -51,7 +51,7 @@ export const masterChatKo: Record<keyof typeof masterChatEn, string> = {
   'masterChat.designation.set': '마스터로 지정',
   'masterChat.designation.replace': '{{name}} 대신 마스터로 지정',
   'masterChat.designation.clear': '마스터 해제',
-  'masterChat.designation.hint': '로그인한 사용자는 어느 화면에서든 마스터와 대화할 수 있습니다. 마스터는 말을 건 사람의 권한으로 일합니다.',
-  'masterChat.designation.recommended': '워크스페이스 도구 켜기와 권한 수준 trusted도 함께 적용',
+  'masterChat.designation.hint': '로그인한 사용자는 어디서든 마스터와 대화할 수 있고, 마스터는 요청자의 권한으로 일합니다.',
+  'masterChat.designation.recommended': '워크스페이스 도구 활성화 및 신뢰(trusted) 권한 부여',
   'masterChat.designation.failed': '마스터를 바꾸지 못했습니다.',
 }

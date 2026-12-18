@@ -48,11 +48,17 @@ for (const [width, locale, theme] of [[375, 'ko', 'dark'], [1440, 'en', 'light']
     await page.setViewportSize({ width, height: 900 })
     const moves: Array<{ machine_id: string; move_files: boolean }> = []
     await setup(page, locale, theme, moves)
+    const settings = page.getByTestId('agent-settings-dialog')
+    await expect(settings).toHaveCSS('width', width === 375 ? '375px' : '944px')
     await expect(page.getByTestId('overview-machine')).toContainText('iac-agent-machine')
     await page.getByTestId('overview-change-machine').click()
     const warning = page.getByTestId('machine-change-warning')
     await expect(warning).toContainText('office-linux')
     await expect(warning.locator('li')).toHaveCount(3)
+    await page.keyboard.press('Escape')
+    await expect(warning).toHaveCount(0)
+    await expect(settings).toBeVisible()
+    await page.getByTestId('overview-change-machine').click()
     // #915 — work files can follow the agent; checked by default.
     await expect(page.getByTestId('machine-change-move-files-checkbox')).toBeChecked()
     await expect(page.getByTestId('machine-change-move-files')).toContainText('42')

@@ -1,6 +1,6 @@
 import { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { AgentWorkspaceProvider, AGENT_MAP_PATH, AGENT_MEMBERS_PATH, AGENT_RUNS_PATH } from '@/hooks/useAgentWorkspace'
+import { AgentWorkspaceProvider, useSettingsNavigation, SETTINGS_ROUTE, AGENT_MAP_PATH, AGENT_MEMBERS_PATH, AGENT_RUNS_PATH } from '@/hooks/useAgentWorkspace'
 import { useAuth } from '@/hooks/useAuth'
 import { RoomsProvider } from '@/hooks/useRooms'
 import { SidebarLayoutProvider } from '@/hooks/useSidebarLayout'
@@ -105,48 +105,7 @@ export default function App() {
               canvas wins width until the user opts in. */}
           <RightSidebarLayoutProvider>
             <AgentWorkspaceProvider>
-            <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            {/* Guest entry + single-room shell. Intentionally NOT
-                wrapped in ProtectedRoute — the guest flow has its own
-                JWT lifecycle and must not redirect through /login. */}
-            <Route path="/invite/:token" element={<Suspense fallback={<RouteFallback label={t('common.loading')} />}><GuestInvitePage /></Suspense>} />
-            <Route path="/g/:roomId" element={<Suspense fallback={<RouteFallback label={t('common.loading')} />}><GuestRoomPage /></Suspense>} />
-            <Route path="/" element={<ProtectedRoute><ChatPage /></ProtectedRoute>} />
-            <Route path="/rooms/:roomId" element={<ProtectedRoute><ChatPage /></ProtectedRoute>} />
-            <Route path="/inbox" element={<ProtectedRoute><Suspense fallback={<RouteFallback label={t('common.loading')} />}><InboxPage /></Suspense></ProtectedRoute>} />
-            {/* #1006 — any signed-in user may view and edit agent links. */}
-            <Route path={AGENT_RUNS_PATH} element={<AdminRoute><AgentRunsPage /></AdminRoute>} />
-            <Route path={AGENT_MEMBERS_PATH} element={<ProtectedRoute><AgentLinksPage /></ProtectedRoute>} />
-            <Route path={AGENT_MAP_PATH} element={<ProtectedRoute><AgentLinksPage /></ProtectedRoute>} />
-            <Route path="/agents/:agentId/settings" element={<AdminRoute><AgentSettingsPage /></AdminRoute>} />
-            <Route path="/admin/agents" element={<Navigate to="/admin/machines" replace />} />
-            <Route path="/admin/machines" element={<AdminRoute><AdminMachinesPage /></AdminRoute>} />
-            <Route path="/admin/system" element={<Navigate to="/admin/machines" replace />} />
-            <Route path="/admin/skills" element={<AdminRoute><AdminSkillsPage /></AdminRoute>} />
-            <Route path="/admin/mcp-templates" element={<AdminRoute><AdminMCPTemplatesPage /></AdminRoute>} />
-            {/* #593 — federated collaboration admin. AdminRoute gates the
-                node/peer and shared-channel surfaces, which are all
-                admin-scoped on the backend. */}
-            <Route path="/admin/federation" element={<AdminRoute><AdminFederationPage /></AdminRoute>} />
-            <Route path="/admin/usage" element={<AdminRoute><AdminUsagePage /></AdminRoute>} />
-            <Route path="/admin/budgets" element={<AdminRoute><AdminBudgetsPage /></AdminRoute>} />
-            <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
-            <Route path="/admin/llm-gateway/*" element={<AdminRoute><Navigate to="/admin/usage" replace /></AdminRoute>} />
-            <Route
-              path="/topology"
-              element={
-                <ProtectedRoute>
-                  <Suspense fallback={<RouteFallback label={t('navigation.loadingTopology')} />}>
-                    <TopologyPage />
-                  </Suspense>
-                </ProtectedRoute>
-              }
-            />
-            {/* #773 — anything unmatched (including the DEV-only
-                /__preview/federation in production) used to render blank. */}
-            <Route path="*" element={<NotFoundPage />} />
-            </Routes>
+              <AppRoutes />
             </AgentWorkspaceProvider>
             {/* #1073 — outside <Routes> so moving between pages keeps it. */}
             <MasterChatSlot />
@@ -154,5 +113,61 @@ export default function App() {
         </SidebarLayoutProvider>
       </RoomsProvider>
     </BrowserRouter>
+  )
+}
+
+function AppRoutes() {
+  const { t } = useLocale()
+  const { location, background } = useSettingsNavigation()
+  return (
+    <>
+      <Routes location={background ?? location}>
+        <Route path="/login" element={<LoginPage />} />
+        {/* Guest entry + single-room shell. Intentionally NOT
+            wrapped in ProtectedRoute — the guest flow has its own
+            JWT lifecycle and must not redirect through /login. */}
+        <Route path="/invite/:token" element={<Suspense fallback={<RouteFallback label={t('common.loading')} />}><GuestInvitePage /></Suspense>} />
+        <Route path="/g/:roomId" element={<Suspense fallback={<RouteFallback label={t('common.loading')} />}><GuestRoomPage /></Suspense>} />
+        <Route path="/" element={<ProtectedRoute><ChatPage /></ProtectedRoute>} />
+        <Route path="/rooms/:roomId" element={<ProtectedRoute><ChatPage /></ProtectedRoute>} />
+        <Route path="/inbox" element={<ProtectedRoute><Suspense fallback={<RouteFallback label={t('common.loading')} />}><InboxPage /></Suspense></ProtectedRoute>} />
+        {/* #1006 — any signed-in user may view and edit agent links. */}
+        <Route path={AGENT_RUNS_PATH} element={<AdminRoute><AgentRunsPage /></AdminRoute>} />
+        <Route path={AGENT_MEMBERS_PATH} element={<ProtectedRoute><AgentLinksPage /></ProtectedRoute>} />
+        <Route path={AGENT_MAP_PATH} element={<ProtectedRoute><AgentLinksPage /></ProtectedRoute>} />
+        <Route path={SETTINGS_ROUTE} element={<AdminRoute><AgentSettingsPage /></AdminRoute>} />
+        <Route path="/admin/agents" element={<Navigate to="/admin/machines" replace />} />
+        <Route path="/admin/machines" element={<AdminRoute><AdminMachinesPage /></AdminRoute>} />
+        <Route path="/admin/system" element={<Navigate to="/admin/machines" replace />} />
+        <Route path="/admin/skills" element={<AdminRoute><AdminSkillsPage /></AdminRoute>} />
+        <Route path="/admin/mcp-templates" element={<AdminRoute><AdminMCPTemplatesPage /></AdminRoute>} />
+        {/* #593 — federated collaboration admin. AdminRoute gates the
+            node/peer and shared-channel surfaces, which are all
+            admin-scoped on the backend. */}
+        <Route path="/admin/federation" element={<AdminRoute><AdminFederationPage /></AdminRoute>} />
+        <Route path="/admin/usage" element={<AdminRoute><AdminUsagePage /></AdminRoute>} />
+        <Route path="/admin/budgets" element={<AdminRoute><AdminBudgetsPage /></AdminRoute>} />
+        <Route path="/admin/users" element={<AdminRoute><AdminUsersPage /></AdminRoute>} />
+        <Route path="/admin/llm-gateway/*" element={<AdminRoute><Navigate to="/admin/usage" replace /></AdminRoute>} />
+        <Route
+          path="/topology"
+          element={
+            <ProtectedRoute>
+              <Suspense fallback={<RouteFallback label={t('navigation.loadingTopology')} />}>
+                <TopologyPage />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        {/* #773 — anything unmatched (including the DEV-only
+            /__preview/federation in production) used to render blank. */}
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+      {background && (
+        <Routes>
+          <Route path={SETTINGS_ROUTE} element={<AdminRoute><AgentSettingsPage modal /></AdminRoute>} />
+        </Routes>
+      )}
+    </>
   )
 }

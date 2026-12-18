@@ -71,8 +71,8 @@ export default function ChangePasswordDialog({ open, onOpenChange }: Props) {
           <DialogTitle>{t('account.changePassword')}</DialogTitle>
           <DialogDescription>{t('account.changePasswordDescription')}</DialogDescription>
         </DialogHeader>
-        <form className="space-y-4" onSubmit={submit}>
-          <div className="space-y-2">
+        <form className="form-stack" onSubmit={submit}>
+          <div className="form-field">
             <Label htmlFor={ids.current}>{t('account.currentPassword')}</Label>
             <Input
               id={ids.current}
@@ -83,7 +83,7 @@ export default function ChangePasswordDialog({ open, onOpenChange }: Props) {
               onChange={e => setCurrent(e.target.value)}
             />
           </div>
-          <div className="space-y-2">
+          <div className="form-field">
             <Label htmlFor={ids.next}>{t('account.newPassword')}</Label>
             <Input
               id={ids.next}
@@ -97,7 +97,7 @@ export default function ChangePasswordDialog({ open, onOpenChange }: Props) {
             />
             <p id={ids.hint} className="text-caption text-[var(--color-foreground-muted)]">{t('auth.passwordHint')}</p>
           </div>
-          <div className="space-y-2">
+          <div className="form-field">
             <Label htmlFor={ids.confirm}>{t('account.confirmPassword')}</Label>
             <Input
               id={ids.confirm}

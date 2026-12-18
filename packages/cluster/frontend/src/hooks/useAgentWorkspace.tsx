@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { matchPath, useLocation, useNavigate, type Location } from 'react-router-dom'
 import { AGENT_ACTION_EVENT, agentSettingsPath, type AgentActionDetail } from '@/lib/agentActions'
 import type { LinkSelection } from '@/components/agent-links/AgentLinksCanvas'
 
@@ -13,7 +13,6 @@ interface View {
   selection: LinkSelection
   filters: MemberFilters
   scroll: number
-  focus?: 'row' | 'detail'
 }
 
 const ViewContext = createContext<{ current: View | null } | null>(null)
@@ -22,17 +21,6 @@ const ViewContext = createContext<{ current: View | null } | null>(null)
 // with no admin records, searches in the URL, or persistent storage.
 export function AgentWorkspaceProvider({ children }: { children: ReactNode }) {
   const last = useRef<View | null>(null)
-  const navigate = useNavigate()
-  const { pathname } = useLocation()
-  useLayoutEffect(() => {
-    function onAction(event: Event) {
-      const { agentId, action } = (event as CustomEvent<AgentActionDetail>).detail
-      if (action !== 'settings' || !agentId || pathname === agentSettingsPath(agentId)) return
-      navigate(agentSettingsPath(agentId), { state: { settingsFrom: pathname } })
-    }
-    window.addEventListener(AGENT_ACTION_EVENT, onAction)
-    return () => window.removeEventListener(AGENT_ACTION_EVENT, onAction)
-  }, [navigate, pathname])
   return <ViewContext.Provider value={last}>{children}</ViewContext.Provider>
 }
 
@@ -50,4 +38,33 @@ export function useAgentWorkspace(owner: string) {
     if (last) last.current = view.current
   }, [last, selection, filters])
   return { selection, setSelection, filters, setFilters, view }
+}
+
+// Keep the originating route mounted only for this in-app transition.
+// History stores a key, never the room state or editor contents. Refreshing
+// the same URL (or opening a shared link) renders the standalone page.
+export const SETTINGS_ROUTE = '/agents/:agentId/settings'
+export function useSettingsNavigation() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [origin, setOrigin] = useState<Location | null>(null)
+  const settings = matchPath(SETTINGS_ROUTE, location.pathname)
+  const background = settings && origin && location.state?.settingsOrigin === origin.key ? origin : null
+  useLayoutEffect(() => {
+    function onAction(event: Event) {
+      const { agentId, action } = (event as CustomEvent<AgentActionDetail>).detail
+      if (action !== 'settings' || !agentId || location.pathname === agentSettingsPath(agentId)) return
+      if (matchPath(SETTINGS_ROUTE, location.pathname)) {
+        navigate(agentSettingsPath(agentId), { replace: true, state: location.state })
+        return
+      }
+      setOrigin(location)
+      navigate(agentSettingsPath(agentId), {
+        state: { settingsFrom: location.pathname, settingsOrigin: location.key },
+      })
+    }
+    window.addEventListener(AGENT_ACTION_EVENT, onAction)
+    return () => window.removeEventListener(AGENT_ACTION_EVENT, onAction)
+  }, [location, navigate])
+  return { location, background }
 }

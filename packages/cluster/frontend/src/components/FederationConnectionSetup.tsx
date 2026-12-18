@@ -37,7 +37,7 @@ const hint = 'text-caption text-[var(--color-foreground-muted)]'
 
 function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1">
+    <div className="form-field">
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
     </div>
@@ -178,8 +178,8 @@ function PeerReview({
   const { t } = useLocale()
   const ids = { ips: useId(), ipsHint: useId(), priv: useId(), privHint: useId(), confirm: useId() }
   return (
-    <div className="space-y-4 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-4">
-      <dl className="grid gap-3 text-caption sm:grid-cols-[max-content_1fr] sm:gap-x-4">
+    <div className="@container form-stack rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-4">
+      <dl className="settings-properties">
         <dt className="text-[var(--color-foreground-muted)]">{t('federation.connect.nodeId')}</dt>
         <dd className="break-all font-mono">{nodeId}</dd>
         <dt className="text-[var(--color-foreground-muted)]">{t('federation.connect.address')}</dt>
@@ -262,9 +262,9 @@ export function NodeConnectionCard({ federation, error = null, onAction }: Setup
         <CardTitle>{t('federation.connect.myCard')}</CardTitle>
         <CardDescription>{t('federation.connect.myCardDescription')}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="@container form-stack">
         {identity ? (
-          <dl className="grid gap-3 text-caption sm:grid-cols-[max-content_1fr] sm:gap-x-4">
+          <dl className="settings-properties">
             <dt className="text-[var(--color-foreground-muted)]">{t('federation.connect.nodeId')}</dt>
             <dd className="break-all font-mono">{identity.node_id}</dd>
             <dt className="text-[var(--color-foreground-muted)]">{t('federation.connect.fingerprint')}</dt>
@@ -381,7 +381,7 @@ export function InviteComposer({ federation, error = null, onAction }: SetupProp
         <CardTitle>{t('federation.createInvitation')}</CardTitle>
         <CardDescription>{t('federation.connect.inviteDescription')}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="@container form-stack">
         <Field label={t('federation.connect.peerCard')} htmlFor={ids.card}>
           <Textarea
             id={ids.card}
@@ -492,7 +492,7 @@ export function InviteAcceptor({ federation, error = null, onAction }: SetupProp
         <CardTitle>{t('federation.acceptInvitation')}</CardTitle>
         <CardDescription>{t('federation.connect.acceptDescription')}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="@container form-stack">
         <Field label={t('federation.connect.inviteCode')} htmlFor={codeId}>
           <Textarea
             id={codeId}
