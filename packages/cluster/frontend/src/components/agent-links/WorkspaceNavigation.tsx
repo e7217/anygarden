@@ -1,8 +1,8 @@
 import type { CSSProperties, ReactNode, RefObject } from 'react'
-import { History, Users, Workflow, X } from 'lucide-react'
+import { History, Users, Workflow } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import PanelResizeHandle from '@/components/PanelResizeHandle'
-import { Button } from '@/components/ui/button'
+import { DetailPanel } from '@/components/ui/detail-panel'
 import { AGENT_MAP_PATH, AGENT_MEMBERS_PATH, AGENT_RUNS_PATH } from '@/hooks/useAgentWorkspace'
 import type { useOverviewPanelLayout } from '@/hooks/useOverviewPanelLayout'
 import { RIGHT_RAIL_WIDTH } from '@/hooks/useRightSidebarLayout'
@@ -70,35 +70,33 @@ export function DetailsPanel({
   // the width apply to the desktop column only. The resize handle overhangs
   // the left border, so the scrolling happens on an inner box.
   return (
-    <aside
-      ref={panelRef}
+    <DetailPanel
+      panelRef={panelRef}
+      label={label}
+      closeLabel={t('agentLinks.closeDetails')}
+      onClose={onClose}
+      inlineClose={inlineClose}
       id={PANEL_ID}
-      aria-label={label}
       data-collapsed={layout.collapsed || undefined}
       style={{ '--overview-panel-w': `${layout.width}px` } as CSSProperties}
-      className={`relative z-20 flex max-h-[55%] shrink-0 flex-col border-t border-[var(--color-border)] bg-[var(--color-surface)] shadow-deep lg:max-h-none lg:w-[var(--overview-panel-w)] lg:max-w-[60%] lg:border-l lg:border-t-0 lg:shadow-none ${layout.collapsed ? 'lg:hidden' : ''}`}
+      className={`z-20 max-h-[55%] border-l-0 border-t shadow-deep lg:max-h-none lg:w-[var(--overview-panel-w)] lg:max-w-[60%] lg:border-l lg:border-t-0 lg:shadow-none ${layout.collapsed ? 'lg:hidden' : ''}`}
+      resizeHandle={
+        <PanelResizeHandle
+          panelRef={panelRef}
+          controls={PANEL_ID}
+          cssVar="--overview-panel-w"
+          edge="left"
+          bounds={RIGHT_RAIL_WIDTH}
+          value={layout.width}
+          onCommit={layout.setWidth}
+          onReset={layout.resetWidth}
+          label={t('agentLinks.resizePanel')}
+          testId="agent-links-panel-resize-handle"
+          showClassName="lg:block"
+        />
+      }
     >
-      <PanelResizeHandle
-        panelRef={panelRef}
-        controls={PANEL_ID}
-        cssVar="--overview-panel-w"
-        edge="left"
-        bounds={RIGHT_RAIL_WIDTH}
-        value={layout.width}
-        onCommit={layout.setWidth}
-        onReset={layout.resetWidth}
-        label={t('agentLinks.resizePanel')}
-        testId="agent-links-panel-resize-handle"
-        showClassName="lg:block"
-      />
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        <div className={inlineClose ? 'float-right ml-2' : 'mb-2 flex justify-end'}>
-          <Button variant="ghost" size="icon" onClick={onClose} aria-label={t('agentLinks.closeDetails')}>
-            <X />
-          </Button>
-        </div>
-        {children}
-      </div>
-    </aside>
+      {children}
+    </DetailPanel>
   )
 }

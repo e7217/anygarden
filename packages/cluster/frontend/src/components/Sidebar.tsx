@@ -39,7 +39,7 @@ import SidebarPreferencesMenu from '@/components/SidebarPreferencesMenu'
 import { useFeedback } from '@/components/feedback/FeedbackProvider'
 import {
   Hash, Plus, ChevronDown, ChevronRight, LogOut, MessageSquare, X,
-  ListChecks, Pin, PinOff, GripVertical, PanelLeftClose, Link2, Inbox, Workflow,
+  Pin, PinOff, GripVertical, PanelLeftClose, Link2, Inbox, Workflow,
 } from 'lucide-react'
 import {
   DndContext, closestCenter, KeyboardSensor, PointerSensor,
@@ -200,6 +200,7 @@ function GroupedChats({ groups, renderRoom }: {
 }
 
 interface SidebarProps {
+  inboxCount?: number
   agentStore?: ReturnType<typeof useAgents>
   selectedRoom: string | null
   /** Mobile off-canvas open state. Desktop (md+) is always visible. */
@@ -211,6 +212,7 @@ interface SidebarProps {
 }
 
 export default function Sidebar({
+  inboxCount,
   agentStore,
   selectedRoom,
   open = false,
@@ -252,7 +254,6 @@ export default function Sidebar({
   const location = useLocation()
   const isAdmin = !!user?.is_admin
   const inAgents = location.pathname.startsWith('/agents/')
-  const inTasks = location.pathname === '/inbox' && new URLSearchParams(location.search).get('type') === 'task'
   // MSG-09 — guests can't reach the endpoint; their sidebar has no rooms to mark.
   const activeTurns = useActiveTurns(localStorage.getItem('anygarden_is_guest') !== '1')
 
@@ -576,12 +577,16 @@ export default function Sidebar({
       <div className="space-y-0.5 px-2 pb-2">
         {[
           { path: AGENT_MAP_PATH, active: inAgents, icon: Workflow, label: t('agentLinks.navLabel'), testId: 'sidebar-agent-links' },
-          { path: '/inbox', active: location.pathname === '/inbox' && !inTasks, icon: Inbox, label: t('inbox.title'), testId: 'sidebar-inbox' },
-          { path: '/inbox?type=task', active: inTasks, icon: ListChecks, label: t('agentLinks.tasks'), testId: 'sidebar-tasks' },
+          { path: '/inbox', active: location.pathname === '/inbox', icon: Inbox, label: t('inbox.title'), testId: 'sidebar-inbox' },
         ].map(({path, active, icon: Icon, label, testId}) => (
           <button key={path} type="button" onClick={() => go(path)} aria-current={active ? 'page' : undefined} data-testid={testId}
             className={`flex min-h-[var(--control-height)] w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 text-caption font-medium ${active ? 'bg-[var(--color-surface-selected)] text-[var(--color-brand-text)]' : 'text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)]'}`}>
             <Icon aria-hidden className="size-4 shrink-0" />{label}
+            {path === '/inbox' && !!inboxCount && (
+              <span className="ml-auto rounded-[var(--radius-xs)] bg-[var(--color-surface)] px-1.5 text-badge font-semibold tabular-nums" title={t('inbox.mine')}>
+                {inboxCount}
+              </span>
+            )}
           </button>
         ))}
       </div>

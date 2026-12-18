@@ -158,7 +158,8 @@
   --agent-port-hit: var(--target-touch);
   --agent-edge-hit: 28px;
   --agent-member-row-height: 68px;
-  --agent-run-row-height: 56px;
+  --workspace-row-height: 56px;
+  --agent-run-row-height: var(--workspace-row-height);
   --agent-setting-row-height: 60px;
   --agent-setting-inset-y: var(--space-3);
   --agent-rail-inset-y: var(--space-3);
@@ -214,7 +215,8 @@
     --ui-section-line: var(--ui-caption-line);
     --agent-header-height: 3.25rem;
     --agent-member-row-height: 3.5rem;
-    --agent-run-row-height: 3rem;
+    --workspace-row-height: 3rem;
+    --agent-run-row-height: var(--workspace-row-height);
     --agent-setting-row-height: 3rem;
     --agent-setting-inset-y: calc((var(--agent-setting-row-height) - var(--control-height) - 1px) / 2);
     --agent-rail-inset-y: 0.625rem;
@@ -741,3 +743,28 @@ code, pre, kbd, samp {
     animation: presence-working-breathe 2s ease-in-out infinite;
   }
 }
+
+/* Dense data tables share the workspace text scale, rules and pointer targets. */
+.workspace-table { border-collapse: separate; border-spacing: 0; }
+.workspace-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: max(var(--control-sm-height), 2.25rem);
+  border-block: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
+  color: var(--color-foreground-muted);
+  font-size: .75rem;
+  line-height: 1rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.workspace-table td {
+  height: var(--workspace-row-height);
+  padding-block: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.workspace-table :is(th, td):first-child { padding-left: var(--layout-panel-padding); }
+.workspace-table :is(th, td):last-child { padding-right: var(--layout-panel-padding); }
+.workspace-table tr[data-state=selected] td:first-child { box-shadow: inset 3px 0 var(--color-brand-focus); }
+.workspace-table tbody tr:has(:focus-visible) { outline: 2px solid var(--color-brand-focus); outline-offset: -2px; }

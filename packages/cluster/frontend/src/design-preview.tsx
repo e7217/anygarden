@@ -8,7 +8,6 @@ import {
   Clock3,
   Hash,
   Inbox,
-  ListChecks,
   Menu,
   Moon,
   Network,
@@ -121,11 +120,7 @@ function Preview() {
         </a>
         <span>
           <Inbox />
-          받은편지함
-        </span>
-        <span>
-          <ListChecks />
-          작업
+          인박스
         </span>
         <h3>프로젝트</h3>
         <details open>

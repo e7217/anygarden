@@ -8,31 +8,42 @@ import { DispositionNotice } from '@/components/ExecutionState'
 import { useExecutionRequests, type ExecutionRequest } from '@/hooks/useExecutionRequests'
 import { useLocale } from '@/i18n/LocaleProvider'
 
-export function RequestCard({ request, answer, onNavigate, taskHref, compact = false, expanded = false }: { request: ExecutionRequest; answer: (id: string, value: string) => Promise<ExecutionRequest | null>; onNavigate?: () => void; taskHref?: string; compact?: boolean; expanded?: boolean }) {
+export function RequestCard({ request, answer, panel, onNavigate, taskHref, compact = false, expanded = false }: { request: ExecutionRequest; panel?: { draft: string; onChange: (value: string) => void; busy: boolean }; answer: (id: string, value: string) => Promise<ExecutionRequest | null>; onNavigate?: () => void; taskHref?: string; compact?: boolean; expanded?: boolean }) {
   const { t, formatDate } = useLocale()
-  const [value, setValue] = useState('')
+  const [value, setLocalValue] = useState(panel?.draft ?? '')
+  function setValue(next: string) {
+    setLocalValue(next)
+    panel?.onChange(next)
+  }
   const [sending, setSending] = useState(false)
   const pending = request.status === 'pending' && request.is_current !== false
   const content = <>
+    {!panel && <>
     <Link to={taskHref ?? `/rooms/${request.task_room_id}`} onClick={onNavigate} className="flex min-h-[var(--control-sm-height)] items-center break-words text-badge text-[var(--color-brand-text)] underline">{request.task_title}</Link>
     {request.assignee_display_name && <p className="mb-2 text-badge text-[var(--color-foreground-muted)]">{request.assignee_display_name}</p>}
+    </>}
     <MarkdownContent content={request.question} />
     {request.execution_source_message_id && <Link to={`/rooms/${request.operating_room_id}?message=${encodeURIComponent(request.execution_source_message_id)}`} onClick={onNavigate} className="mt-1 flex min-h-[var(--control-sm-height)] items-center text-badge text-[var(--color-brand-text)] underline">{t('tasks.openOriginalRequest')}</Link>}
     {pending && request.can_answer ? <form className="mt-2 space-y-2" onSubmit={async event => {
       event.preventDefault()
-      if (!value.trim() || sending) return
+      if (!value.trim() || sending || panel?.busy) return
       setSending(true)
       try { if (await answer(request.id, value.trim())) setValue('') } finally { setSending(false) }
     }}>
       <label htmlFor={`execution-answer-${request.id}`} className="block text-caption font-medium">{t('executionRequests.answer')}</label>
-      <Textarea id={`execution-answer-${request.id}`} data-testid={`execution-request-answer-${request.id}`} value={value} onChange={event => setValue(event.target.value)} disabled={sending} rows={3} maxLength={100000} className="min-h-0" />
-      <Button type="submit" size="sm" disabled={!value.trim() || sending} data-testid={`execution-request-submit-${request.id}`}>{sending ? t('common.loading') : t('executionRequests.sendAnswer')}</Button>
+      <Textarea id={`execution-answer-${request.id}`} data-testid={`execution-request-answer-${request.id}`} value={value} onChange={event => setValue(event.target.value)} disabled={sending || panel?.busy} rows={3} maxLength={100000} className="min-h-0" />
+      <Button type="submit" size={panel ? "default" : "sm"} className={panel ? "w-full" : undefined} disabled={!value.trim() || sending || panel?.busy} data-testid={`execution-request-submit-${request.id}`}>{sending ? t('common.loading') : t('executionRequests.sendAnswer')}</Button>
     </form> : request.answer?.trim() && <div className="mt-3 border-t border-[var(--color-border)] pt-2">
       <p className="mb-1 text-badge font-semibold">{t('executionRequests.answered')}</p>
       <MarkdownContent content={request.answer} />
       {request.answered_at && <time dateTime={request.answered_at} className="mt-1 block text-badge text-[var(--color-foreground-muted)]">{formatDate(new Date(request.answered_at), { dateStyle: 'medium', timeStyle: 'short' })}</time>}
     </div>}
   </>
+  if (panel) return <section data-testid={`execution-request-${request.id}`} className="space-y-3">
+    <DispositionNotice disposition={request.disposition} inputRevision={request.input_revision} operationAction={request.execution_operation_action} />
+    <h3 className="text-caption font-semibold">{t('inbox.question')}</h3>
+    {content}
+  </section>
   return <article data-testid={`execution-request-${request.id}`} className="min-w-0 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] p-2 text-caption [overflow-wrap:anywhere]">
     <DispositionNotice disposition={request.disposition} inputRevision={request.input_revision} operationAction={request.execution_operation_action} />
     {pending ? <><p className="mb-1 text-badge font-semibold text-[var(--color-warning)]">{t('executionRequests.waiting')}</p>{compact ? <details className="group/summary">
