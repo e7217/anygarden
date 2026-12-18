@@ -13,8 +13,9 @@ import type { MessageKey } from '@/i18n/messages'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { useAgentLinkView } from '@/hooks/useAgentLinkView'
+import { ActivityLines, activityInfo } from './AgentActivityInfo'
 import { EngineGlyph } from '@/components/EngineGlyph'
-import { agentNodeDiameter, MAX_AGENT_DIAMETER, AGENT_NAME_HEIGHT, resizeAroundCenter, layoutAgentMap, type PeerLane, outgoingCounts, reachableFrom, unlinkedAgentIds, unlinkedFrame, topAlert, type ActivePeerEdge, type AgentActivity, type AgentAlertKind, type AgentAlerts, type AgentLink, type LinkAgent } from '@/lib/agentLinks'
+import { agentNodeDiameter, MAX_AGENT_DIAMETER, AGENT_NAME_HEIGHT, resizeAroundCenter, layoutAgentMap, type PeerLane, outgoingCounts, reachableFrom, unlinkedAgentIds, unlinkedFrame, type ActivePeerEdge, type AgentActivity, type AgentAlertKind, type AgentAlerts, type AgentLink, type LinkAgent } from '@/lib/agentLinks'
 
 export type LinkSelection = { kind: 'agent'; id: string } | { kind: 'link'; id: string } | null
 interface Props {
@@ -43,32 +44,16 @@ interface Props {
   leadingActions?: ReactNode
   actions?: ReactNode
 }
-interface AgentNodeData extends Record<string, unknown> {
+interface AgentNodeData extends Record<string, unknown>, ReturnType<typeof activityInfo> {
   name: string; engine: string | null; diameter: number
-  status: AgentActivity['state']; statusText: string | null
-  room: { id: string; label: string } | null
+  status: AgentActivity['state']
   onOpenRoom?: (roomId: string) => void
-  /** COL-20 — the one badge at the top right, the queued count at the bottom right, and the card's lines. */
-  alert: AgentAlertKind | null
-  queued: number
-  alertLines: AlertLine[]
   onOpenHref?: (href: string) => void
   onOpenSettings?: (agentId: string) => void
   settingsLabel: string
 }
-interface AlertLine { key: string; kind: AgentAlertKind | 'queued'; text: string; roomId?: string | null; href?: string | null }
 const ALERT_LABELS: Record<AgentAlertKind, MessageKey> = {
   issue: 'agentLinks.alert.issue', waiting: 'agentLinks.alert.waiting', unread: 'agentLinks.alert.unread',
-}
-const CARD_ROOMS = 3
-const UNAVAILABLE_KEYS: Record<string, MessageKey> = {
-  crashed: 'agentLinks.unavailable.crashed',
-  crash_loop: 'agentLinks.unavailable.crashed',
-  spawn_failed: 'agentLinks.unavailable.crashed',
-  no_machine_for_engine: 'agentLinks.unavailable.noMachine',
-  machine_removed: 'agentLinks.unavailable.noMachine',
-  machine_busy: 'agentLinks.unavailable.noMachine',
-  no_room: 'agentLinks.unavailable.noRoom',
 }
 const IDLE: AgentActivity = { state: 'idle', roomIds: [], unavailableCode: null }
 function viewportDuration() { return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 220 }
@@ -98,21 +83,10 @@ const LinkAgentNode = memo(function LinkAgentNode({ id, data, selected }: NodePr
     {data.onOpenSettings && <button type="button" className="agent-link-settings nodrag nopan" aria-label={data.settingsLabel} title={data.settingsLabel}
       onClick={event => { event.stopPropagation(); data.onOpenSettings!(id) }}><Settings aria-hidden="true" /></button>}
     <NodeToolbar isVisible={hovered || selected} position={Position.Top} offset={10}>
-      <div className="agent-link-card nodrag nopan" data-testid={`agent-link-card-${id}`}>
+      <div className="agent-link-card nodrag nopan" data-selected={selected || undefined} data-testid={`agent-link-card-${id}`}>
         <span className="agent-link-card__name">{data.name}</span>
         {data.engine && <span className="agent-link-card__meta">{data.engine}</span>}
-        {data.statusText && <span>
-          {data.room && data.onOpenRoom
-            ? <button type="button" className="agent-link-card__room" onClick={event => { event.stopPropagation(); data.onOpenRoom!(data.room!.id) }}>{data.statusText}</button>
-            : data.statusText}
-        </span>}
-        {data.alertLines.map(line => {
-          const open = line.href && data.onOpenHref ? () => data.onOpenHref!(line.href!)
-            : line.roomId && data.onOpenRoom ? () => data.onOpenRoom!(line.roomId!) : null
-          return <span key={line.key} className={`agent-link-card__alert is-${line.kind}`}>
-            {open ? <button type="button" className="agent-link-card__room" onClick={event => { event.stopPropagation(); open() }}>{line.text}</button> : line.text}
-          </span>
-        })}
+        <ActivityLines data={data} />
       </div>
     </NodeToolbar>
     <Handle type="target" position={Position.Left} isConnectableStart={false} />
@@ -200,22 +174,6 @@ const fitViewOptions = (toolbar: HTMLElement | null) => ({
 const nodeTypes: NodeTypes = { agent: LinkAgentNode }
 const edgeTypes: EdgeTypes = { link: LinkEdge, radial: RadialEdge }
 
-type Translate = ReturnType<typeof useLocale>['t']
-/** COL-20 — the card lists every alert, each opening its room or item. */
-function alertLinesFor(alerts: AgentAlerts, room: (id: string) => string, t: Translate): AlertLine[] {
-  const lines: AlertLine[] = []
-  const more = (key: string, kind: AlertLine['kind'], shown: number, total: number) => {
-    if (total > shown) lines.push({ key: `${key}:more`, kind, text: t('agentLinks.alert.more', { count: total - shown }) })
-  }
-  for (const id of alerts.failed_rooms.slice(0, CARD_ROOMS)) lines.push({ key: `failed:${id}`, kind: 'issue', text: t('agentLinks.alert.failedRoom', { room: room(id) }), roomId: id })
-  more('failed', 'issue', Math.min(CARD_ROOMS, alerts.failed_rooms.length), alerts.failed_rooms.length)
-  for (const item of alerts.waiting) lines.push({ key: `wait:${item.id}`, kind: 'waiting', text: t('agentLinks.alert.waitingItem', { title: item.title }), roomId: item.room_id, href: item.href })
-  more('wait', 'waiting', alerts.waiting.length, alerts.waiting_count)
-  for (const id of alerts.unread_rooms.slice(0, CARD_ROOMS)) lines.push({ key: `unread:${id}`, kind: 'unread', text: t('agentLinks.alert.unreadRoom', { room: room(id) }), roomId: id })
-  more('unread', 'unread', Math.min(CARD_ROOMS, alerts.unread_rooms.length), alerts.unread_rooms.length)
-  if (alerts.queued_tasks > 0) lines.push({ key: 'queued', kind: 'queued', text: t('agentLinks.alert.queued', { count: alerts.queued_tasks }) })
-  return lines
-}
 function CanvasInner({ radial, toggleLayout, restoreFocus, agents, links, userId, selection, onSelect, onConnect, activity, activeEdges, roomName, onOpenRoom, alerts, onOpenHref, onOpenSettings, focusAgent, summary, leadingActions, actions }: Props & { radial: boolean; toggleLayout: () => void; restoreFocus: boolean }) {
   const { t } = useLocale()
   const rf = useReactFlow()
@@ -245,24 +203,13 @@ function CanvasInner({ radial, toggleLayout, restoreFocus, agents, links, userId
       return agents.map(a => {
         const now = activity?.get(a.id) ?? IDLE
         const existing = old.get(a.id), diameter = agentNodeDiameter(counts.get(a.id) ?? 0)
-        const firstRoom = now.roomIds[0]
-        const label = firstRoom ? `#${roomName?.(firstRoom) ?? t('agentLinks.someRoom')}` : ''
-        const statusText = now.state === 'busy'
-          ? (now.roomIds.length > 1 ? t('agentLinks.busyInMany', { room: label, count: now.roomIds.length - 1 }) : t('agentLinks.busyIn', { room: label }))
-          : now.state === 'unavailable'
-            ? t(UNAVAILABLE_KEYS[now.unavailableCode ?? ''] ?? 'agentLinks.unavailable.offline')
-            : null
-        // COL-20 — an agent that cannot answer shows its outline only, no badges.
-        const mine = now.state === 'unavailable' ? undefined : alerts?.get(a.id)
-        const alertLines = mine ? alertLinesFor(mine, id => `#${roomName?.(id) ?? t('agentLinks.someRoom')}`, t) : []
         const saved = initialView.current.centers[a.id]
         const position = existing
           ? resizeAroundCenter(existing.position, existing.data.diameter, diameter)
           : saved ? resizeAroundCenter(saved, 0, diameter) : positions.get(a.id)!
         return { ...existing, id: a.id, type: 'agent', position,
-          style: { width: diameter, height: diameter }, data: { name: a.name, engine: a.engine ?? null, diameter, status: now.state, statusText,
-            room: firstRoom ? { id: firstRoom, label } : null, onOpenRoom,
-            alert: topAlert(mine), queued: mine?.queued_tasks ?? 0, alertLines, onOpenHref,
+          style: { width: diameter, height: diameter }, data: { name: a.name, engine: a.engine ?? null, diameter, status: now.state,
+            ...activityInfo(now, alerts?.get(a.id), roomName, t), onOpenRoom, onOpenHref,
             onOpenSettings, settingsLabel: t('agentLinks.agentSettings', { name: a.name }) } }
       })
     })

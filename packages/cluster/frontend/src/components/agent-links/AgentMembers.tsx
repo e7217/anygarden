@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
-import { AudioLines, CheckCircle2, ChevronRight, Hash, Network, Search, Settings2, WifiOff, X } from 'lucide-react'
+import { AudioLines, CheckCircle2, ChevronRight, Search, Settings2, WifiOff, X } from 'lucide-react'
 import { EntityAvatar, type AvatarKind } from '@/components/EntityAvatar'
 import { EngineGlyph } from '@/components/EngineGlyph'
 import { Button } from '@/components/ui/button'
@@ -8,13 +7,9 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useLocale } from '@/i18n/LocaleProvider'
-import { AGENT_MAP_PATH, emptyFilters, type MemberFilters } from '@/hooks/useAgentWorkspace'
-import { useAgentConversations } from '@/hooks/useAgentConversations'
-import { useRooms } from '@/hooks/useRooms'
+import { emptyFilters, type MemberFilters } from '@/hooks/useAgentWorkspace'
 import type { Agent } from '@/hooks/useAgents'
 import type { AgentActivity, LinkAgent } from '@/lib/agentLinks'
-import { RunHistoryLink } from './RecentRuns'
-import AgentConversationsPanel from './AgentConversationsPanel'
 
 export interface Member {
   agent: LinkAgent
@@ -22,7 +17,7 @@ export interface Member {
   admin?: Agent
 }
 
-function machine(agent?: Agent) {
+export function machine(agent?: Agent) {
   return agent?.placement?.machine_name || agent?.placement?.machine_hostname || agent?.placed_on_machine_id
 }
 function engineName(id: string) {
@@ -49,7 +44,7 @@ export function matchesMember({ agent, activity, admin }: Member, filters: Membe
   )
 }
 
-function MemberStatus({ state }: { state: AgentActivity['state'] }) {
+export function MemberStatus({ state }: { state: AgentActivity['state'] }) {
   const { t } = useLocale()
   const Icon = { busy: AudioLines, idle: CheckCircle2, unavailable: WifiOff }[state]
   return (
@@ -70,7 +65,7 @@ function MemberStatus({ state }: { state: AgentActivity['state'] }) {
   )
 }
 
-function Avatar({ member: { agent, admin }, large = false }: { member: Member; large?: boolean }) {
+export function Avatar({ member: { agent, admin }, large = false }: { member: Member; large?: boolean }) {
   return (
     <EntityAvatar
       kind="agent"
@@ -83,7 +78,7 @@ function Avatar({ member: { agent, admin }, large = false }: { member: Member; l
   )
 }
 
-function Engine({ engine }: { engine?: string | null }) {
+export function Engine({ engine }: { engine?: string | null }) {
   const { t } = useLocale()
   return (
     <span className="inline-flex min-w-0 items-center gap-2">
@@ -134,10 +129,8 @@ export function AgentMembers({
     initial.current = false
   }, [selectedId, view])
   useLayoutEffect(() => {
-    if (!view.current.focus || !selectedId) return
-    const button = view.current.focus === 'detail'
-      ? document.getElementById('member-detail-settings')
-      : document.getElementById(`member-settings-${selectedId}`)
+    if (view.current.focus !== 'row' || !selectedId) return
+    const button = document.getElementById(`member-settings-${selectedId}`)
     if (!button) return
     view.current.focus = undefined
     if (scroll.current) scroll.current.scrollTop = view.current.scroll
@@ -319,130 +312,5 @@ export function AgentMembers({
         )}
       </div>
     </section>
-  )
-}
-
-function ProjectRooms({ agentId, userId }: { agentId: string; userId: string }) {
-  const { t } = useLocale()
-  const { rooms, loading, errorStatus, refresh } = useAgentConversations(agentId, userId, 'project')
-  const { rooms: byProject, projects } = useRooms()
-  const visible = new Set(
-    Object.values(byProject)
-      .flat()
-      .map((room) => room.id),
-  )
-  const joined = rooms.filter((room) => !room.is_dm && visible.has(room.id))
-  return (
-    <section className="space-y-2">
-      <h3 className="text-caption font-semibold">{t('agentLinks.rooms')}</h3>
-      {loading ? (
-        <p role="status">{t('common.loading')}</p>
-      ) : errorStatus !== null ? (
-        <div role="alert">
-          {t('agentLinks.roomsFailed')}{' '}
-          <Button variant="link" onClick={() => void refresh()}>
-            {t('common.retry')}
-          </Button>
-        </div>
-      ) : joined.length === 0 ? (
-        <p className="text-caption text-[var(--color-foreground-muted)]">{t('agentLinks.noRooms')}</p>
-      ) : (
-        joined.map((room) => (
-          <Link
-            key={room.id}
-            to={'/rooms/' + room.id}
-            className="flex min-h-[var(--control-height)] items-center gap-2 text-caption text-[var(--color-link)] hover:underline"
-          >
-            <Hash size={15} className="shrink-0" aria-hidden />
-            <span className="[overflow-wrap:anywhere]">
-              {projects.find((p) => p.id === room.project_id)?.name} / {room.name}
-            </span>
-          </Link>
-        ))
-      )}
-    </section>
-  )
-}
-
-export function MemberDetails({
-  onSettings,
-  member,
-  user,
-  counts,
-}: {
-  member: Member
-  onSettings: () => void
-  user: { id: string; is_admin: boolean }
-  counts: { in: number; out: number }
-}) {
-  const { t } = useLocale()
-  const { agent, admin, activity } = member
-  const permission = {
-    restricted: 'admin.overview.permissionRestricted',
-    standard: 'admin.overview.permissionStandard',
-    trusted: 'admin.overview.permissionTrusted',
-  } as const
-  return (
-    <div className="divide-y text-caption [overflow-wrap:anywhere] [&>section]:py-4">
-      <div className="pb-4">
-        <div className="flex items-center gap-3">
-          <Avatar member={member} large />
-          <div className="min-w-0">
-            <h2 className="text-lead">{agent.name}</h2>
-            <MemberStatus state={activity.state} />
-          </div>
-        </div>
-        {agent.description && (
-          <p className="mt-3 leading-relaxed text-[var(--color-foreground-muted)]">{agent.description}</p>
-        )}
-      </div>
-      <AgentConversationsPanel
-        key={agent.id}
-        agentId={agent.id}
-        user={user}
-        showOpen
-        settings={
-          admin ? (
-            <Button id="member-detail-settings" variant="outline" onClick={onSettings}>
-              <Settings2 />
-              {t('agentLinks.settings')}
-            </Button>
-          ) : undefined
-        }
-      />
-      <section>
-        <dl className="grid grid-cols-[auto_1fr] gap-3 [&>dt]:text-[var(--color-foreground-muted)] [&>dd]:text-right">
-          <dt>{t('admin.machines.engine')}</dt>
-          <dd>
-            <Engine engine={agent.engine} />
-          </dd>
-          {admin && (
-            <>
-              <dt>{t('admin.machines.model')}</dt>
-              <dd>{admin.model || '—'}</dd>
-              <dt>{t('admin.overview.machine')}</dt>
-              <dd>{machine(admin) || '—'}</dd>
-              <dt>{t('admin.overview.permission')}</dt>
-              <dd>
-                {t(
-                  admin.permission_level ? permission[admin.permission_level] : 'admin.overview.permissionDefault',
-                )}
-              </dd>
-            </>
-          )}
-        </dl>
-      </section>
-      <section>
-        <p className="mb-2 text-[var(--color-foreground-muted)]">{t('agentLinks.linksCount', counts)}</p>
-        <Button variant="outline" asChild>
-          <Link to={AGENT_MAP_PATH}>
-            <Network />
-            {t('agentLinks.openAgentMap')}
-          </Link>
-        </Button>
-      </section>
-      {user.is_admin && <RunHistoryLink agentId={agent.id} />}
-      <ProjectRooms agentId={agent.id} userId={user.id} />
-    </div>
   )
 }

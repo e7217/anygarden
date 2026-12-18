@@ -1,16 +1,17 @@
-import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AlertTriangle, ArrowLeftRight, ChevronRight, Network, PanelRightClose, PanelRightOpen, Plus, RefreshCcw, Trash2, X } from 'lucide-react'
+import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { AlertTriangle, ArrowLeftRight, PanelRightClose, PanelRightOpen, Plus, RefreshCcw, Trash2 } from 'lucide-react'
 import PageShell from '@/components/PageShell'
 import { DetailsPanel, PANEL_ID, WorkspaceTabs } from '@/components/agent-links/WorkspaceNavigation'
-import { RecentRuns, RunHistoryLink } from '@/components/agent-links/RecentRuns'
+import { RecentRuns, useRecentRuns } from '@/components/agent-links/RecentRuns'
 import { Button } from '@/components/ui/button'
 import AgentLinksCanvas from '@/components/agent-links/AgentLinksCanvas'
 import LinkCreateDialog, { linkErrorMessage, type LinkCreateTarget } from '@/components/agent-links/LinkCreateDialog'
 import { useFeedback } from '@/components/feedback/FeedbackProvider'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AGENT_MEMBERS_PATH, emptyFilters, useAgentWorkspace } from '@/hooks/useAgentWorkspace'
-import { AgentMembers, MemberDetails, matchesMember } from '@/components/agent-links/AgentMembers'
-import AgentConversationsPanel from '@/components/agent-links/AgentConversationsPanel'
+import { AgentMembers, matchesMember } from '@/components/agent-links/AgentMembers'
+import { ActivityLines, activityInfo } from '@/components/agent-links/AgentActivityInfo'
+import AgentDetails from '@/components/agent-links/AgentDetails'
 import AgentOverviewChips from '@/components/agent-links/AgentOverviewSummary'
 import SidebarCreateAgentDialog from '@/components/SidebarCreateAgentDialog'
 import { useAgents } from '@/hooks/useAgents'
@@ -24,7 +25,7 @@ import { useProjectInbox } from '@/hooks/useProjectInbox'
 import { useRooms } from '@/hooks/useRooms'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { requestAgentAction } from '@/lib/agentActions'
-import { agentActivity, findCycles, reachableFrom, type AgentLink, type LinkAgent } from '@/lib/agentLinks'
+import { agentActivity, findCycles, type AgentLink } from '@/lib/agentLinks'
 
 /** Keeps a React Flow crash from blanking the whole SPA (as on Topology). */
 class CanvasBoundary extends Component<{ fallback: (retry: () => void, message: string) => ReactNode; children: ReactNode }, { error: Error | null }> {
@@ -227,7 +228,51 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
     openSettings(id)
   }
   const member = rows.find(row=>row.agent.id===selectedAgent?.id)
+  const detail = members ? member : directory.find(row => row.agent.id === selectedAgent?.id)
   const memberActive = members && !!member
+  const runs = useRecentRuns(user.is_admin, members, detail?.agent.id)
+  useLayoutEffect(() => {
+    if (view.current.focus !== 'detail' || !detail) return
+    const settings = panelRef.current?.querySelector<HTMLButtonElement>('#member-detail-settings')
+    if (!settings) return
+    view.current.focus = undefined
+    settings.focus({ preventScroll: true })
+  }, [detail, view])
+
+  const agentPanel = detail && (
+    <DetailsPanel
+      key={detail.agent.id}
+      inlineClose
+      label={t('agentLinks.details')}
+      layout={panel}
+      panelRef={panelRef}
+      onClose={() => setSelection(null)}
+    >
+      <AgentDetails
+        member={detail}
+        directory={directory}
+        links={links}
+        user={user}
+        members={members}
+        runs={runs}
+        mobileActivity={!members && (
+          <ActivityLines data={{
+            ...activityInfo(detail.activity, alerts.get(detail.agent.id), roomName, t),
+            onOpenRoom: openRoom,
+            onOpenHref: openHref,
+          }} />
+        )}
+        retryAdmin={!members && store?.listStatus === 'error' ? () => void store.fetchAgents().catch(() => {}) : undefined}
+        onSettings={() => openMemberSettings(detail.agent.id, 'detail')}
+        onAdd={() => setEditor({ fromId: detail.agent.id, lockFrom: true })}
+        onOpenAgent={id => {
+          if (members && !rows.some(row => row.agent.id === id)) setFilters(emptyFilters)
+          openAgent(id)
+        }}
+        onDeleteLink={link => void askDelete(link)}
+      />
+    </DetailsPanel>
+  )
   useEffect(() => {
     if (!members || !graph || store?.listStatus==='loading') return
     if (selection?.kind==='link' || (selection && !member)) setSelection(null)
@@ -274,25 +319,7 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
             else setSelection(null)
           }}
         />
-        {member && (
-          <DetailsPanel
-            key={member.agent.id}
-            label={t('agentLinks.details')}
-            layout={panel}
-            panelRef={panelRef}
-            onClose={() => setSelection(null)}
-          >
-            <MemberDetails
-              member={member}
-              onSettings={() => openMemberSettings(member.agent.id, 'detail')}
-              user={user}
-              counts={{
-                in: links.filter((link) => link.to_agent_id === member.agent.id).length,
-                out: links.filter((link) => link.from_agent_id === member.agent.id).length,
-              }}
-            />
-          </DetailsPanel>
-        )}
+        {agentPanel}
       </div>
     )
   } else {
@@ -377,29 +404,17 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
               </div>
             )}
           </section>
-          {store && <RecentRuns agentId={selectedAgent?.id} />}
+          {store && <RecentRuns agentId={detail?.agent.id} runs={runs} />}
         </div>
-        {(selectedLink || selectedAgent) && (
+        {agentPanel}
+        {selectedLink && (
           <DetailsPanel label={t('agentLinks.details')} layout={panel} panelRef={panelRef} onClose={() => setSelection(null)}>
-            {selectedLink && (
-              <LinkDetails
-                link={selectedLink}
-                nameOf={nameOf}
-                onReverse={links.some(l => l.from_agent_id === selectedLink.to_agent_id && l.to_agent_id === selectedLink.from_agent_id) ? undefined : () => void connect(selectedLink.to_agent_id, selectedLink.from_agent_id)}
-                onDelete={() => void askDelete(selectedLink)}
-              />
-            )}
-            {selectedAgent && (
-              <AgentDetails
-                agent={selectedAgent}
-                user={user}
-                onAdd={agents.some(a => a.id !== selectedAgent.id && !links.some(l => l.from_agent_id === selectedAgent.id && l.to_agent_id === a.id)) ? () => setEditor({ fromId: selectedAgent.id, lockFrom: true }) : undefined}
-                links={links}
-                nameOf={nameOf}
-                onOpenAgent={openAgent}
-                onDeleteLink={link => void askDelete(link)}
-              />
-            )}
+            <LinkDetails
+              link={selectedLink}
+              nameOf={nameOf}
+              onReverse={links.some(l => l.from_agent_id === selectedLink.to_agent_id && l.to_agent_id === selectedLink.from_agent_id) ? undefined : () => void connect(selectedLink.to_agent_id, selectedLink.from_agent_id)}
+              onDelete={() => void askDelete(selectedLink)}
+            />
           </DetailsPanel>
         )}
       </div>
@@ -459,7 +474,7 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
         links={links}
         onCreate={async (input) => {
           const link = await create(input)
-          setSelection({ kind: 'link', id: link.id })
+          if (!members) setSelection({ kind: 'link', id: link.id })
         }}
       />
     </PageShell>
@@ -482,64 +497,3 @@ function LinkDetails({ link, nameOf, onReverse, onDelete }: {
     </div>
   </div>
 }
-
-function AgentDetails({ agent, user, onAdd, links, nameOf, onOpenAgent, onDeleteLink }: {
-  user: { id: string; is_admin: boolean } | null
-  onAdd?: () => void
-  agent: LinkAgent
-  links: AgentLink[]
-  nameOf: (id: string) => string
-  onOpenAgent: (id: string) => void
-  onDeleteLink: (link: AgentLink) => void
-}) {
-  const { t, formatNumber } = useLocale()
-  const reachable = [...reachableFrom(agent.id, links).agents].filter(id => id !== agent.id)
-  const outgoing = links.filter(link => link.from_agent_id === agent.id)
-  const incoming = links.filter(link => link.to_agent_id === agent.id)
-  // #1035 — a name opens that agent; the row's own button removes the link.
-  const linkRow = (link: AgentLink, otherId: string, deleteLabel: string) => (
-    <li key={link.id} className="flex items-center gap-1">
-      <button
-        type="button"
-        onClick={() => onOpenAgent(otherId)}
-        className="flex min-h-[var(--control-height)] min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-sm)] px-2 text-left text-caption font-medium text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-focus)]"
-      >
-        <span className="min-w-0 flex-1 truncate">{nameOf(otherId)}</span>
-        <ChevronRight className="size-4 shrink-0 text-[var(--color-foreground-muted)]" aria-hidden="true" />
-      </button>
-      <Button variant="ghost" size="icon" onClick={() => onDeleteLink(link)} aria-label={deleteLabel} title={deleteLabel}>
-        <X />
-      </Button>
-    </li>
-  )
-  return (
-    <div className="space-y-4" data-testid="agent-reach-details">
-      <div>
-        <h2 className="break-words text-body font-semibold text-[var(--color-foreground)]">{agent.name}</h2>
-        {agent.description && <p className="mt-1 text-caption font-medium text-[var(--color-foreground-muted)]">{agent.description}</p>}
-      </div>
-      <AgentConversationsPanel key={`${user?.id ?? ''}:${agent.id}`} agentId={agent.id} user={user} />
-      {user?.is_admin && <RunHistoryLink agentId={agent.id} />}
-      {onAdd && <Button variant="outline" size="sm" onClick={onAdd}><Plus />{t('agentLinks.addLink')}</Button>}
-      <p className="flex items-start gap-2 text-caption font-medium text-[var(--color-foreground-muted)]">
-        <Network className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        <span>{reachable.length === 0
-          ? t('agentLinks.reachNone', { name: agent.name })
-          : t('agentLinks.reachSummary', { count: formatNumber(reachable.length) })}</span>
-      </p>
-      <div>
-        <h3 className="text-badge font-semibold uppercase tracking-wider text-[var(--color-foreground-muted)]">{t('agentLinks.outgoing')}</h3>
-        {outgoing.length === 0
-          ? <p className="mt-1 text-caption font-medium text-[var(--color-foreground-subtle)]">{t('agentLinks.none')}</p>
-          : <ul className="mt-1 space-y-0.5">{outgoing.map(link => linkRow(link, link.to_agent_id, t('agentLinks.deleteNamed', { to: nameOf(link.to_agent_id) })))}</ul>}
-      </div>
-      <div>
-        <h3 className="text-badge font-semibold uppercase tracking-wider text-[var(--color-foreground-muted)]">{t('agentLinks.incoming')}</h3>
-        {incoming.length === 0
-          ? <p className="mt-1 text-caption font-medium text-[var(--color-foreground-subtle)]">{t('agentLinks.none')}</p>
-          : <ul className="mt-1 space-y-0.5">{incoming.map(link => linkRow(link, link.from_agent_id, t('agentLinks.deleteIncoming', { from: nameOf(link.from_agent_id) })))}</ul>}
-      </div>
-    </div>
-  )
-}
-

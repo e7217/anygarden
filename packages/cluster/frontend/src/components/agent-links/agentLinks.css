@@ -179,3 +179,15 @@
   width: max-content; max-width: 7.75rem; padding-inline: var(--space-1);
   border-radius: var(--radius-sm); background: var(--color-surface-alt);
 }
+
+/* The selected agent's status and room actions live in the bottom sheet on
+   narrow screens, where a floating card can obscure the map and toolbar. */
+@media (width < 64rem) {
+  .agent-link-card[data-selected] { display: none; }
+  .agent-rail-activity .agent-link-card__room {
+    display: flex;
+    align-items: center;
+    min-height: var(--target-touch);
+    min-width: var(--target-touch);
+  }
+}
