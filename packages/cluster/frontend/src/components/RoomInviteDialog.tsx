@@ -169,9 +169,9 @@ export default function RoomInviteDialog({ roomId, open, onOpenChange }: Props) 
         </DialogHeader>
 
         {/* Create form */}
-        <div className="space-y-4 py-2">
+        <div className="form-stack">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
+            <div className="form-field">
               <Label htmlFor="invite-expiry">{t('guest.expiry')}</Label>
               <Select
                 id="invite-expiry"
@@ -191,7 +191,7 @@ export default function RoomInviteDialog({ roomId, open, onOpenChange }: Props) 
                 ))}
               </Select>
             </div>
-            <div className="space-y-1">
+            <div className="form-field">
               <Label htmlFor="invite-max-uses">{t('guest.maxUses')}</Label>
               <Input
                 id="invite-max-uses"

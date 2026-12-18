@@ -86,7 +86,10 @@ export default function AgentSettingsMenu({
               <li>
                 <button
                   type="button"
-                  onClick={() => handleSelect(onOpenSettings)}
+                  onClick={() => {
+                    rootRef.current?.querySelector('button')?.focus({ preventScroll: true })
+                    handleSelect(onOpenSettings)
+                  }}
                   data-testid="agent-menu-settings"
                   className="flex min-h-[var(--control-height)] w-full items-center gap-2 px-3 py-2 text-left text-caption text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)] cursor-pointer"
                 >

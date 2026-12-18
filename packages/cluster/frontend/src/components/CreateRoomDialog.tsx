@@ -47,9 +47,9 @@ export default function CreateRoomDialog({ projects, onCreateRoom }: CreateRoomD
             {t('rooms.createDescription')}
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 py-2">
+        <div className="form-stack">
           {projects.length > 1 && (
-            <div className="space-y-2">
+            <div className="form-field">
               <Label htmlFor="project-select">{t('rooms.project')}</Label>
               <Select
                 id="project-select"
@@ -62,7 +62,7 @@ export default function CreateRoomDialog({ projects, onCreateRoom }: CreateRoomD
               </Select>
             </div>
           )}
-          <div className="space-y-2">
+          <div className="form-field">
             <Label htmlFor="room-name">{t('rooms.name')}</Label>
             <Input
               id="room-name"

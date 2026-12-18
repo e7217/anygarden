@@ -182,8 +182,8 @@ export default function CreateSubRoomDialog({
             {t('subroom.loadingMembers')}
           </div>
         ) : (
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
+          <div className="form-stack">
+            <div className="form-field">
               <Label htmlFor="sub-room-name">{t('rooms.name')}</Label>
               <Input
                 id="sub-room-name"
@@ -201,7 +201,7 @@ export default function CreateSubRoomDialog({
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="form-field">
               <Label htmlFor="sub-room-desc">{t('subroom.descriptionLabel')}</Label>
               <Textarea
                 id="sub-room-desc"
@@ -220,7 +220,7 @@ export default function CreateSubRoomDialog({
               </div>
             )}
 
-            <div className="space-y-2">
+            <div className="form-field">
               <Label>{t('subroom.invite')}</Label>
               {invitees.length === 0 ? (
                 <p className="text-caption font-medium text-[var(--color-foreground-subtle)]">

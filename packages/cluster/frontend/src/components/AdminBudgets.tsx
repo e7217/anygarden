@@ -443,9 +443,9 @@ function PolicyDialog({ policy, scopeText, agents, rooms, onClose, onCreate, onU
           <DialogTitle>{isCreate ? t('admin.budgets.createTitle') : t('admin.budgets.editTitle')}</DialogTitle>
           <DialogDescription>{t('admin.budgets.formDescription')}</DialogDescription>
         </DialogHeader>
-        <form noValidate onSubmit={submit} className="space-y-4">
+        <form noValidate onSubmit={submit} className="form-stack">
           {isCreate ? (
-            <div className="space-y-1.5">
+            <div className="form-field">
               <Label htmlFor={ids.scope}>{t('admin.budgets.scope')}</Label>
               <Select
                 id={ids.scope}
@@ -458,14 +458,14 @@ function PolicyDialog({ policy, scopeText, agents, rooms, onClose, onCreate, onU
               </Select>
             </div>
           ) : (
-            <div className="space-y-1.5">
+            <div className="form-field">
               <p className="text-caption font-semibold text-[var(--color-foreground)]">{t('admin.budgets.scope')}</p>
               <p className="text-caption font-medium text-[var(--color-foreground)]">{scopeText}</p>
             </div>
           )}
 
           {isCreate && scopeType !== 'global' && (
-            <div className="space-y-1.5">
+            <div className="form-field">
               <Label htmlFor={ids.target}>{scopeType === 'agent' ? t('admin.budgets.agent') : t('admin.budgets.room')}</Label>
               {targets.length === 0 ? (
                 <p id={ids.target} className={hintText}>
@@ -489,7 +489,7 @@ function PolicyDialog({ policy, scopeText, agents, rooms, onClose, onCreate, onU
             </div>
           )}
 
-          <div className="space-y-1.5">
+          <div className="form-field">
             <Label htmlFor={ids.ceiling}>{t('admin.budgets.ceiling')}</Label>
             <Input
               id={ids.ceiling}
@@ -554,15 +554,15 @@ function PolicyDialog({ policy, scopeText, agents, rooms, onClose, onCreate, onU
               {t('admin.budgets.advanced')}
             </button>
             {advancedOpen && (
-              <div id={ids.advanced} className="mt-3 space-y-4">
-                <div className="space-y-1.5">
+              <div id={ids.advanced} className="mt-3 form-stack">
+                <div className="form-field">
                   <Label htmlFor={ids.window}>{t('admin.budgets.window')}</Label>
                   <Select id={ids.window} value={windowKind} onChange={e => setWindowKind(e.target.value as BudgetWindowKind)}>
                     <option value="rolling_24h">{t('admin.budgets.windowRolling')}</option>
                     <option value="calendar_day_utc">{t('admin.budgets.windowCalendar')}</option>
                   </Select>
                 </div>
-                <div className="space-y-1.5">
+                <div className="form-field">
                   <Label htmlFor={ids.warn}>{t('admin.budgets.warnPercent')}</Label>
                   <Input
                     id={ids.warn}

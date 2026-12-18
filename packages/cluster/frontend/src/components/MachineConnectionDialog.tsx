@@ -94,16 +94,16 @@ export default function MachineConnectionDialog({ open, onOpenChange, machine, t
           <DialogDescription>{t('admin.machines.connectionDescription')}</DialogDescription>
         </DialogHeader>
         {/* min-w-0: a long command must not widen the dialog's grid column past the viewport. */}
-        <div className="min-w-0 space-y-5 text-caption">
+        <div className="min-w-0 space-y-4 text-caption">
           {refreshWarning && <p role="alert" className="rounded-[var(--radius-md)] border border-[var(--color-warning)] p-3 text-[var(--color-warning)]">{refreshWarning}</p>}
           <section className="space-y-2">
             <h3 className="font-semibold">{t('admin.machines.installStep')}</h3>
             <p className="text-[var(--color-foreground-muted)]">{t('admin.machines.installHint')}</p>
             {commandBlock('python3 -m venv ~/.anygarden/machine-venv\nsource ~/.anygarden/machine-venv/bin/activate\npython -m pip install --upgrade anygarden', `${t('admin.machines.installCommand')} (Bash)`)}
           </section>
-          <section className="space-y-3">
+          <section className="form-stack">
             <h3 className="font-semibold">{t('admin.machines.runStep')}</h3>
-            <div className="space-y-2">
+            <div className="form-field">
               <Label htmlFor="machine-server-url">{t('admin.machines.serverUrl')}</Label>
               <Input id="machine-server-url" type="url" value={server} onChange={event => { setServer(event.target.value); setCopied(null) }} aria-describedby="machine-server-hint" aria-invalid={!serverUrl} autoComplete="url" />
               <p id="machine-server-hint" className="text-caption text-[var(--color-foreground-muted)]">{t('admin.machines.serverHint')}</p>

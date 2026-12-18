@@ -160,8 +160,12 @@
   --agent-member-row-height: 68px;
   --workspace-row-height: 56px;
   --agent-run-row-height: var(--workspace-row-height);
-  --agent-setting-row-height: 60px;
-  --agent-setting-inset-y: var(--space-3);
+  --form-field-gap: var(--space-3);
+  --form-label-gap: var(--space-1);
+  --settings-label-width: 7.75rem;
+  --property-height: var(--space-6);
+  --settings-dialog-width: 59rem;
+  --settings-dialog-height: 43.75rem;
   --agent-rail-inset-y: var(--space-3);
   --agent-metadata-gap: var(--space-2);
   --agent-connection-height: var(--target-touch);
@@ -217,8 +221,6 @@
     --agent-member-row-height: 3.5rem;
     --workspace-row-height: 3rem;
     --agent-run-row-height: var(--workspace-row-height);
-    --agent-setting-row-height: 3rem;
-    --agent-setting-inset-y: calc((var(--agent-setting-row-height) - var(--control-height) - 1px) / 2);
     --agent-rail-inset-y: 0.625rem;
     --agent-metadata-gap: 0.375rem;
     --agent-connection-height: 2.375rem;
@@ -401,7 +403,58 @@ code, pre, kbd, samp {
 @layer components {
   .agent-member-row { height: var(--agent-member-row-height); }
   .agent-run-row { height: var(--agent-run-row-height); }
-  .agent-setting-row { min-height: var(--agent-setting-row-height); }
+
+  /* Let controls determine field height. Only read-only properties have a
+     compact line minimum. Hidden form steps must stay out of the layout. */
+  .form-stack { min-width: 0; }
+  .form-stack > :not([hidden]) ~ :not([hidden]) { margin-block-start: var(--form-field-gap); }
+  .form-field:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: var(--form-label-gap);
+  }
+  .form-field > label { line-height: 1.4; }
+  .settings-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: var(--control-sm-height);
+    gap: var(--space-2);
+  }
+  .settings-field, .settings-properties, .settings-options {
+    display: grid;
+    grid-template-columns: var(--settings-label-width) minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-3);
+    row-gap: var(--form-label-gap);
+    font-size: var(--ui-caption-size);
+    line-height: var(--ui-caption-line);
+    overflow-wrap: anywhere;
+  }
+  .settings-field + .settings-field { margin-top: var(--form-field-gap); }
+  .settings-options { row-gap: var(--space-4); align-items: start; }
+  :is(.settings-options, .settings-properties) > dt {
+    color: var(--color-foreground-muted);
+    font-weight: 500;
+  }
+  :is(.settings-options, .settings-properties) > dd {
+    min-width: 0;
+    flex-wrap: wrap;
+    align-content: center;
+  }
+  .settings-properties > dd { min-height: var(--property-height); }
+  .settings-heading {
+    margin-block: var(--space-5) var(--space-2);
+    font-size: var(--ui-caption-size);
+    line-height: 1.45;
+    font-weight: 650;
+  }
+  @container (max-width: 30rem) {
+    .settings-field, .settings-options { grid-template-columns: minmax(0, 1fr); row-gap: var(--form-label-gap); }
+    .settings-options > dt:not(:first-child) { margin-top: var(--form-field-gap); }
+    .settings-properties { grid-template-columns: 28% minmax(0, 1fr); column-gap: var(--space-2); }
+  }
 }
 
 /* Conversation column (#856). Message list, empty state and composer
@@ -768,3 +821,23 @@ code, pre, kbd, samp {
 .workspace-table :is(th, td):last-child { padding-right: var(--layout-panel-padding); }
 .workspace-table tr[data-state=selected] td:first-child { box-shadow: inset 3px 0 var(--color-brand-focus); }
 .workspace-table tbody tr:has(:focus-visible) { outline: 2px solid var(--color-brand-focus); outline-offset: -2px; }
+
+/* Portal content inherits the workspace type scale explicitly. Fit the
+   explorer to its actual scrollport, including when the window expands. */
+.dialog-content.settings-dialog {
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  border-width: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+@media (min-width: 64rem) {
+  .dialog-content.settings-dialog[data-expanded="false"] {
+    width: min(var(--settings-dialog-width), calc(100% - 4rem));
+    height: min(var(--settings-dialog-height), calc(100dvh - 4rem));
+    border-radius: var(--radius-lg);
+    border-width: 1px;
+  }
+}

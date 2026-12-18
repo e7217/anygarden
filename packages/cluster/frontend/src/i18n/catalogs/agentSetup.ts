@@ -1,6 +1,9 @@
 export const agentSetupEn = {
   'agentSetup.general': 'Basic information',
-  'agentSetup.icon': 'Icon',
+  'agentSetup.iconAndName': 'Icon and name',
+  'agentSetup.expand': 'Full screen',
+  'agentSetup.restoreSize': 'Restore window',
+  'agentSetup.seconds': 'seconds',
   'agentSetup.name': 'Name',
   'agentSetup.description': 'Public description',
   'agentSetup.environment': 'Runtime',
@@ -261,7 +264,10 @@ export const agentSetupEn = {
 
 export const agentSetupKo: Record<keyof typeof agentSetupEn, string> = {
   'agentSetup.general': '기본 정보',
-  'agentSetup.icon': '아이콘',
+  'agentSetup.iconAndName': '아이콘과 이름',
+  'agentSetup.expand': '전체 화면',
+  'agentSetup.restoreSize': '창 크기로',
+  'agentSetup.seconds': '초',
   'agentSetup.name': '이름',
   'agentSetup.description': '공개 설명',
   'agentSetup.environment': '실행 환경',

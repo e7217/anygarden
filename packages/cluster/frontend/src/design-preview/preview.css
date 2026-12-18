@@ -114,11 +114,11 @@
 .directory .empty {padding:var(--section);text-align:center}
 .directory .empty button:after {display:none}
 .settings nav {padding:var(--section) var(--l);border-right:1px solid var(--line);width:216px;flex:none}
-.fields {margin:0 auto;max-width:800px;padding:40px var(--space-8)}
+.fields {margin:0 auto;max-width:800px;padding:var(--section) var(--space-8)}
 .fields>.line {min-height:var(--control-sm-height);margin-bottom:var(--section)}
-.fields h2 {margin-top:40px;border-bottom:1px solid var(--line);padding-bottom:var(--l)}
-.fields .setting {display:grid;grid-template-columns:26% minmax(0,1fr);align-items:center;gap:var(--s);min-height:var(--agent-setting-row-height);padding:var(--agent-setting-inset-y) 0;border-bottom:1px solid var(--color-border-subtle);font-weight:500}
-.setting :is(input,textarea,select) {font-weight:400}
+.fields h2 {margin:var(--section) 0 var(--s)}
+.fields {container-type:inline-size}
+.fields .setting {font-weight:500}
 .fields small {margin-top:var(--s)}
 .fields [role=alert] {color:var(--color-danger)}
 
@@ -210,7 +210,6 @@
   .mobile-path button[aria-pressed=true] {background:var(--tint)}
   .settings .fields,.directory {padding:var(--l)}
   .fields .setting {grid-template-columns:1fr}
-  .fields .setting:first-of-type {grid-template-columns:1fr auto}
   .directory :is(td,th) {padding:var(--s) var(--space-1)}
   .directory :is(td,th):last-child {display:none}
   .directory small {font-size:12px}

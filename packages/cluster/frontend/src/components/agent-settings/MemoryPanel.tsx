@@ -165,9 +165,9 @@ export default function MemoryPanel({ agentId, active }: { agentId: string; acti
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
-  return <div className="space-y-3 min-w-0" data-testid="agent-memory-panel">
+  return <div className="form-stack" data-testid="agent-memory-panel">
     <p className="text-caption text-[var(--color-foreground-muted)]">{t('agentMemory.hint')}</p>
-    <label className="block space-y-1 text-caption">
+    <label className="form-field text-caption">
       <span>{t('agentMemory.room')}</span>
       <Select value={roomId} disabled={busy || loading || dirty} onChange={event => setRoomId(event.target.value)}>
         <option value="">{t('agentMemory.selectRoom')}</option>
@@ -179,7 +179,7 @@ export default function MemoryPanel({ agentId, active }: { agentId: string; acti
     {notice && <p role="status" className="text-caption text-[var(--color-success)]">{notice}</p>}
     {roomId && snapshot?.room_id === roomId && <>
       {snapshot.ephemeral && <p className="text-caption text-[var(--color-foreground-muted)]">{t('agentMemory.ephemeral')}</p>}
-      <label className="block space-y-1 text-caption">
+      <label className="form-field text-caption">
         <span>{t('agentMemory.notes', { room: snapshot.room_name })}</span>
         <Textarea value={draft} onChange={event => { setDraft(event.target.value); setNotice(null) }} disabled={busy || loading} rows={7} maxLength={262144} />
       </label>

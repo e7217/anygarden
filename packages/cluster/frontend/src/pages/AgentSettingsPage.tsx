@@ -10,6 +10,9 @@ import {
   Database,
   Folder,
   ListChecks,
+  Maximize2,
+  Minimize2,
+  X,
   Network,
   Settings2,
   ShieldCheck,
@@ -18,6 +21,7 @@ import {
 } from 'lucide-react'
 import MachineBadge from '@/components/MachineBadge'
 import PageShell from '@/components/PageShell'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
 import { EntityAvatar, type AvatarKind } from '@/components/EntityAvatar'
@@ -61,7 +65,9 @@ async function loadCurrentAgent(id: string): Promise<Agent> {
 }
 
 // AdminRoute checks access before this module loads. Direct URLs fall back to Members.
-export default function AgentSettingsPage() {
+export default function AgentSettingsPage({ modal = false }: { modal?: boolean }) {
+  const [expanded, setExpanded] = useState(false)
+  const opener = useRef<HTMLElement | null>(null)
   const { agentId } = useParams()
   const { t } = useLocale()
   const navigate = useNavigate()
@@ -95,59 +101,138 @@ export default function AgentSettingsPage() {
     if (agentId && store.listStatus === 'ready' && !agent) dropAgentDrafts(agentId)
   }, [agentId, agent, store.listStatus])
 
-  return (
-    <PageShell
-      agentStore={store}
-      scroll={false}
-      compactTitle
-      title={t('admin.agentSettings.title')}
-      navigation={
-        <div className="flex min-w-0 items-center gap-2 text-caption" data-testid="settings-header">
-          <Button size="sm" variant="ghost" className="shrink-0 px-2" onClick={back} data-testid="settings-return">
-            <ArrowLeft />
-            {label}
-          </Button>
-          {agent && (
-            <>
-              <span aria-hidden className="mx-1 h-4 border-l border-[var(--color-border)]" />
-              <EntityAvatar
-                kind="agent"
-                size="sm"
-                id={agent.id}
-                name={agent.name}
-                avatarKind={agent.avatar_kind as AvatarKind | null}
-                avatarValue={agent.avatar_value}
-              />
-              <strong className="truncate" title={agent.name}>
-                {agent.name}
-              </strong>
-              <MachineBadge placement={agent.placement} online={agent.machine_online !== false} />
-            </>
-          )}
-          <ChevronRight size={15} aria-hidden className="shrink-0 text-[var(--color-foreground-muted)]" />
-          <span className="shrink-0">{t('agentLinks.settings')}</span>
-        </div>
-      }
-    >
-      {agent ? (
-        <AgentSettings key={agent.id} agent={agent} store={store} onDeleted={back} />
-      ) : (
-        <div role="status" className="m-auto space-y-3 px-4 text-center text-caption">
-          <p>
-            {store.listStatus === 'loading'
-              ? t('common.loading')
-              : store.listStatus === 'error'
-                ? t('agentSetup.loadError')
-                : t('agentSetup.missing')}
-          </p>
-          {store.listStatus !== 'loading' && (
-            <Button variant="outline" onClick={() => void store.fetchAgents().catch(() => {})}>
-              {t('common.retry')}
-            </Button>
-          )}
-        </div>
+  const header = (
+    <div className="flex min-w-0 flex-1 items-center gap-2 text-caption" data-testid="settings-header">
+      {!modal && (
+        <Button size="sm" variant="ghost" className="shrink-0 px-2" onClick={back} data-testid="settings-return">
+          <ArrowLeft />
+          {label}
+        </Button>
       )}
-    </PageShell>
+      {agent && (
+        <>
+          {!modal && <span aria-hidden className="mx-1 h-4 border-l border-[var(--color-border)]" />}
+          <EntityAvatar
+            kind="agent"
+            size="sm"
+            id={agent.id}
+            name={agent.name}
+            avatarKind={agent.avatar_kind as AvatarKind | null}
+            avatarValue={agent.avatar_value}
+          />
+          <strong className="truncate" title={agent.name}>
+            {agent.name}
+          </strong>
+          <MachineBadge placement={agent.placement} online={agent.machine_online !== false} />
+        </>
+      )}
+      <ChevronRight size={15} aria-hidden className="shrink-0 text-[var(--color-foreground-muted)]" />
+      <span className="shrink-0">{t('agentLinks.settings')}</span>
+    </div>
+  )
+  const content = agent ? (
+    <AgentSettings key={agent.id} agent={agent} store={store} onDeleted={back} />
+  ) : (
+    <div role="status" className="m-auto space-y-3 px-4 text-center text-caption">
+      <p>
+        {store.listStatus === 'loading'
+          ? t('common.loading')
+          : store.listStatus === 'error'
+            ? t('agentSetup.loadError')
+            : t('agentSetup.missing')}
+      </p>
+      {store.listStatus !== 'loading' && (
+        <Button variant="outline" onClick={() => void store.fetchAgents().catch(() => {})}>
+          {t('common.retry')}
+        </Button>
+      )}
+    </div>
+  )
+
+  if (!modal) {
+    return (
+      <PageShell
+        agentStore={store}
+        scroll={false}
+        compactTitle
+        title={t('admin.agentSettings.title')}
+        navigation={header}
+      >
+        {content}
+      </PageShell>
+    )
+  }
+
+  const resizeLabel = t(expanded ? 'agentSetup.restoreSize' : 'agentSetup.expand')
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) back()
+      }}
+    >
+      <DialogContent
+        data-testid="agent-settings-dialog"
+        data-expanded={expanded}
+        showCloseButton={false}
+        aria-describedby={undefined}
+        className="workspace-ui settings-dialog flex flex-col gap-0 overflow-hidden p-0"
+        onInteractOutside={(event) => event.preventDefault()}
+        onOpenAutoFocus={() => {
+          if (document.activeElement instanceof HTMLElement) opener.current = document.activeElement
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          if (opener.current?.isConnected) opener.current.focus({ preventScroll: true })
+        }}
+        onKeyDown={(event) => {
+          // The room and sidebar remain mounted behind the portal.
+          if ((event.metaKey || event.ctrlKey) && ['b', 'k'].includes(event.key.toLowerCase())) {
+            event.stopPropagation()
+          }
+        }}
+        onEscapeKeyDown={(event) => {
+          // The first Escape cancels the field edit (handled by OverviewPanel).
+          if (
+            event.isComposing ||
+            (event.target instanceof Element &&
+              event.target.matches('#agent-settings-name, #agent-settings-description'))
+          ) {
+            event.preventDefault()
+          }
+        }}
+      >
+        <DialogTitle className="sr-only">
+          {t('admin.agentSettings.title')}
+          {agent && ' · ' + agent.name}
+        </DialogTitle>
+        <header className="flex min-h-[var(--agent-header-height)] shrink-0 items-center gap-1 border-b border-[var(--color-border)] pr-2 pl-4">
+          {header}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="hidden lg:inline-flex"
+            aria-label={resizeLabel}
+            title={resizeLabel}
+            data-testid="settings-expand"
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? <Minimize2 /> : <Maximize2 />}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t('common.close')}
+            title={t('common.close')}
+            onClick={back}
+            data-testid="settings-return"
+          >
+            <X />
+          </Button>
+        </header>
+        {content}
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -263,7 +348,7 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
     <div className="flex min-h-0 flex-1 flex-col lg:flex-row" data-testid="agent-settings-page">
       <nav
         aria-label={t('agentSetup.settingsNavigation')}
-        className="shrink-0 border-b border-[var(--color-border)] p-3 lg:w-54 lg:overflow-y-auto lg:border-r lg:border-b-0 lg:px-4 lg:py-6"
+        className="shrink-0 border-b border-[var(--color-border)] bg-[var(--color-surface-alt)] p-3 lg:w-50 lg:overflow-y-auto lg:border-r lg:border-b-0 lg:py-4"
       >
         <Select
           aria-label={t('agentSetup.settingsNavigation')}
@@ -301,13 +386,13 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
           ))}
         </div>
       </nav>
-      <div ref={scroll} className="min-w-0 flex-1 overflow-y-auto">
+      <div ref={scroll} className="min-w-0 flex-1 overflow-y-auto overscroll-contain [container-type:size]">
         <section
-          className={active === 'workspace' ? 'min-w-0' : 'mx-auto max-w-4xl px-4 pt-6 pb-28 sm:px-8 lg:px-12 lg:pt-10'}
+          className={active === 'workspace' ? 'min-w-0' : 'mx-auto max-w-4xl p-4 sm:px-8 sm:py-5'}
           aria-labelledby="section-title"
         >
           <div
-            className={active === 'workspace' ? 'sr-only' : 'mb-5 flex flex-wrap items-center justify-between gap-2'}
+            className={active === 'workspace' ? 'sr-only' : 'mb-4 flex flex-wrap items-center justify-between gap-2'}
           >
             <h2 id="section-title" className="text-lead" aria-live="polite">
               {t(current[1])}
@@ -324,7 +409,7 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
               </span>
             )}
           </div>
-          <div hidden={!identity}>
+          <div hidden={!identity} className="@container">
             <OverviewPanel
               agent={agent}
               section={active === 'permissions' ? 'permissions' : 'overview'}
@@ -347,8 +432,9 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
               }
             />
             {active === 'permissions' && (
-              <div className="agent-setting-row flex items-center border-b border-[var(--color-border)]">
-                <label className="flex cursor-pointer items-center gap-2 text-caption">
+              <div className="settings-field mt-4">
+                <span className="font-medium text-[var(--color-foreground-muted)]">{t('agentSetup.chat')}</span>
+                <label className="flex min-h-[var(--control-sm-height)] cursor-pointer items-center gap-3 text-caption">
                   <input
                     type="checkbox"
                     disabled={busy}
@@ -381,7 +467,7 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
               ),
           )}
           {active === 'manage' && (
-            <div className="space-y-4 border-t border-[var(--color-border)] pt-5">
+            <div className="form-stack">
               <p className="text-caption break-words">{t('agentSetup.deleteHint', { name: agent.name })}</p>
               <Button
                 variant="destructive"

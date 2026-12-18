@@ -1,4 +1,4 @@
-import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlertTriangle, ArrowLeftRight, PanelRightClose, PanelRightOpen, Plus, RefreshCcw, Trash2 } from 'lucide-react'
 import PageShell from '@/components/PageShell'
 import { DetailsPanel, PANEL_ID, WorkspaceTabs } from '@/components/agent-links/WorkspaceNavigation'
@@ -222,24 +222,14 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
   const selectedLink = selection?.kind === 'link' ? links.find(link => link.id === selection.id) ?? null : null
   const selectedAgent = selection?.kind === 'agent' ? agents.find(agent => agent.id === selection.id) ?? null : null
 
-  function openMemberSettings(id: string, focus: 'row' | 'detail') {
-    // Navigation may unmount the list before a batched selection update commits.
-    view.current.selection = { kind: 'agent', id }
-    view.current.focus = focus
+  function openMemberSettings(id: string) {
+    setSelection({ kind: 'agent', id })
     openSettings(id)
   }
   const member = rows.find(row=>row.agent.id===selectedAgent?.id)
   const detail = members ? member : directory.find(row => row.agent.id === selectedAgent?.id)
   const memberActive = members && !!member
   const runs = useRecentRuns(user.is_admin, members, detail?.agent.id)
-  useLayoutEffect(() => {
-    if (view.current.focus !== 'detail' || !detail) return
-    const settings = panelRef.current?.querySelector<HTMLButtonElement>('#member-detail-settings')
-    if (!settings) return
-    view.current.focus = undefined
-    settings.focus({ preventScroll: true })
-  }, [detail, view])
-
   const agentPanel = detail && (
     <DetailsPanel
       key={detail.agent.id}
@@ -264,7 +254,7 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
           }} />
         )}
         retryAdmin={!members && store?.listStatus === 'error' ? () => void store.fetchAgents().catch(() => {}) : undefined}
-        onSettings={() => openMemberSettings(detail.agent.id, 'detail')}
+        onSettings={() => openMemberSettings(detail.agent.id)}
         onAdd={() => setEditor({ fromId: detail.agent.id, lockFrom: true })}
         onOpenAgent={id => {
           if (members && !rows.some(row => row.agent.id === id)) setFilters(emptyFilters)
@@ -308,7 +298,7 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
           selectedId={member?.agent.id}
           filters={filters}
           view={view}
-          onSettings={id => openMemberSettings(id, 'row')}
+          onSettings={openMemberSettings}
           isAdmin={user.is_admin}
           retryAdmin={store?.listStatus === 'error' ? () => void store.fetchAgents().catch(() => {}) : undefined}
           onFilter={(next) => {

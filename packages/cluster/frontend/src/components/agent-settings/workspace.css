@@ -9,7 +9,7 @@
 .ws-explorer {
   display: grid;
   grid-template-columns: clamp(16rem, 29%, 19rem) minmax(0, 1fr);
-  height: max(26rem, calc(100dvh - 8rem));
+  height: max(26rem, calc(100cqh - 3rem));
   border-bottom: var(--ws-rule);
 }
 .ws-tree, .ws-preview, .ws-work-editor, .ws-text {
@@ -143,7 +143,7 @@
   .ws-search input { font-size: 1rem; min-height: 2.5rem; }
 }
 @container explorer (max-width: 42rem) {
-  .ws-explorer { grid-template-columns: minmax(0,1fr); height: max(24rem, calc(100dvh - 9rem)); }
+  .ws-explorer { grid-template-columns: minmax(0,1fr); height: max(24rem, calc(100cqh - 3rem)); }
   .ws-explorer[data-list=true] .ws-preview, .ws-explorer[data-list=false] .ws-tree { display: none; }
   .ws-tree { border-right: 0; }
   .ws-preview { position: relative; }

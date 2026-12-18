@@ -47,7 +47,7 @@ spacing. Reference them as `var(--token)` in `style={{…}}` or via the matching
 - `AgentApproval` shows the precise question, impact and status. Omit `decision` after resolution or expiry. Lock both actions with `busy` during submission. Confirmation of approval does not confirm delivery.
 - `AgentNodeCard` takes a full `label`, a `detail` line, optional decorative `icon`, controlled `selected` and `onClick`. Its footprint comes from `--agent-node-width` and `--agent-node-height`. Keep connection ports outside the button.
 - Pair `Input` and `Select` using `density="compact"` with a small toolbar button. Regular forms use the default density. Both adapt to touch.
-- Apply `agent-member-row` and `agent-run-row` to table rows, and `agent-setting-row` to field wrappers. Allow additional lines to increase height. Use `--agent-panel-padding` and `--agent-section-gap` for grouping.
+- Apply `agent-member-row` and `agent-run-row` to table rows. Use `form-stack` and `form-field` for forms. Within a query container, pair `settings-field` with an input, `settings-options` with choices and `settings-properties` with a definition list of metadata. Reserve dividers for distinct groups. Allow additional lines to increase height. Use `--agent-panel-padding` and `--agent-section-gap` for grouping.
 - Use `Badge` variants `warning`, `success` and `destructive` with explicit labels for pending, approved and rejected decisions. Track delivery separately.
 
 ## Compound parts & key patterns

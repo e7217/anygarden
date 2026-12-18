@@ -129,12 +129,12 @@ export default function DirectEndpointPanel({ agentId, engine, onSaved, nativeCr
   const selected = credentials.find(row => row.id === config?.credential_ref)
   const authValue = keyEntry === 'new' ? NEW_KEY : config?.credential_ref ?? ''
   const protocolLabel = PROTOCOL_LABELS[config?.api_protocol ?? ''] ?? config?.api_protocol ?? ''
-  return <section className="space-y-4" aria-label={t('admin.directEndpoint.title')}>
+  return <section className="form-stack" aria-label={t('admin.directEndpoint.title')}>
     <p className="text-caption text-[var(--color-foreground-muted)]">{connectionSummary(saved, t)}</p>
     {error && <p role="alert" className="text-caption text-[var(--color-destructive)]">{error}</p>}
     {status && <p role="status" className="text-caption">{status}</p>}
-    {!config ? (!error && <p className="text-caption">{t('admin.directEndpoint.loading')}</p>) : <fieldset disabled={busy} className="space-y-4">
-      <label className="block space-y-1 text-caption font-medium">{t('admin.endpoint.baseUrl')}
+    {!config ? (!error && <p className="text-caption">{t('admin.directEndpoint.loading')}</p>) : <fieldset disabled={busy} className="form-stack">
+      <label className="form-field text-caption font-medium">{t('admin.endpoint.baseUrl')}
         <Input aria-label={t('admin.directEndpoint.baseUrlLabel')} placeholder="http://localhost:8000/v1" value={config.base_url ?? ''}
           onChange={e => { setConfig({ ...config, base_url: e.target.value }); setModels(null); setModelsStatus(null); setManualModel(false) }} />
       </label>
@@ -169,8 +169,8 @@ export default function DirectEndpointPanel({ agentId, engine, onSaved, nativeCr
         {modelNotServed && <p className="text-caption text-[var(--color-warning)]">{t('admin.directEndpoint.modelNotServed', { model: config.model ?? '' })}</p>}
       </div>
 
-      <div className="space-y-2">
-        <label className="block space-y-1 text-caption font-medium">{t('admin.endpoint.authentication')}
+      <div className="form-field">
+        <label className="form-field text-caption font-medium">{t('admin.endpoint.authentication')}
           <Select aria-label={t('admin.directEndpoint.credentialLabel')} value={authValue}
             onChange={e => {
               setValue('')
@@ -196,11 +196,11 @@ export default function DirectEndpointPanel({ agentId, engine, onSaved, nativeCr
         {keyEntry !== 'none' && (
           <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-3">
             {keyEntry === 'new' && (
-              <label className="block space-y-1 text-caption font-medium">{t('admin.directEndpoint.credentialName')}
+              <label className="form-field text-caption font-medium">{t('admin.directEndpoint.credentialName')}
                 <Input aria-label={t('admin.directEndpoint.credentialName')} value={label} onChange={e => setLabel(e.target.value)} />
               </label>
             )}
-            <label className="block space-y-1 text-caption font-medium">{t('admin.directEndpoint.newApiKey')}
+            <label className="form-field text-caption font-medium">{t('admin.directEndpoint.newApiKey')}
               <Input aria-label={t('admin.directEndpoint.newApiKeyLabel')} type="password" autoComplete="new-password" value={value} onChange={e => setValue(e.target.value)} />
             </label>
             <p className="text-caption text-[var(--color-foreground-muted)]">{t('admin.directEndpoint.credentialsHelp')}</p>
@@ -224,11 +224,11 @@ export default function DirectEndpointPanel({ agentId, engine, onSaved, nativeCr
           <span className="font-normal text-[var(--color-foreground-muted)]">· {protocolLabel}{provider ? ` · ${provider}` : ''}</span>
         </summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="block space-y-1 text-caption font-medium">{t('admin.directEndpoint.providerId')}
+          <label className="form-field text-caption font-medium">{t('admin.directEndpoint.providerId')}
             <Input aria-label={t('admin.directEndpoint.providerLabel')} value={config.provider ?? ''} placeholder={providerFromUrl(config.base_url)} onChange={e => setConfig({ ...config, provider: e.target.value })} />
             <span className="block text-caption font-normal text-[var(--color-foreground-muted)]">{t('admin.directEndpoint.providerHint')}</span>
           </label>
-          <label className="block space-y-1 text-caption font-medium">{t('admin.endpoint.apiProtocol')}
+          <label className="form-field text-caption font-medium">{t('admin.endpoint.apiProtocol')}
             {engine === 'pi-cli' ? (
               <Select aria-label={t('admin.directEndpoint.protocolLabel')} value={config.api_protocol ?? ''} onChange={e => setConfig({ ...config, api_protocol: e.target.value })}>
                 <option value="" disabled>{t('admin.directEndpoint.selectProtocol')}</option>

@@ -370,8 +370,8 @@ function CreateUserDialog({ open, onOpenChange, onCreated }: {
           <DialogTitle>{t('users.createTitle')}</DialogTitle>
           <DialogDescription>{t('users.createDescription')}</DialogDescription>
         </DialogHeader>
-        <form className="space-y-4" onSubmit={submit}>
-          <div className="space-y-2">
+        <form className="form-stack" onSubmit={submit}>
+          <div className="form-field">
             <Label htmlFor={ids.email}>{t('users.email')}</Label>
             <Input
               id={ids.email}
@@ -382,7 +382,7 @@ function CreateUserDialog({ open, onOpenChange, onCreated }: {
               onChange={e => setEmail(e.target.value)}
             />
           </div>
-          <div className="space-y-2">
+          <div className="form-field">
             <Label htmlFor={ids.password}>{t('users.initialPassword')}</Label>
             <Input
               id={ids.password}
@@ -468,8 +468,8 @@ function ResetPasswordDialog({ target, onClose, onDone }: {
           <DialogTitle>{t('users.resetTitle')}</DialogTitle>
           <DialogDescription>{t('users.resetDescription', { email: target?.email ?? '' })}</DialogDescription>
         </DialogHeader>
-        <form className="space-y-4" onSubmit={submit}>
-          <div className="space-y-2">
+        <form className="form-stack" onSubmit={submit}>
+          <div className="form-field">
             <Label htmlFor={passwordId}>{t('users.newPassword')}</Label>
             <Input
               id={passwordId}

@@ -1,3 +1,4 @@
+import { usePeerRefresh } from './usePeerRefresh'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   createAgentLink,
@@ -16,9 +17,8 @@ interface State {
 
 /**
  * The agent-link graph plus its mutations (#1006). Writes update the
- * local copy from the server's response, so the map and the settings
- * list stay in step without a refetch; a failed write throws an
- * ``AgentLinkError`` for the caller to show next to the form.
+ * local copy from the server response and refresh other mounted views.
+ * A failed write throws an AgentLinkError for the caller to show inline.
  */
 export function useAgentLinks() {
   const [state, setState] = useState<State>({ graph: null, loading: true, errorStatus: null })
@@ -44,11 +44,13 @@ export function useAgentLinks() {
     return () => controller.current?.abort()
   }, [refresh])
 
+  const refreshPeers = usePeerRefresh('links', refresh)
   const replaceLinks = useCallback((update: (links: AgentLink[]) => AgentLink[]) => {
+    refreshPeers()
     setState(previous => previous.graph
       ? { ...previous, graph: { ...previous.graph, links: update(previous.graph.links) } }
       : previous)
-  }, [])
+  }, [refreshPeers])
 
   const pending = useRef(new Map<string, Promise<AgentLink>>())
   const create = useCallback((input: { from_agent_id: string; to_agent_id: string }) => {

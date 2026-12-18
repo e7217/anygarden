@@ -60,7 +60,7 @@ async function setup(page: Page, locale: string, theme: string, files: string[],
   await page.goto('/admin/machines')
   await page.getByRole('button', { name: locale === 'ko' ? '에이전트 설정' : 'Agent settings' }).first().click()
   await page.getByTestId('agent-menu-settings').click()
-  if (page.viewportSize()!.width < 1024) await page.locator('main nav select').selectOption('workspace')
+  if (page.viewportSize()!.width < 1024) await page.locator('[data-testid=agent-settings-dialog] nav select').selectOption('workspace')
   else await page.getByTestId('agent-settings-tab-workspace').click()
   await expect(page.getByTestId('agent-settings-tab-manifest')).toHaveCount(0)
   await expect(page.getByTestId('agent-edit-file-AGENTS.md')).toBeVisible()

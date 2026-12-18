@@ -200,22 +200,22 @@ export default function CreateAgentDialog({ open, onOpenChange, machineId, machi
             )
           })}
         </ol>
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-5 sm:px-6">
-          <fieldset hidden={step !== 1} disabled={creating || !!createdAgent} className="min-w-0 space-y-4 disabled:opacity-60">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
+          <fieldset hidden={step !== 1} disabled={creating || !!createdAgent} className="form-stack disabled:opacity-60">
             <legend className="text-caption font-semibold">{t('agentSetup.identity')}</legend>
-            <div className="space-y-2">
+            <div className="form-field">
               <Label htmlFor="create-agent-name">{t('admin.machines.name')}</Label>
               <Input id="create-agent-name" placeholder={t('admin.machines.agentNamePlaceholder')} value={agentName} onChange={e => setAgentName(e.target.value)} autoFocus required />
             </div>
-            <div className="space-y-2">
+            <div className="form-field">
               <Label htmlFor="create-agent-description">{t('admin.overview.agentDescription')}</Label>
-              <Textarea id="create-agent-description" rows={2} maxLength={200} value={description} onChange={e => setDescription(e.target.value)} className="min-h-20" placeholder={t('admin.overview.descriptionPlaceholder')} aria-describedby="create-agent-description-help" />
-              <div className="flex justify-between gap-4 text-caption text-[var(--color-foreground-muted)]">
+              <Textarea id="create-agent-description" rows={2} maxLength={200} value={description} onChange={e => setDescription(e.target.value)} className="min-h-14 leading-5" placeholder={t('admin.overview.descriptionPlaceholder')} aria-describedby="create-agent-description-help" />
+              <div className="flex justify-between gap-4 text-badge text-[var(--color-foreground-muted)]">
                 <p id="create-agent-description-help">{t('admin.overview.descriptionVisibility')}</p><span className="shrink-0">{description.length}/200</span>
               </div>
             </div>
             {machineOptions && machineOptions.length > 1 && (
-              <div className="space-y-2">
+              <div className="form-field">
                 <Label htmlFor="create-agent-machine">{t('agentSetup.machine')}</Label>
                 <Select id="create-agent-machine" value={machineId} onChange={e => onMachineChange?.(e.target.value)} className={selectCSS}>
                   {machineOptions.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -227,9 +227,9 @@ export default function CreateAgentDialog({ open, onOpenChange, machineId, machi
               <div className="space-y-1"><p className="text-caption font-medium">{t('agentSetup.runsOn', { machine: machineName })}</p><p className="text-caption leading-relaxed text-[var(--color-foreground-muted)]">{t('agentSetup.workspaceHint')}</p></div>
             </div>
           </fieldset>
-          <fieldset hidden={step !== 2} disabled={creating || !!createdAgent} className="min-w-0 space-y-4 disabled:opacity-60">
+          <fieldset hidden={step !== 2} disabled={creating || !!createdAgent} className="form-stack disabled:opacity-60">
             <legend className="flex items-center gap-2 pr-2 text-caption font-semibold"><Server className="h-4 w-4" />{t('agentSetup.runtime')}</legend>
-            <div className="space-y-2">
+            <div className="form-field">
               <Label htmlFor="create-agent-engine">{t('admin.machines.engine')}</Label>
               <Select id="create-agent-engine" value={agentEngine} onChange={e => setAgentEngine(e.target.value)} className={selectCSS}>
                 <option value="" disabled>{t('admin.machines.selectEngine')}</option>
@@ -261,7 +261,7 @@ export default function CreateAgentDialog({ open, onOpenChange, machineId, machi
               )}
             </div>
             {agentEngine === 'pi-cli' && (
-              <div className="space-y-2">
+              <div className="form-field">
                 <Label htmlFor="create-pi-connection-type">{t('admin.modelConnection.providerSource')}</Label>
                 <Select id="create-pi-connection-type" className={selectCSS}
                   value={endpointActive ? 'direct' : 'native'}
@@ -276,7 +276,7 @@ export default function CreateAgentDialog({ open, onOpenChange, machineId, machi
             )}
             {agentEngine === 'pi-cli' && (
               <>
-                <div className="space-y-2">
+                <div className="form-field">
                   <Label htmlFor="pi-provider">{t('admin.modelConnection.providerId')}</Label>
                   <Input id="pi-provider" value={agentProvider} onChange={e => setAgentProvider(e.target.value)}
                     placeholder={t('admin.machines.providerPlaceholder')} maxLength={64} required aria-invalid={!!agentProvider && !validPiProvider} />
@@ -286,7 +286,7 @@ export default function CreateAgentDialog({ open, onOpenChange, machineId, machi
                       : t('admin.machines.providerHint')}
                   </p>
                 </div>
-                <div className="space-y-2">
+                <div className="form-field">
                   <Label htmlFor="pi-model">{t('admin.machines.modelRequired')}</Label>
                   <Input id="pi-model" value={agentModel} onChange={e => changeModel(e.target.value)}
                     list="pi-models" placeholder={endpointActive ? t('admin.machines.endpointModelPlaceholder') : t('admin.machines.providerModelPlaceholder')} />
@@ -299,7 +299,7 @@ export default function CreateAgentDialog({ open, onOpenChange, machineId, machi
               </>
             )}
             {agentEngine !== 'pi-cli' && !endpointActive && agentCatalog && agentCatalog.models.length > 0 && (
-              <div className="space-y-2">
+              <div className="form-field">
                 <Label htmlFor="create-agent-model">{t('admin.machines.model')}</Label>
                 <Select id="create-agent-model" value={agentModel} onChange={e => changeModel(e.target.value)} className={selectCSS}>
                   {agentCatalog.default_model && (
@@ -326,7 +326,7 @@ export default function CreateAgentDialog({ open, onOpenChange, machineId, machi
               />
             )}
             {agentReasoningLevels.length > 0 && (
-              <div className="space-y-2">
+              <div className="form-field">
                 <Label htmlFor="create-agent-reasoning">{t('admin.machines.reasoningEffort')}</Label>
                 <Select id="create-agent-reasoning" value={agentReasoning} onChange={e => setAgentReasoning(e.target.value)} className={selectCSS}>
                   <option value="">{t('admin.machines.default')}</option>
@@ -340,9 +340,9 @@ export default function CreateAgentDialog({ open, onOpenChange, machineId, machi
             )}
 
           </fieldset>
-          <fieldset hidden={step !== 3} disabled={creating || !!createdAgent} className="min-w-0 space-y-4 disabled:opacity-60">
+          <fieldset hidden={step !== 3} disabled={creating || !!createdAgent} className="form-stack disabled:opacity-60">
             <legend className="flex items-center gap-2 pr-2 text-caption font-semibold"><Shield className="h-4 w-4" />{t('agentSetup.access')}</legend>
-            <div className="space-y-2">
+            <div className="form-field">
               <Label htmlFor="create-agent-permission">{t('admin.overview.permissionTier')}</Label>
               <Select id="create-agent-permission" value={permission} onChange={e => setPermission(e.target.value as typeof permission)} className={selectCSS}>
                 <option value="restricted">{t('admin.overview.permissionRestricted')}</option>

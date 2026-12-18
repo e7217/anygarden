@@ -633,8 +633,8 @@ export default function AdminSkills() {
               {t('admin.skills.registerDescription')}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 py-2">
-            <div>
+          <div className="form-stack">
+            <div className="form-field">
               <Label htmlFor="skill-source">{t('admin.skills.source')}</Label>
               <Input
                 id="skill-source"
@@ -643,7 +643,7 @@ export default function AdminSkills() {
                 onChange={e => setRegSource(e.target.value)}
               />
             </div>
-            <div>
+            <div className="form-field">
               <Label htmlFor="skill-name">{t('admin.skills.name')}</Label>
               <Input
                 id="skill-name"
@@ -652,7 +652,7 @@ export default function AdminSkills() {
                 onChange={e => setRegName(e.target.value)}
               />
             </div>
-            <div>
+            <div className="form-field">
               <Label htmlFor="skill-rev">{t('admin.skills.revision')}</Label>
               <Input
                 id="skill-rev"

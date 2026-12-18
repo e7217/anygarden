@@ -1,3 +1,4 @@
+import { usePeerRefresh } from './usePeerRefresh'
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { dropAgentDrafts, setDraftOwner } from '@/lib/agentDrafts'
 import { apiFetch } from '@/lib/api';
@@ -203,6 +204,8 @@ export function useAgents() {
     }
   }, []);
 
+  const refreshPeers = usePeerRefresh('agents', fetchAgents);
+
   const createAgent = useCallback(async (data: {
     name: string;
     engine: string;
@@ -226,6 +229,7 @@ export function useAgents() {
     if (resp.ok) {
       const created: Agent = await resp.json();
       mutationRevision.current += 1;
+      refreshPeers();
       // The POST has committed. Keep the canonical response available even
       // when a follow-up list request fails, so retry cannot duplicate it.
       setAgents(previous => [...previous.filter(agent => agent.id !== created.id), created]);
@@ -234,16 +238,17 @@ export function useAgents() {
     }
     const body = await resp.json().catch(() => ({}));
     throw new Error(body.detail || 'Failed to create agent');
-  }, [fetchAgents]);
+  }, [fetchAgents, refreshPeers]);
 
   const deleteAgent = useCallback(async (id: string) => {
     const resp = await apiFetch(`/api/v1/agents/${id}`, { method: 'DELETE' });
     if (!resp.ok) throw new Error('Failed to delete agent');
     mutationRevision.current += 1;
+    refreshPeers();
     dropAgentDrafts(id);
     // Remove from local state immediately
     setAgents(prev => prev.filter(a => a.id !== id));
-  }, []);
+  }, [refreshPeers]);
 
   const markPending = useCallback((id: string, on: boolean) => {
     setPendingIds(prev => {
@@ -258,12 +263,12 @@ export function useAgents() {
     markPending(id, true);
     try {
       const resp = await apiFetch(`/api/v1/agents/${id}/start`, { method: 'POST' });
-      if (resp.ok) { await fetchAgents(); return await resp.json(); }
+      if (resp.ok) { refreshPeers(); await fetchAgents(); return await resp.json(); }
       throw new Error('Failed to start agent');
     } finally {
       markPending(id, false);
     }
-  }, [fetchAgents, markPending]);
+  }, [fetchAgents, markPending, refreshPeers]);
 
   const stopAgent = useCallback(async (id: string) => {
     markPending(id, true);
@@ -362,12 +367,13 @@ export function useAgents() {
     }
     const updated = await resp.json() as Agent;
     mutationRevision.current += 1;
+    refreshPeers();
     setAgents(previous => previous.map(agent => agent.id === id ? updated : agent));
     // A successful mutation must not appear rolled back when reconciliation
     // fails. In particular the displayed permission must match the PUT.
     void fetchAgents().catch(() => {});
     return updated;
-  }, [fetchAgents]);
+  }, [fetchAgents, refreshPeers]);
 
   // #769 — switch the engine in place. Separate endpoint from ``updateAgent``
   // because the server resets engine-specific settings and restarts the agent.
@@ -386,9 +392,10 @@ export function useAgents() {
     }
     const updated = await resp.json() as Agent;
     mutationRevision.current += 1;
+    refreshPeers();
     setAgents(previous => previous.map(agent => agent.id === id ? updated : agent));
     return updated;
-  }, []);
+  }, [refreshPeers]);
 
   // #907 — move the agent to another machine. The server never does this on
   // its own; it stops the agent on the old machine and starts it on the new.
@@ -407,10 +414,11 @@ export function useAgents() {
     }
     const updated = await resp.json() as Agent;
     mutationRevision.current += 1;
+    refreshPeers();
     setAgents(previous => previous.map(agent => agent.id === id ? updated : agent));
     void fetchAgents().catch(() => {});
     return updated;
-  }, [fetchAgents]);
+  }, [fetchAgents, refreshPeers]);
 
   const changeAgentEngine = useCallback(async (
     id: string,
@@ -426,10 +434,11 @@ export function useAgents() {
     }
     const updated = await resp.json() as Agent;
     mutationRevision.current += 1;
+    refreshPeers();
     setAgents(previous => previous.map(agent => agent.id === id ? updated : agent));
     void fetchAgents().catch(() => {});
     return updated;
-  }, [fetchAgents]);
+  }, [fetchAgents, refreshPeers]);
 
   const fetchAgentFiles = useCallback(async (id: string): Promise<AgentFile[]> => {
     const resp = await apiFetch(`/api/v1/agents/${id}/files`);

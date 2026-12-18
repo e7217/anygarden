@@ -96,7 +96,7 @@ export default function JoinServerDialog({ open, onOpenChange, findNearby, start
         )}
 
         {step.kind === 'choose' && (
-          <div className="space-y-4">
+          <div className="form-stack">
             {step.servers.length === 0 ? (
               <p className="text-caption text-[var(--color-foreground-muted)]">{t('admin.machineLinks.join.none')}</p>
             ) : (
@@ -120,7 +120,7 @@ export default function JoinServerDialog({ open, onOpenChange, findNearby, start
               </ul>
             )}
             <form
-              className="space-y-2"
+              className="form-field"
               onSubmit={event => { event.preventDefault(); if (address.trim()) void join(address.trim()) }}
             >
               <Label htmlFor="join-server-address">{t('admin.machineLinks.join.addressLabel')}</Label>

@@ -77,11 +77,11 @@ export default function SidebarPreferencesMenu({ email, serverVersion, isAdmin =
           className="absolute bottom-full left-0 z-50 mb-3 w-60 max-w-[calc(100vw-1.5rem)] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 shadow-deep"
         >
           <p className="mb-3 text-caption font-semibold text-[var(--color-foreground)]">{t('common.personalSettings')}</p>
-          <div className="flex items-center justify-between gap-3">
+          <div className="settings-option">
             <span className="text-badge font-medium text-[var(--color-foreground-muted)]">{t('common.language')}</span>
             <LocaleToggle />
           </div>
-          <div className="mt-2 flex items-center justify-between gap-3 border-t border-[var(--color-border-subtle)] pt-2">
+          <div className="settings-option mt-1">
             <span className="text-badge font-medium text-[var(--color-foreground-muted)]">{t('common.theme')}</span>
             <ThemeToggle showLabel className="aria-pressed:bg-[var(--color-brand-tint-bg)] aria-pressed:text-[var(--color-brand-tint-text)]" />
           </div>

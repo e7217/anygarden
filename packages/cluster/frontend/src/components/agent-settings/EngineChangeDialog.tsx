@@ -76,21 +76,21 @@ export default function EngineChangeDialog({ open, onOpenChange, currentEngine, 
           <DialogTitle>{t('admin.engineChange.title')}</DialogTitle>
           <DialogDescription>{t('admin.engineChange.current', { engine: currentEngine })}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
-          <div className="space-y-2">
+        <div className="form-stack">
+          <div className="form-field">
             <Label htmlFor="engine-change-engine">{t('admin.overview.engine')}</Label>
             <Select id="engine-change-engine" data-testid="engine-change-engine" value={engine} onChange={e => setEngine(e.target.value)} disabled={busy}>
               {choices.map(choice => <option key={choice} value={choice}>{choice}</option>)}
             </Select>
           </div>
           {isPi && (
-            <div className="space-y-2">
+            <div className="form-field">
               <Label htmlFor="engine-change-provider">{t('admin.modelConnection.providerId')}</Label>
               <Input id="engine-change-provider" data-testid="engine-change-provider" value={provider} onChange={e => setProvider(e.target.value)}
                 placeholder={t('admin.machines.providerPlaceholder')} maxLength={64} disabled={busy} aria-invalid={!!provider && !providerPattern.test(provider)} />
             </div>
           )}
-          <div className="space-y-2">
+          <div className="form-field">
             <Label htmlFor="engine-change-model">{isPi ? t('admin.machines.modelRequired') : t('admin.machines.model')}</Label>
             {isPi ? (
               <>

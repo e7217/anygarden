@@ -613,10 +613,33 @@ test.describe('agent links', () => {
     await expect(gear).toHaveCSS('opacity', '0')
     await dev.locator('.agent-link-node').hover()
     await expect(gear).toHaveCSS('opacity', '1')
+    const node = await dev.elementHandle()
     await gear.click()
+    const dialog = page.getByTestId('agent-settings-dialog')
+    await expect(dialog).toHaveCSS('width', '944px')
+    await expect(dialog).toHaveCSS('height', Math.min(700, page.viewportSize()!.height - 64) + 'px')
+    await page.mouse.click(12, 12)
+    await expect(dialog).toBeVisible()
+    await page.getByTestId('settings-expand').click()
+    await expect(dialog).toHaveCSS('width', page.viewportSize()!.width + 'px')
+    await page.getByTestId('settings-expand').click()
     await expect(page.getByTestId('settings-header').getByText('Developer', { exact: true })).toBeVisible()
-    // The click belongs to the gear: the agent is not picked, so no details panel opens.
+    // Editing and dismissing a field must not dismiss the dialog, or select a graph node.
+    const name = page.getByTestId('overview-name-input')
+    await name.fill('Do not save')
+    await name.press('Escape')
+    await expect(name).toHaveValue('Developer')
+    await expect(dialog).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(gear).toBeFocused()
+    expect(await node!.evaluate(el => el.isConnected)).toBe(true)
     await expect(page.getByTestId('agent-reach-details')).toHaveCount(0)
+    await page.goForward()
+    await expect(dialog).toBeVisible()
+    await page.reload()
+    await expect(page.getByTestId('overview-name-input')).toHaveValue('Developer')
+    await expect(dialog).toHaveCount(0)
   })
 
   test('[COL-23] on touch, tapping an agent shows its gear with a 44px target', async ({ browser }) => {
@@ -1180,6 +1203,8 @@ test('agent instructions stay scoped to the agent across navigation, then save e
   await search.fill('Developer')
   await open('a-dev')
   await editor.fill('개발자 작업 지침')
+  await page.getByTestId('settings-expand').click()
+  await expect(editor).toHaveValue('개발자 작업 지침')
   await page.goBack()
   await expect(search).toHaveValue('Developer')
   await expect(page.locator('#member-settings-a-dev')).toBeFocused()
@@ -1197,6 +1222,53 @@ test('agent instructions stay scoped to the agent across navigation, then save e
   await page.reload()
   await page.getByTestId('agent-settings-tab-workspace').click()
   await expect(editor).toHaveValue('개발자 작업 지침')
+})
+
+test('chat retains the same composer and unsent text behind agent settings', async ({ page }) => {
+  await stubWebSocket(page)
+  await stubApi(page, [])
+  await page.route('**/api/v1/agents', route => fulfillJson(route, 200, [agents[0]]))
+  await page.route('**/api/v1/**/models', route => fulfillJson(route, 200, { models: [], reasoning_levels: [] }))
+  await signIn(page)
+  await page.goto('/rooms/' + ROOM_ID)
+  const composer = page.getByTestId('message-composer').locator('textarea')
+  await composer.fill('후속 질문 작성 중')
+  const original = await composer.elementHandle()
+  const trigger = page.getByTestId('sidebar-agent-actions-a-dev').getByTestId('agent-settings-menu-trigger')
+  await trigger.press('Enter')
+  await page.getByTestId('agent-menu-settings').click()
+  await expect(page.getByTestId('overview-name-input')).toHaveValue('Developer')
+  await page.getByTestId('settings-return').click()
+  await expect(trigger).toBeFocused()
+  expect(await original!.evaluate(el => el.isConnected)).toBe(true)
+  await expect(composer).toHaveValue('후속 질문 작성 중')
+})
+
+test('a blur save that completes after closing refreshes the mounted directory', async ({ page }) => {
+  await stubWebSocket(page)
+  await stubApi(page, [])
+  const directory = agents.map(agent => ({ ...agent, restart_policy: 'never' }))
+  await page.route('**/api/v1/**/models', route => fulfillJson(route, 200, { models: [], reasoning_levels: [] }))
+  await page.route('**/api/v1/agents', route => fulfillJson(route, 200, directory))
+  await page.route('**/api/v1/agent-links', route => fulfillJson(route, 200, { agents: directory, links: [] }))
+  let resume!: () => void
+  const closed = new Promise<void>(resolve => { resume = resolve })
+  await page.route('**/api/v1/agents/a-dev', async route => {
+    const dev = directory.find(a => a.id === 'a-dev')!
+    if (route.request().method() === 'PUT') {
+      await closed
+      dev.name = route.request().postDataJSON().name
+    }
+    return fulfillJson(route, 200, dev)
+  })
+  await signIn(page)
+  await page.goto('/agents/members')
+  await page.locator('#member-settings-a-dev').click()
+  await page.getByTestId('overview-name-input').fill('Developer 2')
+  await page.getByTestId('settings-return').click()
+  await expect(page.getByTestId('agent-settings-dialog')).toHaveCount(0)
+  resume()
+  await expect(page.getByTestId('member-a-dev')).toContainText('Developer 2')
 })
 
 test('non-admin direct settings links redirect before the admin directory is requested', async ({ page }) => {
@@ -1411,7 +1483,8 @@ for (const theme of ['light', 'dark']) for (const locale of ['ko', 'en']) {
             const name = page.getByTestId('overview-name-input')
             await expect(name).toHaveCSS('font-size', width < 768 ? '16px' : labelSize)
             if (compact && width === 1440) {
-              await expect(page.locator('.agent-setting-row').filter({ has: name })).toHaveCSS('height', '48px')
+              await expect(page.locator('.settings-field').filter({ has: name })).toHaveCSS('height', '40px')
+              await expect(page.getByTestId('overview-connection-summary')).toHaveCSS('min-height', '24px')
             }
           }
           if (path.startsWith('/rooms/')) {

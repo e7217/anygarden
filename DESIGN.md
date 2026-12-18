@@ -15,7 +15,7 @@ The [phase-one reference decisions](docs/design/anygarden-ui-review/references.m
 1. A person selects an agent, asks once, and gets the final response from that agent. Preserve the message timeline, composer and existing thread. Put a short expandable progress summary beside the reply count. Open the appropriate question branch when a task is selected. Collapse the summary on completion and keep prior replies available.
 2. Keep identity, activity and authority distinct. Use one consistent icon per agent, a named status with an icon for work, a stable outline for selection and a dashed path for a live request. In the mobile study, show the selected agent with immediate callers and peers first. Allow panning the full map separately.
 3. Put the recipient, file and audience before the decision. Keep review completion, approval and delivery separate. Only show actions while a decision is possible. When delivery is unknown, retain that uncertainty. Use an explicit retry only when allowed by the server.
-4. Group the map, directory and history under Agents. Enter settings through an agent and show the return destination. Keep project rooms under their projects. Give the main task the most space. Use dividers between groups, reserve framed surfaces for selectable graph objects and decisions, and keep menus and repeated navigation immediate.
+4. Group the map, directory and history under Agents. Open settings over the current agent view. Show the return destination on standalone settings pages. Keep project rooms under their projects. Give the main task the most space. Use dividers between groups, reserve framed surfaces for selectable graph objects and decisions, and keep menus and repeated navigation immediate.
 
 ## 2. Colour and theme tokens
 
@@ -60,10 +60,18 @@ Apply `workspace-ui` to the management area of PageShell and to the shared sideb
 | Agent header | `--agent-header-height` | 52px | 60px |
 | Member row minimum | `agent-member-row` on `TableRow` | 56px | 68px |
 | Run row minimum including divider | `agent-run-row` on `TableRow` | 48px | 56px |
-| Settings field minimum | `agent-setting-row` | 48px | 60px |
+| Settings input | `settings-field` with Input or Select | 36px | 44px |
+| Read-only value minimum | `settings-properties` | 24px | 24px |
+| Single option minimum | `settings-option` | 32px | 44px |
 | Rail section padding and metadata gap | `--agent-rail-inset-y`, `--agent-metadata-gap` | 10px, 6px | 12px, 8px |
 | Connected agent button minimum | `--agent-connection-height` | 38px | 44px |
 | Port and edge hit areas | `--agent-port-hit`, `--agent-edge-hit` | 24px, 28px | 44px, 28px |
+
+Choose the layout by what the user can do.
+
+- Use `form-stack` for successive fields (12px) and `form-field` for the label, control and help or error text (4px). A two-line public description starts at 56px. Keep long editors resizable.
+- Use `settings-field` for inline editing and `settings-options` for related choices. Inside a container, the 124px label column stacks above its control at 480px or below. Use `settings-option` for a short label and a trailing action.
+- Use a `settings-properties` definition list for runtime, machine and connection metadata. Text rows need only 24px plus 4px between values. A button or long value expands its own row. Use `settings-heading` and space between groups. Reserve dividers for panes, decisions or tables.
 
 Rows grow for wrapped translations, errors and multiline controls. Keep the inline gap at 8px, section gap at 24px and panel padding at 16px rising to 20px at 640px. The study uses 158 × 64px node cards, 320px details and a 378px conversation thread. Honor existing user widths in the product. Task rows start at 44px with a 32px default avatar.
 
@@ -144,7 +152,7 @@ Machines is an administrator's execution-environment page. Registration leads to
 
 CreateAgentDialog owns the initial identity, engine/model, permission and room draft. The selected machine is passed to the server and validated before placement; older API clients may omit it for automatic placement. Description is distinct from optional AGENTS.md instructions. Successful creation leads to agent settings; a partially configured credential never silently creates a duplicate agent on retry.
 
-Use the admin-only `/agents/:agentId/settings` route for all settings entry points, including creation. Keep Agents selected and show a return button, agent identity, remote machine badge and Settings in the header. At 1024px and above, use a 216px section list. On smaller screens, use a labelled native select above the content. Keep visited sections mounted. Separate permissions from basic information, model access from instructions, and deletion from day-to-day actions. Delete only from Manage agent after confirmation.
+Use the admin-only `/agents/:agentId/settings` route for all settings entry points, including creation. In-app entry opens a modal over the mounted route. At 1024px and above, bound it to 944×700px with a 200px section list and a full-screen toggle. Smaller screens use the full viewport with a labelled native select above the content. Keep identity and the remote machine badge visible. Close explicitly or with Escape or browser Back. Return focus to the opener and preserve the underlying selection, scroll and unsent message. Direct links and reloads render the standalone page with a return button. Keep the originating location in memory only. Keep visited sections mounted. Separate permissions from basic information, model access from instructions, and deletion from day-to-day actions. Delete only from Manage agent after confirmation.
 
 Preserve pending instruction and file edits by agent for the current signed-in administrator in memory. Warn before unloading with unsaved edits. Clear drafts when saved, discarded, deleted, signed out or after a change of access. Compare edits with the server copy before saving. Explain conflicts separately from offline machines.
 
