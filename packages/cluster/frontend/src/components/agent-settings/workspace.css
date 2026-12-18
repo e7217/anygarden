@@ -3,7 +3,7 @@
   --ws-row: 1.75rem;
   --ws-leading: 1.5rem;
   --ws-rule: 1px solid var(--color-border);
-  font-size: .875rem;
+  font-size: var(--ui-caption-size);
   line-height: 1.4;
 }
 .ws-explorer {
@@ -86,7 +86,7 @@
   text-align: left;
   gap: .375rem;
   padding-block: 0;
-  font-size: .875rem;
+  font-size: var(--ui-caption-size);
 }
 .ws-row button:disabled { cursor: default; color: var(--color-foreground-muted); }
 .ws-row > button:focus-visible { outline: 2px solid var(--color-brand-focus); outline-offset: -2px; }

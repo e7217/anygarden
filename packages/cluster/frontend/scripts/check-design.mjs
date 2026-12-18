@@ -51,6 +51,9 @@ try {
               rows: ['.agent-member-row', '.agent-run-row', '.agent-setting-row'].map(
                 (s) => document.querySelector(s).offsetHeight,
               ),
+              type: ['html', 'h1', 'h2', 'table', '#name', '.text-badge'].map(
+                (s) => getComputedStyle(document.querySelector(s)).fontSize,
+              ),
               contrast,
             }
           })
@@ -58,11 +61,16 @@ try {
           assert.equal(actual.theme, dark ? 'dark' : 'light', context)
           assert.equal(actual.overflow, false, context)
           assert.deepEqual(actual.node, [158, 64], context)
-          assert.deepEqual(actual.fields, hasTouch || width < 768 ? [44, 44, 44, 44] : [32, 32, 36, 36], context)
-          assert.ok(
-            actual.rows.every((height, i) => height >= [68, 56, 60][i]),
+          const compact = !hasTouch && width >= 768
+          assert.deepEqual(actual.fields, compact ? [32, 32, 36, 36] : [44, 44, 44, 44], context)
+          assert.deepEqual(
+            actual.type,
+            compact ? ['16px', '18px', '13px', '13px', '13px', '12px']
+                    : ['16px', '24px', '16px', '14px', width < 768 ? '16px' : '14px', '12px'],
             context,
           )
+          const minima = compact ? [56, 48, 48] : [68, 56, 60]
+          assert.ok(actual.rows.every((height, i) => height >= minima[i]), context + ' rows ' + actual.rows)
           assert.equal(actual.contrast.length, 3, context)
           assert.ok(Math.min(...actual.contrast) >= 4.5, context + ' approval contrast ' + actual.contrast)
         }

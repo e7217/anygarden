@@ -287,7 +287,7 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
                 aria-current={id === active ? 'page' : undefined}
                 onClick={() => show(id)}
                 data-testid={`agent-settings-tab-${id}`}
-                className="h-auto min-h-10 w-full justify-start gap-3 whitespace-normal px-3 text-left aria-[current=page]:bg-[var(--color-brand-tint-bg)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--color-brand-tint-text)]"
+                className="h-auto min-h-[var(--control-height)] w-full justify-start gap-3 whitespace-normal px-3 text-left aria-[current=page]:bg-[var(--color-brand-tint-bg)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--color-brand-tint-text)]"
               >
                 <Icon />
                 {t(key)}

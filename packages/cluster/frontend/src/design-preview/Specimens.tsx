@@ -53,7 +53,7 @@ export function Specimens({ dark, theme: setDark }: { dark: boolean; theme: (dar
   ] as const
   const section = 'min-w-0 border-t pt-[var(--agent-panel-padding)]'
   return (
-    <main className="min-h-dvh bg-[var(--color-surface)] px-5 py-8">
+    <main className="workspace-ui min-h-dvh bg-[var(--color-surface)] px-5 py-8">
       <div className="mx-auto grid max-w-6xl gap-[var(--agent-section-gap)]">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -109,7 +109,7 @@ export function Specimens({ dark, theme: setDark }: { dark: boolean; theme: (dar
           ))}
         </div>
         <section className={section}>
-          <h2 className="mb-4 text-body font-semibold">{t('관계도 노드', 'Graph nodes')}</h2>
+          <h2 className="mb-4 text-section font-semibold">{t('관계도 노드', 'Graph nodes')}</h2>
           <div className="flex flex-wrap gap-4">
             {agents.map(({ name, status }, i) => (
               <AgentNodeCard
@@ -128,7 +128,7 @@ export function Specimens({ dark, theme: setDark }: { dark: boolean; theme: (dar
         </section>
         <div className="grid items-start gap-10 md:grid-cols-2">
           <section className={section}>
-            <h2 className="mb-4 text-body font-semibold">{t('멤버', 'Members')}</h2>
+            <h2 className="mb-4 text-section font-semibold">{t('멤버', 'Members')}</h2>
             <div className="mb-2 grid gap-2 sm:grid-cols-2">
               <Input
                 type="search"
@@ -182,7 +182,7 @@ export function Specimens({ dark, theme: setDark }: { dark: boolean; theme: (dar
               <p className="py-4 text-caption">{t('일치하는 멤버가 없습니다.', 'No matching members.')}</p>
             )}
             <div className="mt-8 border-t pt-5">
-              <h2 className="mb-2 text-body font-semibold">{t('협업과 승인', 'Collaboration and approval')}</h2>
+              <h2 className="mb-2 text-section font-semibold">{t('협업과 승인', 'Collaboration and approval')}</h2>
               {agents.slice(0, 2).map((a, i) => (
                 <AgentTaskRow
                   key={i}
@@ -220,7 +220,7 @@ export function Specimens({ dark, theme: setDark }: { dark: boolean; theme: (dar
           </section>
           <div className="grid min-w-0 gap-[var(--agent-section-gap)]">
             <section className={section}>
-              <h2 className="mb-2 text-body font-semibold">{t('에이전트 설정', 'Agent settings')}</h2>
+              <h2 className="mb-2 text-section font-semibold">{t('에이전트 설정', 'Agent settings')}</h2>
               <div className="agent-setting-row grid grid-cols-[1fr_2fr] items-center gap-3 border-b">
                 <Label htmlFor="name">{t('이름', 'Name')}</Label>
                 <Input id="name" key={agents[selected].name} defaultValue={agents[selected].name} />
@@ -234,7 +234,7 @@ export function Specimens({ dark, theme: setDark }: { dark: boolean; theme: (dar
               </div>
             </section>
             <section className={section}>
-              <h2 className="mb-2 text-body font-semibold">{t('실행 기록과 승인', 'Runs and approvals')}</h2>
+              <h2 className="mb-2 text-section font-semibold">{t('실행 기록과 승인', 'Runs and approvals')}</h2>
               <Table aria-label={t('승인 상태', 'Approval status')}>
                 <TableBody>
                   {approvals.map(({ title, tone, badge, icon: Icon }) => (

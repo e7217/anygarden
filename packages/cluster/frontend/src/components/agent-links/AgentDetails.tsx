@@ -117,7 +117,7 @@ export default function AgentDetails({
                     aria-label={name}
                     aria-describedby={`link-status-${link.id}`}
                     onClick={() => onOpenAgent(id)}
-                    className="flex min-h-[var(--target-touch)] min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-sm)] text-left hover:bg-[var(--color-surface-hover)] focus-visible:ring-2 focus-visible:ring-[var(--color-brand-focus)]"
+                    className="flex min-h-[var(--agent-connection-height)] min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-sm)] text-left hover:bg-[var(--color-surface-hover)] focus-visible:ring-2 focus-visible:ring-[var(--color-brand-focus)]"
                   >
                     <Avatar member={other} />
                     <span className="min-w-0 flex-1 py-1 font-medium [overflow-wrap:anywhere]">{name}</span>
@@ -137,7 +137,7 @@ export default function AgentDetails({
   }
 
   return (
-    <div data-testid="agent-reach-details" className="divide-y text-caption [overflow-wrap:anywhere] [&>section]:py-3">
+    <div data-testid="agent-reach-details" className="divide-y text-caption [overflow-wrap:anywhere] [&>section]:py-[var(--agent-rail-inset-y)]">
       <div className="pb-4">
         <div className="flex items-center gap-3">
           <Avatar member={member} large />
@@ -161,7 +161,7 @@ export default function AgentDetails({
       {user.is_admin && <LatestRun agentId={agent.id} runs={runs} />}
       <section>
         <h3 className="mb-2 text-caption font-semibold">{t('agentSetup.environment')}</h3>
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 [&>dt]:text-[var(--color-foreground-muted)] [&>dd]:text-right">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-[var(--agent-metadata-gap)] [&>dt]:text-[var(--color-foreground-muted)] [&>dd]:text-right">
           <dt>{t('admin.machines.engine')}</dt>
           <dd><Engine engine={agent.engine} /></dd>
           {admin && (

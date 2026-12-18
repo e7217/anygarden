@@ -1367,7 +1367,8 @@ test('[COL-24] regular users cannot open run history or fetch admin data', async
 for (const theme of ['light', 'dark']) for (const locale of ['ko', 'en']) {
   test(`[COL-24] workspace viewport checks in ${theme}/${locale}`, async ({ browser }, testInfo) => {
     test.setTimeout(90000)
-    const page = await browser.newPage({ hasTouch: theme === 'dark', reducedMotion: 'reduce' })
+    const hasTouch = theme === 'dark'
+    const page = await browser.newPage({ hasTouch, reducedMotion: 'reduce' })
     try {
       await stubWebSocket(page, locale)
       await stubApi(page, [])
@@ -1391,15 +1392,41 @@ for (const theme of ['light', 'dark']) for (const locale of ['ko', 'en']) {
         for (const width of [1440, 1024, 768, 375]) {
           await page.setViewportSize({ width, height: 900 })
           await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+          const compact = !hasTouch && width >= 768
+          const labelSize = compact ? '13px' : '14px'
+          if (path === '/agents/links') {
+            await expect(page.getByTestId(id).locator('.agent-link-node__name')).toHaveCSS('font-size', '12px')
+            await expect(page.locator('main h1.text-lead')).toHaveCSS('font-size', compact ? '18px' : '20px')
+            await expect(page.locator('main h1.text-lead').locator('..')).toHaveCSS('height', compact ? '52px' : '60px')
+          }
+          if (path === '/agents/members') {
+            await expect(page.getByTestId(id)).toHaveCSS('font-size', labelSize)
+            await expect(page.getByTestId(id)).toHaveCSS('height', compact ? '56px' : '68px')
+          }
+          if (path.endsWith('/settings')) {
+            await expect(page.locator('#section-title')).toHaveCSS('font-size', compact ? '18px' : '20px')
+            const name = page.getByTestId('overview-name-input')
+            await expect(name).toHaveCSS('font-size', width < 768 ? '16px' : labelSize)
+            if (compact && width === 1440) {
+              await expect(page.locator('.agent-setting-row').filter({ has: name })).toHaveCSS('height', '48px')
+            }
+          }
+          if (path.startsWith('/rooms/')) {
+            await expect(page.getByTestId('sidebar-root').locator('.text-caption').first()).toHaveCSS('font-size', labelSize)
+            await expect(page.locator('.markdown-prose').first()).toHaveCSS('font-size', '14px')
+            await expect(page.getByTestId(id).locator('textarea')).toHaveCSS('font-size', width < 768 ? '16px' : '14px')
+          }
           if (path.startsWith('/agents/runs')) {
             const row = page.locator('tbody button').first()
             await expect(row).toBeVisible()
-            expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(56)
+            await expect(row).toHaveCSS('font-size', labelSize)
+            await expect(row).toHaveCSS('height', compact ? '48px' : '56px')
+            await expect(page.locator('.agent-run-row').first()).toHaveCSS('height', compact ? '48px' : '56px')
             const button = page.getByTestId(id)
             await button.scrollIntoViewIfNeeded()
             const bounds = (await button.boundingBox())!
             expect(bounds.x + bounds.width).toBeLessThanOrEqual(width)
-            if (theme === 'dark') expect(bounds.height).toBeGreaterThanOrEqual(44)
+            if (hasTouch) expect(bounds.height).toBeGreaterThanOrEqual(44)
             await button.click({ trial: true })
             await page.locator('#agent-links-panel > div').last().evaluate(el => el.scrollTop = 0)
           }
@@ -1436,6 +1463,9 @@ test('[COL-14] [COL-18] [COL-24] map and members share the selected agent, actio
   for (const view of ['Map', 'Members']) {
     if (view === 'Members') await page.getByRole('link', { name: view, exact: true }).click()
     await expect(rail.getByRole('heading', { name: 'Developer' })).toBeVisible()
+    await expect(rail.locator('h2')).toHaveCSS('font-size', '18px')
+    await expect(rail.locator('h3').first()).toHaveCSS('font-size', '13px')
+    await expect(latest.locator('time')).toHaveCSS('font-size', '12px')
     await expect(rail.getByRole('link', { name: 'Open chat' })).toHaveAttribute('href', '/rooms/dm-existing')
     await expect(rail.getByRole('button', { name: 'Settings', exact: true })).toBeVisible()
     await expect(rail).toContainText('custom-v1')
