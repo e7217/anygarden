@@ -94,7 +94,7 @@ function Preview() {
   )
   const navigation = (
     <div
-      className="navigation"
+      className="navigation workspace-ui"
       onClick={(e) => {
         if ((e.target as HTMLElement).closest('a')) open(false)
       }}
@@ -211,7 +211,7 @@ function Preview() {
   )
   return (
     <DecisionContext.Provider value={decision}>
-      <div className="prototype">
+      <div className={chat ? 'prototype' : 'prototype workspace-ui'}>
         {!slim && <aside className="sidebar">{navigation}</aside>}
         <main>
           {chat ? (

@@ -47,7 +47,7 @@ export default function PageShell({ title, children, scroll = true, agentStore, 
     <div className="flex h-dvh overflow-hidden bg-[var(--color-background)]">
       <Sidebar agentStore={agentStore} selectedRoom={null} open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <SidebarExpandButton />
-      <main className="flex min-w-0 flex-1 flex-col md:min-w-[var(--chat-min-w)] overflow-hidden bg-[var(--color-background)]">
+      <main className="workspace-ui flex min-w-0 flex-1 flex-col md:min-w-[var(--chat-min-w)] overflow-hidden bg-[var(--color-background)]">
         {/* Mobile top bar — hidden on desktop where the rail is pinned. */}
         <div className={`flex shrink-0 items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface)] px-3 md:px-5 ${navigation ? 'h-[var(--agent-header-height)]' : 'h-14 md:hidden'}`}>
           <Button

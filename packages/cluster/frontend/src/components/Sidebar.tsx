@@ -527,7 +527,7 @@ export default function Sidebar({
         // ``--chat-min-w``; the mobile drawer keeps w-64.
         style={{ '--sidebar-w': `${width}px` } as CSSProperties}
         className={`
-          fixed inset-y-0 left-0 z-40 flex h-full w-64 shrink-0 flex-col border-r border-[var(--color-border)] bg-[var(--color-surface-alt)]
+          workspace-ui fixed inset-y-0 left-0 z-40 flex h-full w-64 shrink-0 flex-col border-r border-[var(--color-border)] bg-[var(--color-surface-alt)]
           transform ${open ? 'transition-transform duration-200 ease-out' : 'transition-none'}
           ${open ? 'visible translate-x-0 shadow-deep' : 'invisible -translate-x-full'}
           ${collapsed

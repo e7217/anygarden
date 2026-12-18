@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { cn } from './utils'
 
 describe('design system type scale', () => {
-  it.each(['display', 'title', 'heading', 'lead', 'body', 'caption', 'badge'])(
+  it.each(['display', 'title', 'heading', 'lead', 'section', 'body', 'caption', 'badge'])(
     'retains text-%s when a component sets a semantic colour', size => {
       expect(cn(`text-${size}`, 'text-[var(--color-foreground)]')).toBe(
         `text-${size} text-[var(--color-foreground)]`,

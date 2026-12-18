@@ -135,6 +135,11 @@
   --layout-section-gap: var(--space-6);
   --target-touch: 2.75rem;
 
+  --ui-caption-size: 0.875rem;
+  --ui-caption-line: calc(20 / 14);
+  --ui-lead-size: 1.25rem;
+  --ui-lead-line: 1.4;
+
   /* Shared visual grammar for the agent workspace and in-thread tasks. */
   --agent-header-height: 60px;
   --agent-detail-width: 320px;
@@ -155,6 +160,10 @@
   --agent-member-row-height: 68px;
   --agent-run-row-height: 56px;
   --agent-setting-row-height: 60px;
+  --agent-setting-inset-y: var(--space-3);
+  --agent-rail-inset-y: var(--space-3);
+  --agent-metadata-gap: var(--space-2);
+  --agent-connection-height: var(--target-touch);
   --agent-panel-padding: var(--layout-panel-padding);
   --agent-section-gap: var(--layout-section-gap);
 
@@ -190,6 +199,27 @@
     --control-sm-height: 2rem;
     --control-lg-height: 2.5rem;
     --control-icon-size: 2rem;
+  }
+
+  /* Only the management shell and sidebar opt in. Chat content, dialogs
+     and touch layouts keep the default type scale and line lengths. */
+  .workspace-ui {
+    --ui-caption-size: 0.8125rem;
+    --ui-caption-line: calc(18 / 13);
+    --ui-lead-size: 1.125rem;
+    --ui-lead-line: calc(24 / 18);
+    --ui-heading-size: var(--ui-lead-size);
+    --ui-heading-line: var(--ui-lead-line);
+    --ui-section-size: var(--ui-caption-size);
+    --ui-section-line: var(--ui-caption-line);
+    --agent-header-height: 3.25rem;
+    --agent-member-row-height: 3.5rem;
+    --agent-run-row-height: 3rem;
+    --agent-setting-row-height: 3rem;
+    --agent-setting-inset-y: calc((var(--agent-setting-row-height) - var(--control-height) - 1px) / 2);
+    --agent-rail-inset-y: 0.625rem;
+    --agent-metadata-gap: 0.375rem;
+    --agent-connection-height: 2.375rem;
   }
 }
 
@@ -394,17 +424,11 @@ code, pre, kbd, samp {
   }
 }
 
-/* Type scale — 7 named steps (DESIGN.md §3). The earlier system ran two
-   parallel scales (h1–h3 element styles + 9 size utilities) that
-   overlapped and clustered; #435 collapses them to a single ladder:
-   display 48 · title 32 · heading 24 · lead 20 · body 16 · caption 14 ·
-   badge 12. h1→title, h2→heading, h3→lead. Utilities set size only —
-   color is applied separately so a size utility never couples the two.
-   The heading steps (display–lead) carry their weight; the reading steps
-   (body, caption, badge) set size, line-height and tracking only, so they
-   inherit weight like Tailwind's text-base/sm/xs did and a label adds
-   font-medium/semibold explicitly. Line heights match text-base/sm/xs
-   (24/20/16px) so swapping those for the named steps doesn't move rows. */
+/* Type scale (DESIGN.md §3). Display through lead carry their weight.
+   Section, body, caption and badge inherit it. Use text-section for a
+   heading that follows the workspace density and text-body for reading.
+   Register each utility as a font size in lib/utils.ts so text colours
+   can be applied independently. */
 @utility text-display {
   font-size: 3rem;             /* 48px */
   line-height: 1.05;
@@ -420,17 +444,22 @@ code, pre, kbd, samp {
 }
 
 @utility text-heading {
-  font-size: 1.5rem;           /* 24px — maps h2 */
-  line-height: 1.2;
+  font-size: var(--ui-heading-size, 1.5rem);
+  line-height: var(--ui-heading-line, 1.2);
   letter-spacing: -0.015em;
   font-weight: 700;
 }
 
 @utility text-lead {
-  font-size: 1.25rem;          /* 20px — maps h3 */
-  line-height: 1.4;
+  font-size: var(--ui-lead-size);
+  line-height: var(--ui-lead-line);
   letter-spacing: -0.006em;
   font-weight: 600;
+}
+
+@utility text-section {
+  font-size: var(--ui-section-size, 1rem);
+  line-height: var(--ui-section-line, 1.5);
 }
 
 @utility text-body {
@@ -439,8 +468,8 @@ code, pre, kbd, samp {
 }
 
 @utility text-caption {
-  font-size: 0.875rem;         /* 14px — secondary labels, captions */
-  line-height: calc(1.25 / 0.875); /* 20px, as Tailwind's sm step */
+  font-size: var(--ui-caption-size);
+  line-height: var(--ui-caption-line);
 }
 
 @utility text-badge {

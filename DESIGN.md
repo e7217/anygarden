@@ -40,27 +40,32 @@ For a workspace component, follow the chain from a base value such as `--space-2
 
 ## 3. Typography and spacing
 
-The named typography utilities must be registered as font sizes in `lib/utils.ts` (tailwind-merge); otherwise semantic text colours can silently remove them. Use the `Inter` system stack. The named scale is display 48px, title 32px, heading 24px, lead 20px, body 16px, caption 14px and badge 12px. Reserve 12px for compact metadata; forms, descriptions and empty states should normally use at least 14px. Headings use tight tracking and regular body text uses a 1.5 line height.
+The named typography utilities must be registered as font sizes in `lib/utils.ts` (tailwind-merge); otherwise semantic text colours can silently remove them. Use the `Inter` system stack. The named scale is display 48px, title 32px, heading 24px, lead 20px, body 16px, caption 14px and badge 12px. Reserve 12px for compact metadata. Forms, descriptions and empty states use at least 14px by default. Management screens use the desktop scale below. Headings use tight tracking and regular body text uses a 1.5 line height.
 
-Interactive controls use the density tokens in `index.css`: `--control-height` is 36px, `--control-sm-height` and `--control-icon-size` are 32px, and `--control-lg-height` is 40px on desktop with a fine pointer. Below 768px and on coarse pointers all four are 44px. Use the shared Button, Input and Select; do not combine `min-height` and padding to approximate their heights. Inputs and selects in the same form must have equal computed heights. Multiline input uses Textarea. Dialog and card titles are 20px; page titles are 24px; the chat room title is 16px so opening a side panel does not resize it.
+Interactive controls use the density tokens in `index.css`: `--control-height` is 36px, `--control-sm-height` and `--control-icon-size` are 32px, and `--control-lg-height` is 40px on desktop with a fine pointer. Below 768px and on coarse pointers all four are 44px. Use the shared Button, Input and Select; do not combine `min-height` and padding to approximate their heights. Inputs and selects in the same form must have equal computed heights. Multiline input uses Textarea. Default dialog and card titles are 20px. Default page titles are 24px and the chat room title is 16px so opening a side panel does not resize it.
 
 The spacing scale follows 4px steps. `--space-6` (24px) is the standard page section and card padding on wide screens, reduced on narrow screens. Dividers and surface changes carry hierarchy; elevation is for overlays and raised cards. Radius tokens range from 4px controls to 12px dialogs and full pill badges.
 
 ### Agent workspace primitives
 
-These are opt-in metrics. Use them when assembling workspace screens. Existing chat, login and general page titles keep their current scale.
+Apply `workspace-ui` to the management area of PageShell and to the shared sidebar. The compact scale activates at 768px and above with a fine primary pointer. Use the same scope in design previews. Keep the root font size, chat messages (14px), graph labels (12px), file editor and portalled dialogs independent of it. Mobile inputs below 768px retain 16px text. Dimensions below assume a 16px root.
 
-| Element | Setting | At the default font size |
-| --- | --- | --- |
-| Compact workspace title, section heading | `text-lead`, `text-body font-semibold` | 20/28, 16/24px |
-| Name or field label, supporting metadata | `text-caption leading-normal`, `text-badge leading-normal` | 14/21, 12/18px |
-| Inline gap, panel padding, section gap | `--agent-node-gap`, `--agent-panel-padding`, `--agent-section-gap` | 8px, 16px rising to 20px at 640px, 24px |
-| Two-line member row, run row | `agent-member-row`, `agent-run-row` on `TableRow` | 68px, 56px minimum |
-| Settings field with its label | `agent-setting-row` on the field wrapper | 60px minimum |
-| Node card | `--agent-node-width`, `--agent-node-height` | 158 × 64px |
-| Port and edge hit areas | `--agent-port-hit`, `--agent-edge-hit` | 24px on fine desktop pointers, otherwise 44px for ports. Edges use 28px. |
-| Header, detail panel and conversation thread in the study | `--agent-header-height`, `--agent-detail-width`, `--agent-thread-width` | 60, 320, 378px at 1440px. Honor existing user widths in the product. |
-| Task minimum and default avatar | `--agent-task-height`, `--agent-avatar` | 44px, 32px |
+| Element | Utility or token | Compact desktop | Narrow or touch |
+| --- | --- | --- | --- |
+| Workspace title and selected agent | `text-lead` | 18/24px | 20/28px |
+| Administration page title | `text-heading` | 18/24px | 24px with 1.2 line height |
+| Settings section heading | `text-section font-semibold` | 13/18px | 16/24px |
+| Tabs, menu items, buttons and list labels | `text-caption` | 13/18px | 14/20px |
+| Time and status | `text-badge` | 12/16px | 12/16px |
+| Agent header | `--agent-header-height` | 52px | 60px |
+| Member row minimum | `agent-member-row` on `TableRow` | 56px | 68px |
+| Run row minimum including divider | `agent-run-row` on `TableRow` | 48px | 56px |
+| Settings field minimum | `agent-setting-row` | 48px | 60px |
+| Rail section padding and metadata gap | `--agent-rail-inset-y`, `--agent-metadata-gap` | 10px, 6px | 12px, 8px |
+| Connected agent button minimum | `--agent-connection-height` | 38px | 44px |
+| Port and edge hit areas | `--agent-port-hit`, `--agent-edge-hit` | 24px, 28px | 44px, 28px |
+
+Rows grow for wrapped translations, errors and multiline controls. Keep the inline gap at 8px, section gap at 24px and panel padding at 16px rising to 20px at 640px. The study uses 158 × 64px node cards, 320px details and a 378px conversation thread. Honor existing user widths in the product. Task rows start at 44px with a 32px default avatar.
 
 The map uses `--agent-canvas`, `--agent-grid`, `--agent-link` and `--agent-active-link` derived on the themed root. Keep these opt-in so login, general forms and existing chat controls retain their defaults.
 

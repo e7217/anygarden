@@ -378,11 +378,11 @@ export default function OverviewPanel({
   }
 
   const rowsClass =
-    'grid grid-cols-1 items-center gap-x-2 text-caption @lg:grid-cols-[11rem_minmax(0,1fr)] [&>dt]:pt-3 [&>dt]:font-medium [&>dd]:min-w-0 [&>dd]:border-b [&>dd]:border-[var(--color-border-subtle)] [&>dd]:py-3 @lg:[&>dt]:py-3 @lg:[&>dd]:flex-wrap @lg:[&>dd]:min-h-[var(--agent-setting-row-height)] @lg:[&>dd]:content-center'
+    'grid grid-cols-1 items-center gap-x-2 text-caption @lg:grid-cols-[11rem_minmax(0,1fr)] [&>dt]:pt-3 [&>dt]:font-medium [&>dd]:min-w-0 [&>dd]:border-b [&>dd]:border-[var(--color-border-subtle)] [&>dd]:py-[var(--agent-setting-inset-y)] @lg:[&>dt]:py-[var(--agent-setting-inset-y)] @lg:[&>dd]:flex-wrap @lg:[&>dd]:min-h-[var(--agent-setting-row-height)] @lg:[&>dd]:content-center'
   return (
     <div className="@container" data-testid="overview-panel">
       <div hidden={section === 'permissions'}>
-        <div className="agent-setting-row grid items-center gap-2 border-b border-[var(--color-border-subtle)] py-3 @lg:grid-cols-[11rem_1fr]">
+        <div className="agent-setting-row grid items-center gap-2 border-b border-[var(--color-border-subtle)] py-[var(--agent-setting-inset-y)] @lg:grid-cols-[11rem_1fr]">
           <span className="text-caption font-medium">{t('agentSetup.icon')}</span>
           <button
             type="button"
@@ -403,7 +403,7 @@ export default function OverviewPanel({
             />
           </button>
         </div>
-        <div className="agent-setting-row grid items-center gap-2 border-b border-[var(--color-border-subtle)] py-3 @lg:grid-cols-[11rem_1fr]">
+        <div className="agent-setting-row grid items-center gap-2 border-b border-[var(--color-border-subtle)] py-[var(--agent-setting-inset-y)] @lg:grid-cols-[11rem_1fr]">
           <label className="text-caption font-medium" htmlFor="agent-settings-name">
             {t('agentSetup.name')}
           </label>
@@ -449,7 +449,7 @@ export default function OverviewPanel({
             )}
           </div>
         </div>
-        <div className="agent-setting-row grid items-center gap-2 border-b border-[var(--color-border-subtle)] py-3 @lg:grid-cols-[11rem_1fr]">
+        <div className="agent-setting-row grid items-center gap-2 border-b border-[var(--color-border-subtle)] py-[var(--agent-setting-inset-y)] @lg:grid-cols-[11rem_1fr]">
           <label className="text-caption font-medium" htmlFor="agent-settings-description">
             {t('agentSetup.description')}
           </label>
@@ -520,7 +520,7 @@ export default function OverviewPanel({
           <AvatarPickerPanel agent={agent} updateAgent={updateAgent} onDone={() => setShowPicker(false)} />
         ) : null}
 
-        <h3 className="mt-8 border-b border-[var(--color-border)] pb-3 text-body font-semibold">
+        <h3 className="mt-8 border-b border-[var(--color-border)] pb-3 text-section font-semibold">
           {t('agentSetup.environment')}
         </h3>
         <dl className={rowsClass}>

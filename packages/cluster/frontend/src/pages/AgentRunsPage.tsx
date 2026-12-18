@@ -319,14 +319,14 @@ export default function AgentRunsPage() {
                     <TableRow
                       key={run.request_id}
                       data-state={selected === run.request_id ? 'selected' : undefined}
-                      className="agent-run-row"
+                      className="agent-run-row border-0"
                     >
                       <TableCell className="p-0">
                         <button
                           type="button"
                           aria-pressed={selected === run.request_id}
                           onClick={() => open(run.request_id)}
-                          className="flex min-h-[var(--agent-run-row-height)] w-full items-center gap-3 px-4 text-left focus-visible:outline-offset-[-2px]"
+                          className="flex min-h-[var(--agent-run-row-height)] w-full items-center gap-3 border-b border-[var(--color-border)] px-4 text-left focus-visible:outline-offset-[-2px]"
                         >
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-medium">{run.title || t('runs.untitled')}</span>
