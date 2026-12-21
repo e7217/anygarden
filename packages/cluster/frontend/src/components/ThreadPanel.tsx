@@ -174,7 +174,7 @@ export default function ThreadPanel({
         <RailResizeHandle panelRef={panelRef} controls="thread-panel" />
         {/* Header carries the same brand tint the inline layout uses,
             so both surfaces read as one feature rather than two. */}
-        <div data-testid="thread-panel-header" className="flex h-12 lg:h-[var(--room-header-h,3.5rem)] shrink-0 items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-brand-tint-bg)] px-3">
+        <div data-testid="thread-panel-header" className="flex h-12 lg:h-[var(--room-header-h,3.5rem)] shrink-0 items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-surface-alt)] px-3">
           <div className="flex min-w-0 items-center gap-2">
             <MessagesSquare className="h-4 w-4 shrink-0 text-[var(--color-brand-tint-text)]" />
             <h2 className="text-badge font-semibold uppercase tracking-wider text-[var(--color-brand-tint-text)]">
@@ -229,7 +229,7 @@ export default function ThreadPanel({
             {selectedBranch && (
               <div
                 data-testid="peer-branch-filter"
-                className="flex items-center justify-between gap-1 rounded-[var(--radius-md)] bg-[var(--color-surface-selected)] ps-3 pe-1 py-1"
+                className="flex items-center justify-between gap-1 rounded-[var(--radius-md)] bg-[var(--color-surface-alt)] ps-3 pe-1 py-1"
               >
                 <p className="min-w-0 text-badge font-medium [overflow-wrap:anywhere] text-[var(--color-foreground)]">
                   {branchEntry

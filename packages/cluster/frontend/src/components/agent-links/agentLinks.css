@@ -1,6 +1,15 @@
-.agent-links-root { background: var(--color-surface-alt); }
+.agent-links-root { background: var(--agent-canvas); }
+.agent-map-tools, .agent-links-root .react-flow__controls {
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-md);
+}
+.agent-map-tools { padding: 3px; }
+.agent-links-root .react-flow__controls-button:first-child { border-radius: var(--radius-md) var(--radius-md) 0 0; }
+.agent-links-root .react-flow__controls-button:last-child { border-radius: 0 0 var(--radius-md) var(--radius-md); border-bottom: none; }
 .agent-links-root .react-flow__controls-button {
-  width: 44px; height: 44px; color: var(--color-foreground);
+  width: var(--control-icon-size); height: var(--control-icon-size); color: var(--color-foreground);
   background: var(--color-surface-elevated); border-color: var(--color-border);
 }
 .agent-links-root .react-flow__controls-button:hover { background: var(--color-surface-hover); }
@@ -42,7 +51,7 @@
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
           mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
 }
-.agent-link-node__aurora-glow { filter: blur(3px); opacity: 0.6; }
+.agent-link-node__aurora-glow { filter: blur(2px); opacity: 0.18; }
 .agent-link-node__aurora.is-busy .agent-link-node__aurora-arc {
   background: conic-gradient(from 0deg, transparent 0deg, transparent 30deg, var(--color-aurora-1) 190deg,
     var(--color-aurora-2) 290deg, var(--color-aurora-3) 340deg, var(--color-aurora-head) 360deg);
@@ -80,7 +89,7 @@
 .agent-link-card {
   min-width: 11rem; max-width: 16rem; display: grid; gap: 0.125rem; padding: 0.5rem 0.75rem;
   border-radius: var(--radius-md); border: 1px solid var(--color-border);
-  background: var(--color-surface-elevated); color: var(--color-foreground); box-shadow: var(--shadow-deep);
+  background: var(--color-surface-elevated); color: var(--color-foreground); box-shadow: var(--shadow-card);
   font-size: var(--ui-caption-size); line-height: var(--ui-caption-line);
 }
 .agent-link-card__name { font-weight: 600; overflow-wrap: anywhere; }

@@ -83,7 +83,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         </DialogContent>
       </Dialog>
       {notices.length > 0 && (
-        <div className="pointer-events-none fixed inset-x-4 bottom-4 z-[70] flex flex-col items-end gap-2 sm:inset-x-auto sm:right-4 sm:w-96">
+        <div className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[70] flex flex-col items-end gap-2 sm:inset-x-auto sm:right-4 sm:w-96">
           {notices.map((notice) => (
             <div
               key={notice.id}
@@ -92,7 +92,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
                 notice.tone === 'error' ? 'border-[var(--color-danger)]' : 'border-[var(--color-border)]'
               }`}
             >
-              <span className="min-w-0 flex-1">{notice.message}</span>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{notice.message}</span>
               <button
                 type="button"
                 className="flex min-h-[var(--control-icon-size)] min-w-[var(--control-icon-size)] items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-foreground-muted)] hover:bg-[var(--color-surface-hover)]"

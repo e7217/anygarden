@@ -205,6 +205,7 @@
 /* Explicit heights keep text + padding from growing a small control. */
 @media (min-width: 768px) and (pointer: fine) {
   :root {
+    --agent-header-height: 3.25rem;
     --agent-port-hit: var(--space-6);
     --control-height: 2.25rem;
     --control-sm-height: 2rem;
@@ -223,7 +224,6 @@
     --ui-heading-line: var(--ui-lead-line);
     --ui-section-size: var(--ui-caption-size);
     --ui-section-line: var(--ui-caption-line);
-    --agent-header-height: 3.25rem;
     --agent-member-row-height: 3.25rem;
     --workspace-row-height: 2.75rem;
     --agent-run-row-height: 3rem;
@@ -806,6 +806,25 @@ code, pre, kbd, samp {
 /* Compact filters share their toolbar surface. Keep an explicit edge on
    standalone inputs, invalid fields and keyboard focus in both themes. */
 @layer components {
+  .admin-page {
+    width: 100%;
+    max-width: 56rem;
+    margin-inline: auto;
+    padding: var(--layout-panel-padding) var(--layout-panel-padding) 5rem;
+    overflow-wrap: anywhere;
+  }
+  .admin-empty {
+    padding: var(--space-8) var(--layout-panel-padding);
+    background: var(--color-surface-alt);
+    border-radius: var(--radius-md);
+    text-align: center;
+  }
+  .workspace-filters {
+    display: flex;
+    align-items: center;
+    gap: var(--filter-gap);
+    padding: var(--space-3) var(--layout-panel-padding);
+  }
   .ui-control {
     transition: border-color var(--feedback-duration), background-color var(--feedback-duration);
   }
@@ -832,6 +851,7 @@ code, pre, kbd, samp {
   letter-spacing: normal;
   text-transform: none;
 }
+.workspace-table .agent-member-row { --workspace-row-height: var(--agent-member-row-height); }
 .workspace-table td {
   height: var(--workspace-row-height);
   padding-block: 0;

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef, type CSSProperties, type ReactNode } from 'react'
+import BrandMark from '@/components/BrandMark'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useSystemVersion, useUpdateStatus } from '@/hooks/useSystemVersion'
@@ -39,7 +40,7 @@ import SidebarPreferencesMenu from '@/components/SidebarPreferencesMenu'
 import { useFeedback } from '@/components/feedback/FeedbackProvider'
 import {
   Hash, Plus, ChevronDown, ChevronRight, LogOut, MessageSquare, X,
-  Pin, PinOff, GripVertical, PanelLeftClose, Link2, Inbox, Workflow,
+  Folder, FolderOpen, Pin, PinOff, GripVertical, PanelLeftClose, Link2, Inbox, Workflow,
 } from 'lucide-react'
 import {
   DndContext, closestCenter, KeyboardSensor, PointerSensor,
@@ -539,13 +540,14 @@ export default function Sidebar({
       {desktop && !collapsed && <SidebarResizeHandle panelRef={panelRef} />}
       {/* Wordmark first; the desktop collapse toggle and the mobile close
           button share the trailing slot (#827). */}
-      <div className="flex h-14 shrink-0 items-center gap-2 px-3">
+      <div className="flex h-[var(--agent-header-height)] shrink-0 items-center gap-2 px-3">
         <button
           type="button"
           onClick={() => go('/')}
           aria-label={t('chat.goHome')}
-          className="flex min-h-[var(--control-sm-height)] min-w-0 flex-1 items-center rounded-[var(--radius-sm)] px-1 text-left text-body font-semibold tracking-tight text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)]"
+          className="flex min-h-[var(--control-sm-height)] min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-sm)] px-1 text-left text-body font-semibold tracking-tight text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)]"
         >
+          <BrandMark />
           <span className="truncate">Anygarden</span>
         </button>
         <button
@@ -580,7 +582,7 @@ export default function Sidebar({
           { path: '/inbox', active: location.pathname === '/inbox', icon: Inbox, label: t('inbox.title'), testId: 'sidebar-inbox' },
         ].map(({path, active, icon: Icon, label, testId}) => (
           <button key={path} type="button" onClick={() => go(path)} aria-current={active ? 'page' : undefined} data-testid={testId}
-            className={`flex min-h-[var(--control-height)] w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 text-caption font-medium ${active ? 'bg-[var(--color-surface-selected)] text-[var(--color-brand-text)]' : 'text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)]'}`}>
+            className={`flex min-h-[var(--control-height)] w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 text-caption font-medium aria-[current=page]:font-semibold ${active ? 'bg-[var(--color-surface-selected)] text-[var(--color-brand-text)]' : 'text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)]'}`}>
             <Icon aria-hidden className="size-4 shrink-0" />{label}
             {path === '/inbox' && !!inboxCount && (
               <span className="ml-auto rounded-[var(--radius-xs)] bg-[var(--color-surface)] px-1.5 text-badge font-semibold tabular-nums" title={t('inbox.mine')}>
@@ -617,7 +619,7 @@ export default function Sidebar({
               aria-expanded={!projectsCollapsed}
               aria-controls="sidebar-projects-list"
               data-testid="sidebar-projects-toggle"
-              className="flex min-h-[var(--control-sm-height)] min-w-0 flex-1 items-center gap-1 px-2 text-badge font-semibold uppercase text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)] transition-colors"
+              className="flex min-h-[var(--control-sm-height)] min-w-0 flex-1 items-center gap-1 px-2 text-badge font-semibold text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)] transition-colors"
             >
               <span className="min-w-0 truncate">{t('chat.projects')}</span>
               {projectsCollapsed
@@ -644,7 +646,7 @@ export default function Sidebar({
                   trigger reorder logic. */}
               {pinnedRooms.length > 0 && (
                 <div className="mb-2">
-                  <div className="flex items-center gap-1 px-2 py-1 text-badge font-semibold uppercase text-[var(--color-foreground-muted)]">
+                  <div className="flex items-center gap-1 px-2 py-1 text-badge font-semibold text-[var(--color-foreground-muted)]">
                     <Pin className="h-3 w-3" />
                     {t('chat.pinned')}
                   </div>
@@ -736,6 +738,9 @@ export default function Sidebar({
                               data-testid={`sidebar-project-${project.id}`}
                               className="text-caption font-medium flex min-h-[var(--control-sm-height)] flex-1 min-w-0 items-center px-2 text-left text-[var(--color-foreground)]"
                             >
+                              {expandedProjects.has(project.id)
+                                ? <FolderOpen aria-hidden className="mr-2 size-4 shrink-0 text-[var(--color-brand-text)]" />
+                                : <Folder aria-hidden className="mr-2 size-4 shrink-0 text-[var(--color-foreground-muted)]" />}
                               <span className="truncate">{project.name}</span>
                             </button>
                             {/* Move actions are there whenever there is something to
@@ -845,7 +850,7 @@ export default function Sidebar({
                   onClick={toggleAgents}
                   aria-expanded={!agentsCollapsed}
                   aria-controls="sidebar-agents-list"
-                  className="flex min-h-[var(--control-sm-height)] min-w-0 flex-1 items-center gap-1 px-2 text-badge font-semibold uppercase text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)] transition-colors"
+                  className="flex min-h-[var(--control-sm-height)] min-w-0 flex-1 items-center gap-1 px-2 text-badge font-semibold text-[var(--color-foreground-muted)] hover:text-[var(--color-foreground)] transition-colors"
                 >
                   <span className="min-w-0 truncate">{t('agentLinks.chats')}</span>
                   {agentsCollapsed

@@ -768,7 +768,7 @@ export default function MessageInput({
           onBlur={e => {
             if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setComposerFocused(false)
           }}
-          className="group/composer relative flex w-full flex-wrap items-end gap-1 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 transition-colors focus-within:border-[var(--color-brand-focus)] focus-within:ring-2 focus-within:ring-[var(--color-brand-focus)]/35">
+          className="group/composer relative flex w-full flex-wrap items-end gap-1 rounded-[var(--radius-lg)] border border-[var(--control-edge)] bg-[var(--color-surface)] p-1.5 shadow-card transition-colors focus-within:border-[var(--color-brand-focus)] focus-within:ring-2 focus-within:ring-[var(--color-brand-focus)]/35">
           {mention && filtered.length > 0 && (
             <MentionPopover
               options={filtered}

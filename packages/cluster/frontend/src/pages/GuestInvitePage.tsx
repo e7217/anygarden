@@ -1,3 +1,4 @@
+import BrandMark from '@/components/BrandMark'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -78,7 +79,7 @@ export default function GuestInvitePage() {
       </div>
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle as="h1">{t('guest.joinTitle')}</CardTitle>
+          <CardTitle as="h1" className="flex items-center gap-2"><BrandMark />{t('guest.joinTitle')}</CardTitle>
           <CardDescription>{t('guest.joinDescription')}</CardDescription>
         </CardHeader>
         <CardContent>
@@ -87,8 +88,8 @@ export default function GuestInvitePage() {
               {t('guest.priorSession')}
             </div>
           )}
-          <form onSubmit={handleAccept} className="space-y-4">
-            <div className="space-y-2">
+          <form onSubmit={handleAccept} className="form-stack">
+            <div className="form-field">
               <Label htmlFor="guest-display-name">{t('guest.displayName')}</Label>
               <Input
                 id="guest-display-name"

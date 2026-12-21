@@ -137,7 +137,7 @@ export function AgentMembers({
   const hasFilter = !!(filters.query || filters.engine || filters.status)
   return (
     <section className="@container flex min-h-0 min-w-0 flex-1 flex-col" aria-label={t('agentLinks.members')}>
-      <div className="flex flex-wrap items-center gap-2 p-4 @xl:p-5">
+      <div className="workspace-filters flex-wrap">
         <div className="relative w-full @2xl:min-w-48 @2xl:max-w-md @2xl:flex-1">
           <Search
             size={16}
@@ -202,8 +202,8 @@ export function AgentMembers({
           </Button>
         </div>
       )}
-      <div ref={scroll} data-testid="members-scroll" className="min-h-0 flex-1 overflow-y-auto px-3 pb-5 @xl:px-5">
-        <Table aria-label={t('agentLinks.members')} className="table-fixed">
+      <div ref={scroll} data-testid="members-scroll" className="min-h-0 flex-1 overflow-y-auto pb-20">
+        <Table aria-label={t('agentLinks.members')} containerClassName="overflow-visible" className="workspace-table table-fixed">
           <TableHeader className="bg-[var(--color-surface-alt)]">
             <TableRow>
               <TableHead className="text-badge normal-case tracking-normal">
@@ -220,7 +220,7 @@ export function AgentMembers({
               <TableHead className="w-28 text-badge normal-case tracking-normal">
                 {t('agentLinks.status')}
               </TableHead>
-              <TableHead className="w-12">
+              <TableHead className="w-16">
                 <span className="sr-only">{t('agentLinks.details')}</span>
               </TableHead>
             </TableRow>

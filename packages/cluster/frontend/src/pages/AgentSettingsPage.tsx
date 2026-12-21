@@ -365,14 +365,14 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
         </Select>
         <div className="hidden space-y-0.5 lg:block">
           {items.map(([id, key, Icon]) => (
-            <div key={id} className={id === 'manage' ? 'mt-4 border-t border-[var(--color-border)] pt-3' : ''}>
+            <div key={id} className={id === 'manage' ? 'mt-4' : ''}>
               <Button
                 size="sm"
                 variant="ghost"
                 aria-current={id === active ? 'page' : undefined}
                 onClick={() => show(id)}
                 data-testid={`agent-settings-tab-${id}`}
-                className="h-auto min-h-[var(--control-height)] w-full justify-start gap-3 whitespace-normal px-3 text-left aria-[current=page]:bg-[var(--color-brand-tint-bg)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--color-brand-tint-text)]"
+                className="h-auto min-h-[var(--control-height)] w-full justify-start gap-2 whitespace-normal px-3 text-left aria-[current=page]:bg-[var(--color-brand-tint-bg)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--color-brand-tint-text)]"
               >
                 <Icon />
                 {t(key)}

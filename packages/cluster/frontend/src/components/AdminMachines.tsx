@@ -311,9 +311,9 @@ export default function AdminMachines() {
     <div className="flex min-h-full min-w-0 flex-col lg:h-full lg:flex-row">
       {/* ── Left: Machine Card List ── */}
       <div className="w-full min-w-0 shrink-0 border-b border-[var(--color-border)] bg-[var(--color-background)] lg:w-64 lg:overflow-y-auto lg:border-r lg:border-b-0">
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border)] px-4 py-3 lg:flex-col lg:items-stretch">
+        <div className="flex items-center justify-between gap-2 px-4 pt-3">
           <h1 className="text-heading min-w-0 text-[var(--color-foreground)]">{t('admin.machines.title')}</h1>
-          <Button size="sm" className="gap-2 lg:w-full" onClick={() => { setRegisterError(null); setRegisterOpen(true) }} aria-label={t('admin.machines.registerMachine')}>
+          <Button size="sm" className="gap-1" onClick={() => { setRegisterError(null); setRegisterOpen(true) }} aria-label={t('admin.machines.registerMachine')}>
             <Plus className="h-4 w-4" />
             <span>{t('admin.machines.registerMachine')}</span>
           </Button>
@@ -419,7 +419,7 @@ export default function AdminMachines() {
         {isServerView ? (
           <ServerVersionPanel status={serverStatus} nodeUpdate={nodeUpdate} />
         ) : isUnplacedView ? (
-          <div className="max-w-2xl space-y-6">
+          <div className="max-w-2xl space-y-5 pb-20">
             <div>
               <h2 className="text-lead text-[var(--color-foreground)]">{t('admin.machines.unplacedTitle')}</h2>
               <p className="text-caption text-[var(--color-foreground-muted)]">
@@ -513,7 +513,7 @@ export default function AdminMachines() {
             <p className="text-caption text-[var(--color-foreground-muted)]">{t('admin.machines.select')}</p>
           </div>
         ) : (
-          <div className="max-w-2xl space-y-6">
+          <div className="max-w-2xl space-y-5 pb-20">
             {/* Header */}
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1">

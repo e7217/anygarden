@@ -86,7 +86,7 @@ function Detail({ run, agent, filters }: { run: RunDetail; agent?: string; filte
   const { t, formatDate } = useLocale()
   return (
     <div
-      className="space-y-[var(--agent-section-gap)] pb-16 text-caption [overflow-wrap:anywhere]"
+      className="space-y-[var(--agent-section-gap)] text-caption [overflow-wrap:anywhere]"
       data-testid="run-detail"
     >
       <div className="space-y-2">
@@ -242,33 +242,35 @@ export default function AgentRunsPage() {
           className="flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--color-surface)]"
         >
           <form
-            className="flex flex-wrap items-center gap-2 border-b border-[var(--color-border)] p-3"
+            className="workspace-filters flex-wrap border-b"
             onSubmit={(event) => {
               event.preventDefault()
               apply({ q: draft.trim() })
             }}
           >
-            <div className="relative min-w-0 flex-1 basis-44">
+            <div className="relative min-w-0 flex-1 basis-44 max-w-md">
               <Input
+                density="compact"
                 type="search"
                 maxLength={200}
                 placeholder={t('runs.search')}
                 aria-label={t('runs.search')}
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
-                className="pr-11"
+                className="pl-10"
               />
               <Button
                 type="submit"
                 variant="ghost"
                 size="icon"
-                className="absolute right-0 top-0"
+                className="absolute left-0 top-0"
                 aria-label={t('runs.submit')}
               >
                 <Search />
               </Button>
             </div>
             <Select
+              density="compact"
               className="w-auto max-w-full"
               aria-label={t('agentLinks.status')}
               value={status}
@@ -326,7 +328,7 @@ export default function AgentRunsPage() {
                           type="button"
                           aria-pressed={selected === run.request_id}
                           onClick={() => open(run.request_id)}
-                          className="flex min-h-[var(--agent-run-row-height)] w-full items-center gap-3 border-b border-[var(--color-border)] px-4 text-left focus-visible:outline-offset-[-2px]"
+                          className="flex min-h-[var(--agent-run-row-height)] w-full items-center gap-3 border-b border-[var(--color-border-subtle)] px-[var(--layout-panel-padding)] text-left focus-visible:outline-offset-[-2px]"
                         >
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-medium">{run.title || t('runs.untitled')}</span>

@@ -84,8 +84,10 @@ const LinkAgentNode = memo(function LinkAgentNode({ id, data, selected }: NodePr
       onClick={event => { event.stopPropagation(); data.onOpenSettings!(id) }}><Settings aria-hidden="true" /></button>}
     <NodeToolbar isVisible={hovered || selected} position={Position.Top} offset={10}>
       <div className="agent-link-card nodrag nopan" data-selected={selected || undefined} data-testid={`agent-link-card-${id}`}>
-        <span className="agent-link-card__name">{data.name}</span>
-        {data.engine && <span className="agent-link-card__meta">{data.engine}</span>}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <span className="agent-link-card__name">{data.name}</span>
+          {data.engine && <span className="agent-link-card__meta">{data.engine}</span>}
+        </div>
         <ActivityLines data={data} />
       </div>
     </NodeToolbar>
@@ -354,7 +356,7 @@ function CanvasInner({ radial, toggleLayout, restoreFocus, agents, links, userId
       onPaneClick={() => select(null)} deleteKeyCode={null} connectionRadius={32}
       connectionLineStyle={{ stroke: 'var(--color-brand-text)', strokeWidth: 1.5 }}
       minZoom={0.3} maxZoom={2} proOptions={{ hideAttribution: true }}>
-      <Background color="var(--color-border-strong)" gap={20} size={1.25} />
+      <Background color="var(--agent-grid)" gap={24} size={1.5} />
       {frame && <ViewportPortal>
         <div className="agent-links-unlinked nopan" data-testid="agent-links-unlinked" aria-hidden="true"
           onPointerDown={groupStart} onPointerMove={groupMove} onPointerUp={groupEnd} onPointerCancel={groupEnd}
@@ -367,19 +369,19 @@ function CanvasInner({ radial, toggleLayout, restoreFocus, agents, links, userId
     {/* Only the two groups take the pointer, so the strip between them still pans the map. */}
     <div ref={toolbarRef} className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap items-start justify-between gap-2">
       <div className="pointer-events-auto">{summary}</div>
-      <div className="pointer-events-auto ml-auto flex flex-wrap justify-end gap-2">
+      <div className="agent-map-tools pointer-events-auto ml-auto flex flex-wrap justify-end gap-1">
         {leadingActions}
-        <Button variant="outline" size="sm" autoFocus={restoreFocus} aria-pressed={radial} aria-label={t('agentLinks.radial')}
-          className="max-sm:w-[var(--control-icon-size)] max-sm:px-0 aria-pressed:border-[var(--color-brand)] aria-pressed:bg-[var(--color-brand-tint-bg)] aria-pressed:text-[var(--color-brand-tint-text)]"
+        <Button variant="ghost" size="sm" autoFocus={restoreFocus} aria-pressed={radial} aria-label={t('agentLinks.radial')}
+          className="max-sm:w-[var(--control-icon-size)] max-sm:px-0 aria-pressed:bg-[var(--color-brand-tint-bg)] aria-pressed:text-[var(--color-brand-tint-text)]"
           onClick={toggleLayout} title={t(radial ? 'agentLinks.layeredHint' : 'agentLinks.radialHint')}>
           <Orbit /><span className="hidden sm:inline">{t('agentLinks.radial')}</span>
         </Button>
-        <Button variant="outline" size="sm" onClick={rearrange} aria-label={t('agentLinks.rearrange')}
+        <Button variant="ghost" size="sm" onClick={rearrange} aria-label={t('agentLinks.rearrange')}
           className="max-sm:w-[var(--control-icon-size)] max-sm:px-0"
           title={t(radial ? 'agentLinks.radialHint' : 'agentLinks.rearrangeHint')}>
           <LayoutGrid /><span className="hidden sm:inline">{t('agentLinks.rearrange')}</span>
         </Button>
-        <Button variant="outline" size="icon" onClick={() => void rf.fitView({ ...fitOptions(), duration: viewportDuration() })} aria-label={t('agentLinks.fitView')} title={t('agentLinks.fitView')}><Maximize2 /></Button>
+        <Button variant="ghost" size="icon" onClick={() => void rf.fitView({ ...fitOptions(), duration: viewportDuration() })} aria-label={t('agentLinks.fitView')} title={t('agentLinks.fitView')}><Maximize2 /></Button>
         {actions}
       </div>
     </div>

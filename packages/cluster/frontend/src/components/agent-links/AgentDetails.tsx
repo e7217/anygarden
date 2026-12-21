@@ -137,8 +137,8 @@ export default function AgentDetails({
   }
 
   return (
-    <div data-testid="agent-reach-details" className="divide-y text-caption [overflow-wrap:anywhere] [&>section]:py-[var(--agent-rail-inset-y)]">
-      <div className="pb-4">
+    <div data-testid="agent-reach-details" className="text-caption [overflow-wrap:anywhere] [&>section]:py-[var(--agent-rail-inset-y)]">
+      <div className="mb-1 border-b pb-4">
         <div className="flex items-center gap-3">
           <Avatar member={member} large />
           <div className="min-w-0">
@@ -146,7 +146,7 @@ export default function AgentDetails({
             <MemberStatus state={activity.state} />
           </div>
         </div>
-        {agent.description && <p className="mt-3 text-[var(--color-foreground-muted)]">{agent.description}</p>}
+        {agent.description && <p className="mt-2 text-[var(--color-foreground-muted)]">{agent.description}</p>}
         <AgentConversationsPanel
           agentId={agent.id}
           user={user}

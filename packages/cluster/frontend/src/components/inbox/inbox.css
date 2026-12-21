@@ -28,13 +28,22 @@
   min-width: 0;
 }
 .inbox-details { width: 22.5rem; }
-.inbox-tools, .inbox-footer {
+.inbox-footer {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   padding-inline: var(--layout-panel-padding);
 }
-.inbox-tools { padding-block: var(--space-3); }
+/* Keep the launcher off the final row, including its time and status.
+   When details are open their own scroll region has bottom clearance. */
+body:has(.inbox-body):not(:has(.inbox-details)) [data-testid="master-chat"] {
+  bottom: max(var(--space-1), env(safe-area-inset-bottom));
+  right: var(--layout-panel-padding);
+}
+body:has(.master-chat-launcher) .inbox-body:not(:has(.inbox-details)) .inbox-footer {
+  min-height: calc(3.25rem + max(var(--space-1), env(safe-area-inset-bottom)));
+  padding-right: calc(var(--layout-panel-padding) + 3.75rem);
+}
 .inbox-footer { border-top: 1px solid var(--color-border); min-height: var(--control-sm-height); }
 .inbox-search { flex: 1; min-width: 0; max-width: 21.5rem; }
 .inbox-tools select { width: auto; max-width: 11rem; text-overflow: ellipsis; }
@@ -56,7 +65,7 @@
   align-items: center;
   gap: var(--space-2);
 }
-.inbox-kind { color: var(--color-foreground); }
+.inbox-kind, .inbox-table :is(td.project, td.room, td.time) { color: var(--color-foreground-muted); }
 .inbox-icon {
   flex: none;
   width: 1.5625rem;
@@ -80,8 +89,7 @@
 }
 .inbox-details > div { padding-inline: var(--layout-panel-padding); }
 .inbox-approval dl > div + div {
-  border-top: 1px solid var(--color-border);
-  padding-top: var(--space-3);
+  padding-top: var(--space-1);
 }
 .inbox-details section { min-width: 0; }
 .inbox-approval dd { margin-top: 4px; }

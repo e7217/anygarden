@@ -159,7 +159,7 @@ function Inbox({ userId }: { userId: string | null }) {
         }}
       >
         <div className="inbox-list">
-          <div className="inbox-tools">
+          <div className="inbox-tools workspace-filters">
             <div className="inbox-search relative">
               <Search
                 size={16}

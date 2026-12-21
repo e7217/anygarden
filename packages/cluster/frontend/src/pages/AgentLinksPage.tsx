@@ -354,7 +354,7 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
                     >
                       {panel.collapsed ? <PanelRightOpen /> : <PanelRightClose />}
                     </Button>}
-                    <Button variant="outline" size="icon" onClick={() => void refresh()} disabled={loading} aria-label={t('common.refresh')} title={t('common.refresh')}>
+                    <Button variant="ghost" size="icon" onClick={() => void refresh()} disabled={loading} aria-label={t('common.refresh')} title={t('common.refresh')}>
                       <RefreshCcw className={loading ? 'motion-safe:animate-spin' : undefined} />
                     </Button>
                   </>
