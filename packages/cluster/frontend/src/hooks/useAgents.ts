@@ -527,8 +527,9 @@ export function useAgents() {
   // dropdown entirely instead of displaying an empty one.
   const fetchEngineCatalog = useCallback(async (engineName: string): Promise<EngineCatalog | null> => {
     const resp = await apiFetch(`/api/v1/agents/engines/${encodeURIComponent(engineName)}/models`);
-    if (resp.ok) return await resp.json();
-    return null;
+    if (!resp.ok) return null;
+    const catalog = await resp.json();
+    return Array.isArray(catalog?.models) ? catalog : null;
   }, []);
 
   useEffect(() => { void fetchAgents().catch(() => {}); void fetchAvailableEngines().catch(() => {}); }, [fetchAgents, fetchAvailableEngines]);

@@ -714,8 +714,8 @@ code, pre, kbd, samp {
 }
 
 .launcher-dock .master-chat-launcher {
-  width: var(--target-touch);
-  height: var(--target-touch);
+  width: var(--control-height);
+  height: var(--control-height);
   background: var(--color-brand-tint-bg);
   color: var(--color-brand-text);
   box-shadow: none;

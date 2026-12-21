@@ -21,6 +21,8 @@ interface Props {
 export default function MasterDesignation({ agent, updateAgent }: Props) {
   const { t } = useLocale()
   const [master, setMaster] = useState<MasterAgent | null | undefined>(undefined)
+  const [reload, setReload] = useState(0)
+  const [unavailable, setUnavailable] = useState(false)
   const [recommended, setRecommended] = useState(true)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -28,14 +30,13 @@ export default function MasterDesignation({ agent, updateAgent }: Props) {
 
   useEffect(() => {
     const controller = new AbortController()
-    const load = () => {
-      fetchMasterChat(controller.signal)
-        .then((info) => {
-          if (!controller.signal.aborted) setMaster(info ? info.agent : null)
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setMaster(null)
-        })
+    let revision = 0
+    const load = async () => {
+      const current = ++revision
+      const info = await fetchMasterChat(controller.signal).catch(() => null)
+      if (controller.signal.aborted || current !== revision) return
+      setUnavailable(!info?.can_designate)
+      if (info?.can_designate) setMaster(info.agent)
     }
     load()
     window.addEventListener(MASTER_CHAT_CHANGED_EVENT, load)
@@ -43,7 +44,19 @@ export default function MasterDesignation({ agent, updateAgent }: Props) {
       controller.abort()
       window.removeEventListener(MASTER_CHAT_CHANGED_EVENT, load)
     }
-  }, [])
+  }, [reload])
+
+  if (unavailable) return (
+    <>
+      <dt>{t('admin.overview.state')}</dt>
+      <dd>
+        <p role="alert">{t('masterChat.designation.unavailable')}</p>
+        <Button size="sm" variant="link" className="px-0" onClick={() => setReload(value => value + 1)}>
+          {t('common.retry')}
+        </Button>
+      </dd>
+    </>
+  )
 
   const isMaster = master?.id === agent.id
   const needsTools = !(agent.workspace_tools ?? false) || agent.permission_level !== 'trusted'

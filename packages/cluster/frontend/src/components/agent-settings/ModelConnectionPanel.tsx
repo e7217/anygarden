@@ -165,7 +165,14 @@ export default function ModelConnectionPanel({ agent, updateAgent, fetchEngineCa
   }
 
   if (loadStatus === 'loading') return <p role="status">{t('admin.modelConnection.loading')}</p>
-  if (loadStatus === 'error' || !connection) return <p role="alert">{t('admin.modelConnection.loadFailed')}</p>
+  if (loadStatus === 'error' || !connection) return (
+    <div role="alert" className="flex flex-wrap items-center gap-2 text-caption">
+      {t('admin.modelConnection.loadFailed')}
+      <Button variant="outline" size="sm" onClick={() => void refresh().catch(() => {})}>
+        {t('common.retry')}
+      </Button>
+    </div>
+  )
 
   async function switchToCodexLogin() {
     setBusy(true); setError(''); setNotice('')

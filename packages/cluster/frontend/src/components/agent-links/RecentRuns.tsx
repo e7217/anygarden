@@ -71,7 +71,7 @@ export function RecentRuns({ agentId, runs }: { agentId?: string; runs: RecentRu
     <section
       aria-label={t('runs.recent')}
       data-testid="recent-runs"
-      className="flex h-[var(--agent-run-row-height)] shrink-0 items-center gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface)] pl-3 pr-20 text-caption"
+      className="flex h-[var(--agent-run-row-height)] shrink-0 items-center gap-2 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-caption"
     >
       <Link
         className="inline-flex min-h-[var(--target-touch)] shrink-0 items-center gap-1.5 font-medium text-[var(--color-brand-text)]"

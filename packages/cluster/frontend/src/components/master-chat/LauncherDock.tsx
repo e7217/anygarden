@@ -23,10 +23,10 @@ function subscribe(listener: () => void) {
   return () => media.removeEventListener('change', listener)
 }
 
-export function MobileLauncherDock() {
+export function HeaderLauncherDock({ always = false }: { always?: boolean }) {
   const register = useContext(RegisterDock)
   const mobile = useSyncExternalStore(subscribe, () => window.matchMedia?.(mobileQuery).matches ?? false, () => false)
-  return mobile ? <div ref={register} className="launcher-dock ml-auto shrink-0 empty:hidden" /> : null
+  return always || mobile ? <div ref={register} className="launcher-dock ml-auto shrink-0 empty:hidden" /> : null
 }
 
 export function useLauncherDock() {

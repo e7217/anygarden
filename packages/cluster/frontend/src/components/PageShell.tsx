@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { useAgents } from '@/hooks/useAgents'
-import { MobileLauncherDock } from './master-chat/LauncherDock'
+import { HeaderLauncherDock } from './master-chat/LauncherDock'
 import Sidebar from '@/components/Sidebar'
 import SidebarExpandButton from '@/components/SidebarExpandButton'
 import { Button } from '@/components/ui/button'
@@ -40,6 +40,8 @@ interface PageShellProps {
   navigation?: ReactNode
   stackNavigation?: boolean
   compactTitle?: boolean
+  /** Keep the launcher away from interactive lists and resizable agent details. */
+  dockLauncher?: boolean
 }
 
 export default function PageShell({
@@ -51,6 +53,7 @@ export default function PageShell({
   navigation,
   stackNavigation,
   compactTitle,
+  dockLauncher,
 }: PageShellProps) {
   const { t } = useLocale()
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -93,7 +96,7 @@ export default function PageShell({
           ) : (
             <span className="min-w-0 truncate text-caption font-semibold tracking-tight">{title}</span>
           )}
-          <MobileLauncherDock />
+          <HeaderLauncherDock always={dockLauncher} />
         </div>
         {scroll ? <div className="flex-1 overflow-auto">{children}</div> : children}
       </main>

@@ -201,6 +201,7 @@ export default function AgentRunsPage() {
 
   return (
     <PageShell
+      dockLauncher
       scroll={false}
       title={t('agentLinks.title')}
       navigation={

@@ -51,6 +51,7 @@ function Preview() {
   const [id, pick] = useState(1)
   const [run, track] = useState(1)
   const [detail, reveal] = useState(innerWidth >= 1100 && !location.hash.includes('settings'))
+  const [settingsPage, setSettingsPage] = useState(0)
   const [origin, remember] = useState('members')
   const [members, filterMembers] = useState({ q: '', state: '' })
   const [history, filterRuns] = useState({ q: '', state: '' })
@@ -198,7 +199,8 @@ function Preview() {
       close={() => reveal(false)}
       openRun={openRun}
       chat={() => (location.hash = id === 1 ? 'chat' : 'chat-' + id)}
-      settings={() => {
+      settings={page => {
+        setSettingsPage(page)
         remember(screen)
         location.hash = 'settings'
       }}
@@ -255,6 +257,7 @@ function Preview() {
               </header>
               {settings ? (
                 <Settings
+                  initialPage={settingsPage}
                   key={id}
                   id={id}
                   draft={drafts[id]}

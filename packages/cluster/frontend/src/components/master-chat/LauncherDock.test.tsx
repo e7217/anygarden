@@ -2,7 +2,7 @@
 import { createPortal } from 'react-dom'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { LauncherDockProvider, MobileLauncherDock, useLauncherDock } from './LauncherDock'
+import { LauncherDockProvider, HeaderLauncherDock, useLauncherDock } from './LauncherDock'
 
 function TestLauncher() {
   const dock = useLauncherDock()
@@ -13,7 +13,7 @@ function TestLauncher() {
 function Frame({ page }: { page: boolean }) {
   return (
     <LauncherDockProvider>
-      {page && <header><MobileLauncherDock /></header>}
+      {page && <header><HeaderLauncherDock /></header>}
       <TestLauncher />
     </LauncherDockProvider>
   )

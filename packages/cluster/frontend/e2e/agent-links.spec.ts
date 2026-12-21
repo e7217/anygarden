@@ -1207,6 +1207,31 @@ test('radial view preserves the original centres and zoom and fits a dense hub',
   await expect(viewport).toHaveAttribute('style', /translate\(24px, 48px\) scale\(1\)/)
 })
 
+test('settings opens the selected agent on the map and mobile shortcuts preserve its sheet', async ({ page }) => {
+  await stubWebSocket(page)
+  await stubApi(page, [])
+  const directory = agents.map(agent => ({ ...agent, permission_level: 'standard', restart_policy: 'never' }))
+  await page.route('**/api/v1/agents', route => fulfillJson(route, 200, directory))
+  await page.route('**/api/v1/master-chat', route => fulfillJson(route, 200, { agent: null, room_id: null, can_designate: true }))
+  await signIn(page)
+  await page.goto('/agents/a-dev/settings')
+  await page.getByRole('link', { name: 'Manage links on map' }).click()
+  await expect(page).toHaveURL(/agents\/links$/)
+  const rail = page.getByTestId('agent-reach-details')
+  await expect(rail.getByRole('heading', { level: 2 })).toHaveText('Developer')
+  for (const width of [768, 375]) {
+    await page.setViewportSize({ width, height: 812 })
+    const launcher = page.getByTestId('master-chat-launcher')
+    await expect(page.locator('.launcher-dock button')).toHaveCount(1)
+    await expect.poll(async () => (await launcher.boundingBox())!.y).toBeLessThan(60)
+    await rail.getByRole('button', { name: /Permission/ }).click()
+    await expect(page.getByTestId('agent-settings-dialog').locator('nav select')).toHaveValue('permissions')
+    await expect(page.getByTestId('overview-permission-select')).toHaveValue('standard')
+    await page.getByTestId('settings-return').click()
+    await expect(rail).toBeVisible()
+  }
+})
+
 test('agent instructions stay scoped to the agent across navigation, then save explicitly', async ({ page }) => {
   await stubWebSocket(page)
   await stubApi(page, [])

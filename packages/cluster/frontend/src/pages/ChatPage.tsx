@@ -45,7 +45,7 @@ import { deleteRoom, deleteRoomFailure } from '@/lib/roomDelete'
 import { leaveRoom } from '@/lib/roomMembership'
 import { Menu, Plus } from 'lucide-react'
 import BrandMark from '@/components/BrandMark'
-import { MobileLauncherDock } from '@/components/master-chat/LauncherDock'
+import { HeaderLauncherDock } from '@/components/master-chat/LauncherDock'
 import type { MentionOption } from '@/components/MentionPopover'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { useFeedback } from '@/components/feedback/FeedbackProvider'
@@ -915,7 +915,7 @@ function LocalChatPage() {
                 <Menu className="h-5 w-5" />
               </Button>
               <span className="text-body font-semibold tracking-tight">Anygarden</span>
-              <MobileLauncherDock />
+              <HeaderLauncherDock />
             </div>
             <div className="flex flex-1 flex-col items-center justify-center overflow-auto bg-[var(--color-surface)] px-6 text-center">
               <div className="flex w-full max-w-sm flex-col items-center">

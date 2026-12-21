@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { LocaleProvider, LOCALE_STORAGE_KEY } from '@/i18n/LocaleProvider'
 import { ThemeProvider, THEME_STORAGE_KEY } from '@/theme/ThemeProvider'
@@ -39,18 +39,19 @@ describe('SidebarPreferencesMenu', () => {
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
     expect(screen.getByRole('button', { name: '다크 모드' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: '개인 설정' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('dialog', { name: '개인 설정' })).toBeVisible()
   })
 
-  it('closes with Escape or an outside click and restores keyboard focus after Escape', () => {
+  it('returns from account security and restores keyboard focus after Escape', async () => {
     renderPreferences()
     const trigger = screen.getByRole('button', { name: 'Personal settings' })
     fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('button', { name: /change password/i }))
+    expect(screen.getAllByRole('dialog', { hidden: true })).toHaveLength(2)
     fireEvent.keyDown(document, { key: 'Escape' })
-    expect(trigger).toHaveFocus()
-    expect(trigger).toHaveAttribute('aria-expanded', 'false')
-    fireEvent.click(trigger)
-    fireEvent.pointerDown(document.body)
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Personal settings' })).toBeVisible())
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(trigger).toHaveFocus())
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
   })
 })

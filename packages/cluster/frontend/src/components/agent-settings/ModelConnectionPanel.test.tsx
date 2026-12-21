@@ -111,6 +111,9 @@ it('does not treat an endpoint lookup failure as a native connection', async () 
   expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load model connection')
   expect(screen.queryByLabelText('Pi provider authentication')).toBeNull()
   expect(onConnectionChange).toHaveBeenCalledWith({ agentId: 'a1', status: 'error' })
+  mocks.failLoad = false
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByLabelText('Provider')).toBeInTheDocument()
 })
 
 it.each(['ultra', 'high'])('updates model and any incompatible reasoning atomically: %s', async effort => {

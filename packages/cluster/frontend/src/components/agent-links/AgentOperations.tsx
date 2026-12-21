@@ -19,7 +19,7 @@ export function AgentOperations({ id, name, view }: { id: string; name: string; 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="ghost" data-testid={`agent-open-${view}`} className="min-w-0 flex-1 px-1">
+        <Button size="sm" variant="ghost" data-testid={`agent-open-${view}`} className="h-auto min-h-[var(--control-sm-height)] min-w-0 flex-1 gap-1.5 whitespace-normal px-1">
           <Icon />{label}
         </Button>
       </DialogTrigger>

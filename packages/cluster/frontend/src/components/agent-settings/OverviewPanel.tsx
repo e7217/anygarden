@@ -28,7 +28,6 @@ import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { Copy, Check, AlertCircle } from 'lucide-react'
 import { EntityAvatar, type AvatarKind } from '@/components/EntityAvatar'
-import MasterDesignation from '@/components/agent-settings/MasterDesignation'
 import PresenceDot from '@/components/PresenceDot'
 import { agentStatusLabel, deriveAgentOnline } from '@/lib/agent-liveness'
 import type { Agent, EngineCatalog } from '@/hooks/useAgents'
@@ -123,7 +122,6 @@ interface Props {
   /** #716 — latest-turn health row rendered right after the process state. */
   recentTurn?: ReactNode
   modelControls?: ReactNode
-  contextOption?: ReactNode
   section?: 'overview' | 'runtime' | 'permissions'
 }
 
@@ -141,7 +139,6 @@ export default function OverviewPanel({
   connectionState,
   recentTurn,
   modelControls,
-  contextOption,
   section,
 }: Props) {
   const { t } = useLocale()
@@ -822,11 +819,6 @@ export default function OverviewPanel({
               </div>
             </div>
           </dd>
-        </dl>
-        {contextOption}
-        <h3 className="settings-heading">{t('masterChat.designation.label')}</h3>
-        <dl className="settings-properties">
-          <MasterDesignation agent={agent} updateAgent={updateAgent} />
         </dl>
       </div>
       {configSaving && (

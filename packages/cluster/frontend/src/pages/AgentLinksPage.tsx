@@ -424,6 +424,7 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
 
   return (
     <PageShell
+      dockLauncher
       inboxCount={inbox.items?.filter(inboxAction).length}
       title={t('agentLinks.title')}
       scroll={false}

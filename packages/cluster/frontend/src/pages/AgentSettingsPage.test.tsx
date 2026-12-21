@@ -16,6 +16,7 @@ vi.mock('@/lib/api', () => ({
   apiFetch: async (path: string) => ({
     ok: true,
     json: async () => {
+      if (path.endsWith('/master-chat')) return { agent: null, can_designate: true }
       if (path.includes('/workspace?')) return { status: 'not_ready', snapshot: null }
       if (path.endsWith('/a1/rooms')) return [{ room_id: 'room-1', room_name: 'Build' }]
       if (path.endsWith('/room-1/memory')) return { room_name: 'Build', memory_md: 'Initial notes', room_id: 'room-1' }

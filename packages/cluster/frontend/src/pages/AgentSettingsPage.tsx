@@ -30,6 +30,7 @@ import { AGENT_MAP_PATH, AGENT_MEMBERS_PATH } from '@/hooks/useAgentWorkspace'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { apiFetch } from '@/lib/api'
 import { dropAgentDrafts, readDraft, readWorkDrafts } from '@/lib/agentDrafts'
+import MasterDesignation from '@/components/agent-settings/MasterDesignation'
 import OverviewPanel from '@/components/agent-settings/OverviewPanel'
 import ModelConnectionPanel, { type ConnectionState } from '@/components/agent-settings/ModelConnectionPanel'
 import ManifestPanel from '@/components/agent-settings/ManifestPanel'
@@ -384,12 +385,12 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
           aria-labelledby="section-title"
         >
           <div
-            className={active === 'workspace' ? 'sr-only' : 'mb-4 flex flex-wrap items-center justify-between gap-2'}
+            className={active === 'workspace' ? 'sr-only' : 'max-lg:sr-only lg:mb-4 lg:flex lg:items-center lg:justify-between lg:gap-2'}
           >
             <h2 id="section-title" className="text-lead" aria-live="polite">
               {t(current[1])}
             </h2>
-            {active === 'overview' && (
+            {(active === 'overview' || active === 'permissions') && (
               <span className="flex items-center gap-1.5 text-badge text-[var(--color-foreground-muted)]">
                 <Check size={14} />
                 {t('agentSetup.auto')}
@@ -406,13 +407,13 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
               agent={agent}
               section={identity ? active : 'overview'}
               updateAgent={store.updateAgent}
-              fetchEngineCatalog={store.fetchEngineCatalog}
+              fetchEngineCatalog={visited.has('runtime') ? store.fetchEngineCatalog : undefined}
               availableEngines={store.availableEngines.map((e) => e.engine)}
               changeAgentEngine={store.changeAgentEngine}
               changeAgentMachine={store.changeAgentMachine}
               startAgent={store.startAgent}
               connectionState={connection}
-              modelControls={connected && (
+              modelControls={connected && visited.has('runtime') && (
                 <ModelConnectionPanel
                   agent={agent}
                   updateAgent={store.updateAgent}
@@ -420,7 +421,16 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
                   onConnectionChange={setConnection}
                 />
               )}
-              contextOption={
+              recentTurn={
+                <RecentTurnSummary
+                  agentId={agent.id}
+                  active={active === 'runtime' && !request}
+                  onShowTurn={setRequest}
+                />
+              }
+            />
+            {visited.has('permissions') && (
+              <div hidden={active !== 'permissions'}>
                 <div className="settings-field mt-4">
                   <span className="font-medium text-[var(--color-foreground-muted)]">{t('agentSetup.chat')}</span>
                   <label className="flex min-h-[var(--control-sm-height)] cursor-pointer items-center gap-3 text-caption">
@@ -435,15 +445,12 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
                     {t('admin.agentSettings.contextOptOut')}
                   </label>
                 </div>
-              }
-              recentTurn={
-                <RecentTurnSummary
-                  agentId={agent.id}
-                  active={active === 'runtime' && !request}
-                  onShowTurn={setRequest}
-                />
-              }
-            />
+                <h3 className="settings-heading">{t('masterChat.designation.label')}</h3>
+                <dl className="settings-options">
+                  <MasterDesignation agent={agent} updateAgent={store.updateAgent} />
+                </dl>
+              </div>
+            )}
             {active === 'overview' && (
               <Button variant="link" size="sm" className="mt-4 px-0" asChild>
                 <Link to={AGENT_MAP_PATH} state={{ focusAgent: agent.id }}>

@@ -30,7 +30,7 @@ import { EntityAvatar, type AvatarKind } from '@/components/EntityAvatar'
 import RoomEditDialog from '@/components/RoomEditDialog'
 import SidebarProjectMenu from '@/components/SidebarProjectMenu'
 import SidebarRoomMenu from '@/components/SidebarRoomMenu'
-import SidebarAdminMenu from '@/components/SidebarAdminMenu'
+import SidebarAdminMenu, { AdminDestinations, isAdminDestination } from '@/components/SidebarAdminMenu'
 import SidebarResizeHandle from '@/components/SidebarResizeHandle'
 import SidebarSplitHandle, { SIDEBAR_SPLIT_VAR, splitPercent } from '@/components/SidebarSplitHandle'
 import AgentSettingsMenu from '@/components/AgentSettingsMenu'
@@ -254,6 +254,9 @@ export default function Sidebar({
   const navigate = useNavigate()
   const location = useLocation()
   const isAdmin = !!user?.is_admin
+  const inAdmin = isAdmin && isAdminDestination(location.pathname)
+  const [showChats, setShowChats] = useState(false)
+  const adminExpanded = inAdmin && !showChats
   const inAgents = location.pathname.startsWith('/agents/')
   // MSG-09 — guests can't reach the endpoint; their sidebar has no rooms to mark.
   const activeTurns = useActiveTurns(localStorage.getItem('anygarden_is_guest') !== '1')
@@ -593,6 +596,31 @@ export default function Sidebar({
         ))}
       </div>
 
+      {inAdmin && (
+        <div className="px-2 pb-1">
+          <button
+            type="button"
+            aria-expanded={adminExpanded}
+            aria-controls="admin-destinations"
+            onClick={() => setShowChats(value => !value)}
+            className="flex min-h-[var(--control-height)] w-full items-center justify-between rounded-[var(--radius-sm)] px-2 text-caption font-semibold hover:bg-[var(--color-surface-hover)]"
+          >
+            {t('navigation.adminSettings')}
+            {adminExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+          </button>
+        </div>
+      )}
+      <div id="admin-destinations" hidden={!adminExpanded} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3">
+        {adminExpanded && (
+          <AdminDestinations
+            pathname={location.pathname}
+            updateAvailable={updateAvailable}
+            pairingWaiting={pairingWaiting}
+            onGo={go}
+          />
+        )}
+      </div>
+
       {/* Projects & agents split (#928). Each section scrolls on its own
           under a fixed header, so a long room tree no longer pushes the
           agents off-screen. While both are open the boundary between
@@ -600,6 +628,7 @@ export default function Sidebar({
           share of the height. Each section keeps a 96px floor. */}
       <div
         ref={splitRef}
+        hidden={adminExpanded}
         data-testid="sidebar-sections"
         className="flex min-h-0 flex-1 flex-col"
         style={{ [SIDEBAR_SPLIT_VAR]: splitPercent(ratio) } as CSSProperties}
@@ -1022,7 +1051,7 @@ export default function Sidebar({
       <div data-testid="sidebar-footer" className="min-h-[var(--footer-min-height)] relative flex shrink-0 items-center justify-between gap-2 border-t border-[var(--color-border)] px-3 py-2">
         <SidebarPreferencesMenu email={user?.email} serverVersion={serverVersion} isAdmin={isAdmin} />
         <div className="flex shrink-0 items-center gap-1">
-          {isAdmin && (
+          {isAdmin && !inAdmin && (
             <SidebarAdminMenu
               pathname={location.pathname}
               updateAvailable={updateAvailable}

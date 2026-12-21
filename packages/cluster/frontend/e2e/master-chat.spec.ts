@@ -25,6 +25,7 @@ async function stubApi(page: Page, master: typeof agent | null = agent) {
     if (pathname === '/api/v1/auth/me') return fulfillJson(route, 200, user)
     if (pathname === '/api/v1/system/version') return fulfillJson(route, 200, { version: '0.30.0' })
     if (pathname === '/api/v1/projects') return fulfillJson(route, 200, [{ id: 'proj-1', name: 'e2e-proj' }])
+    if (pathname === '/api/v1/agent-links') return fulfillJson(route, 200, { agents: [], links: [] })
     if (pathname === '/api/v1/master-chat') {
       return fulfillJson(route, 200, { agent: master, room_id: roomOpens ? 'dm-1' : null, can_designate: false })
     }
@@ -114,6 +115,10 @@ test.describe('master chat (#1073)', () => {
     await expect(composer).toBeVisible()
     await composer.fill('draft for the master')
 
+    await navigate(page, '/agents/links')
+    await expect(page.locator('.launcher-dock button')).toHaveCount(1)
+    await expect(launcher(page)).toHaveCount(1)
+    await expect(composer).toHaveValue('draft for the master')
     await navigate(page, '/inbox')
     await expect(page).toHaveURL(/\/inbox$/)
     await expect(panel(page).getByRole('textbox', { name: 'Message' })).toHaveValue('draft for the master')
