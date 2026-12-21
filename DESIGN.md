@@ -23,16 +23,16 @@ The [phase-one reference decisions](docs/design/anygarden-ui-review/references.m
 
 | Role | Token | Light | Dark |
 | --- | --- | --- | --- |
-| Page | `--color-background` | `#ffffff` | `#0b1412` |
-| Primary text | `--color-foreground` | `#122522` | `#edf6f2` |
-| Work surface | `--color-surface` | `#ffffff` | `#101b18` |
-| Secondary surface | `--color-surface-alt` | `#f5f8f7` | `#15221e` |
-| Raised surface | `--color-surface-elevated` | `#ffffff` | `#1b2b26` |
-| Hover | `--color-surface-hover` | `#eef4f1` | `#20332d` |
-| Selected | `--color-surface-selected` | `#e6f4f1` | `#183b35` |
+| Page | `--color-background` | `#ffffff` | `#101518` |
+| Primary text | `--color-foreground` | `#18242a` | `#edf3f6` |
+| Work surface | `--color-surface` | `#ffffff` | `#151b1f` |
+| Secondary surface | `--color-surface-alt` | `#f6f8f9` | `#11171b` |
+| Raised surface | `--color-surface-elevated` | `#ffffff` | `#20292e` |
+| Hover | `--color-surface-hover` | `#edf1f3` | `#263137` |
+| Selected | `--color-surface-selected` | `#e1f3ef` | `#173d39` |
 | Primary action | `--color-brand` | `#0f766e` | `#0f766e` |
 | Link or teal text | `--color-brand-text` | `#0b5f58` | `#5eead4` |
-| Divider | `--color-border` | `#dce7e3` | `#30433a` |
+| Divider | `--color-border` | `#dee5e8` | `#303d44` |
 
 The same file defines foreground variants, strong borders, focus, message surfaces, semantic statuses and paired avatar tones. Keep text on teal buttons white through `--color-on-brand`; use `--color-brand-text` for teal labels and links. The theme provider stores `anygarden-theme` and a small `index.html` script applies it before React paints.
 
@@ -44,7 +44,7 @@ The named typography utilities must be registered as font sizes in `lib/utils.ts
 
 Interactive controls use the density tokens in `index.css`: `--control-height` is 36px, `--control-sm-height` and `--control-icon-size` are 32px, and `--control-lg-height` is 40px on desktop with a fine pointer. Below 768px and on coarse pointers all four are 44px. Use the shared Button, Input and Select; do not combine `min-height` and padding to approximate their heights. Inputs and selects in the same form must have equal computed heights. Multiline input uses Textarea. Default dialog and card titles are 20px. Default page titles are 24px and the chat room title is 16px so opening a side panel does not resize it.
 
-The spacing scale follows 4px steps. `--space-6` (24px) is the standard page section and card padding on wide screens, reduced on narrow screens. Dividers and surface changes carry hierarchy; elevation is for overlays and raised cards. Radius tokens range from 4px controls to 12px dialogs and full pill badges.
+The spacing scale follows 4px steps. `--space-6` (24px) is the standard page section and card padding on wide screens, reduced on narrow screens. Dividers and surface changes carry hierarchy; elevation is for overlays and raised cards. Radius tokens range from 4px accents through 7px controls to 12px dialogs and full pill badges.
 
 ### Agent workspace primitives
 
@@ -58,7 +58,7 @@ Apply `workspace-ui` to the management area of PageShell and to the shared sideb
 | Tabs, menu items, buttons and list labels | `text-caption` | 13/18px | 14/20px |
 | Time and status | `text-badge` | 12/16px | 12/16px |
 | Agent header | `--agent-header-height` | 52px | 60px |
-| Member row minimum | `agent-member-row` on `TableRow` | 56px | 68px |
+| Member row minimum | `agent-member-row` on `TableRow` | 52px | 68px |
 | Run row minimum including divider | `agent-run-row` on `TableRow` | 48px | 56px |
 | Settings input | `settings-field` with Input or Select | 36px | 44px |
 | Read-only value minimum | `settings-properties` | 24px | 24px |
@@ -79,7 +79,9 @@ The map uses `--agent-canvas`, `--agent-grid`, `--agent-link` and `--agent-activ
 
 ## 4. Components and feedback
 
-Use `DataTable` for lists with a sticky header and a scrollable body. Compose it with the existing table elements inside a column with a bounded height. `--workspace-row-height` sets the minimum to 48px on compact desktops and 56px by default. Use a keyboard-operable button for the primary row action and mark the selected row with `data-state="selected"`.
+Use neutral surfaces for navigation, messages and metadata. Reserve the teal fill for primary actions and the Sprout mark. The default inline icon is 16px. Use a 7px control radius and a 120ms feedback duration. A labelled outline button uses the quiet control edge. Text inputs use the stronger field edge and a slight fill, a visible focus ring and invalid border. Overlays enter in 150ms and respect reduced motion. Reserve deep shadows for overlays. Table headers use sentence case. Keep the 48px minimum for execution history, which includes a second line. Under coarse pointers preserve 44px control targets even at desktop widths.
+
+Use `DataTable` for lists with a sticky header and a scrollable body. Compose it with the existing table elements inside a column with a bounded height. `--workspace-row-height` sets the minimum to 44px on compact desktops and 56px by default. Use a keyboard-operable button for the primary row action and mark the selected row with `data-state="selected"`.
 
 Use `DetailPanel` with a localized label and close action. The host owns selection, return focus, narrow layout and any resize handle. Map, Members and Runs keep the existing resizable panel and bottom sheet. Inbox uses a 360px panel on wide screens.
 
@@ -119,7 +121,7 @@ Page headers show location, title, a short description when useful, then the mai
 
 ## 6. Responsive behaviour
 
-Check at 375px, 768px, 1024px and 1440px. No action may disappear beyond the horizontal viewport, overlap another action, or require hover on touch devices. A control should have a target of at least 44×44px where space allows. Tables and dense metadata may scroll within their own region; full page horizontal overflow is a defect. Chat input and dialog actions must remain usable with the mobile keyboard.
+Check at 375px, 768px, 1024px, 1440px and 1920px. No action may disappear beyond the horizontal viewport, overlap another action, or require hover on touch devices. A control should have a target of at least 44×44px where space allows. Tables and dense metadata may scroll within their own region; full page horizontal overflow is a defect. Chat input and dialog actions must remain usable with the mobile keyboard.
 
 For the workspace, check both pointer types even at desktop width. The `--target-touch` token is the floor for shared controls under the touch rule. Expose the full selected name outside a truncated node so it is available on touch.
 
@@ -131,11 +133,11 @@ Fixed interface copy lives in `src/i18n/catalogs/`. The locale provider persists
 
 ## 8. Verification
 
-After a UI change, run the frontend build and relevant component and browser tests. Inspect the affected route at the four reference widths in both themes and languages. Check the actual pointer target on crowded headers and menus, keyboard focus order, dialog scrolling, empty states and the full login to room flow.
+After a UI change, run the frontend build and relevant component and browser tests. Inspect the affected route at the five reference widths in both themes and languages. Check the actual pointer target on crowded headers and menus, keyboard focus order, dialog scrolling, empty states and the full login to room flow.
 
 ### Workspace preview and review skill
 
-From `packages/cluster/frontend`, run `npm run dev` and open `/design-preview.html` on the local Vite server. This standalone page renders real primitives with sample data and has no application route or persistence. The default view is the graph. Test the Korean workspace journey through member search, settings, chat and approval history. Open `#components` for language and theme switches, field density, node selection and status specimens. Run `npm run test:design` with Playwright Chromium installed to check computed dimensions, overflow and approval text contrast at all four widths, in both languages and themes with mouse and touch. Check the actual impacted routes separately. After changing exported primitives, run `bash .design-sync/build-assets.sh` from the repository root to refresh local sync assets.
+From `packages/cluster/frontend`, run `npm run dev` and open `/design-preview.html` on the local Vite server. This standalone page renders real primitives with sample data and has no application route or persistence. The default view is the graph. Test the Korean workspace journey through member search, settings, chat and approval history. Open `#components` for language and theme switches, field density, node selection and status specimens. Run `npm run test:design` with Playwright Chromium installed to check computed dimensions, overflow and approval text contrast at all five widths, in both languages and themes with mouse and touch. Check the actual impacted routes separately. After changing exported primitives, run `bash .design-sync/build-assets.sh` from the repository root to refresh local sync assets.
 
 For a repeatable review, ask Codex to follow [the Anygarden UI review skill](docs/design/anygarden-ui-review/SKILL.md) for a specific change. To enable repository-local discovery on a new checkout, run these commands from the repository root if the target is unused.
 

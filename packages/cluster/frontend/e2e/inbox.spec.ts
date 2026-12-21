@@ -218,7 +218,7 @@ for (const [locale, touch] of [
           await page.locator('table').evaluate((e) => e.scrollWidth - e.parentElement!.clientWidth),
         ).toBeLessThanOrEqual(1)
         const row = page.getByTestId('inbox-item-approval:a')
-        if (width === 1440) await expect(row).toHaveCSS('height', touch ? '56px' : '48px')
+        if (width === 1440) await expect(row).toHaveCSS('height', touch ? '56px' : '44px')
         if (touch) await row.getByRole('button').tap()
         else await row.getByRole('button').click()
         const panel = page.locator('#inbox-details')

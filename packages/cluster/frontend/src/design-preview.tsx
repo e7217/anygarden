@@ -1,3 +1,4 @@
+import BrandMark from "@/components/BrandMark"
 // Standalone Vite entry. Hash navigation, local fixtures, no API or user preferences.
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -13,7 +14,6 @@ import {
   Network,
   PanelLeftClose,
   PanelLeftOpen,
-  Sprout,
   Sun,
   Users,
   Workflow,
@@ -100,7 +100,7 @@ function Preview() {
     >
       <div className="line branding">
         <a href="#graph">
-          <Sprout />
+          <BrandMark />
           Anygarden
         </a>
         <Button

@@ -1476,7 +1476,7 @@ for (const theme of ['light', 'dark']) for (const locale of ['ko', 'en']) {
           }
           if (path === '/agents/members') {
             await expect(page.getByTestId(id)).toHaveCSS('font-size', labelSize)
-            await expect(page.getByTestId(id)).toHaveCSS('height', compact ? '56px' : '68px')
+            await expect(page.getByTestId(id)).toHaveCSS('height', compact ? '52px' : '68px')
           }
           if (path.endsWith('/settings')) {
             await expect(page.locator('#section-title')).toHaveCSS('font-size', compact ? '18px' : '20px')

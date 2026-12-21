@@ -40,3 +40,5 @@ Base `3136735` · branch `feat/workspace-ui-polish` · stop at green PR for desi
 ### Delivery log
 
 Research and baseline complete. Next implement shared tokens and components, shell, agents, conversations, inbox and administration. Inspect two rounds of product renders, run regressions and attach evidence before PR.
+
+- [x] Shared primitives. Neutral surfaces, separate message tint, field and button edges, control radius and timing, brand mark, sticky table rhythm. Desktop minima 44 / 52 / 48 for inbox / members / runs. Touch unchanged. First preview check passed five widths × two themes × two languages × two pointers. Next verify actual route geometry and content.
