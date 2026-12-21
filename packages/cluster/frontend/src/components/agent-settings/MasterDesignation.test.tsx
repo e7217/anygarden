@@ -66,6 +66,19 @@ describe('[AGT-13] MasterDesignation', () => {
     expect(designateMaster).not.toHaveBeenCalled()
   })
 
+  it('explains a partial failure when permission changes were already applied', async () => {
+    fetchMasterChat.mockResolvedValue({ agent: null, room_id: null, can_designate: true })
+    designateMaster.mockRejectedValueOnce(new Error('offline'))
+    renderPanel()
+    const toggle = await screen.findByTestId('overview-master-recommended')
+    expect(screen.getByText(/will not undo/)).toBeVisible()
+    fireEvent.click(toggle)
+    expect(screen.queryByText(/will not undo/)).not.toBeInTheDocument()
+    fireEvent.click(toggle)
+    fireEvent.click(screen.getByTestId('overview-master-set'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Permissions changed')
+  })
+
   it('clears the master', async () => {
     fetchMasterChat.mockResolvedValue({ agent: SELF, room_id: null, can_designate: true })
     designateMaster.mockResolvedValue({ agent: null, room_id: null, can_designate: true })

@@ -1,9 +1,8 @@
 /**
  * OverviewPanel — agent identity and quick-glance metadata (#158).
  *
- * First section of the unified AgentSettingsPage. Consolidates
- * information the admin previously had to hunt for across three
- * dialogs + one broken menu item:
+ * Shared editor for general, runtime and permissions. Keeping it mounted
+ * preserves unfinished edits as the administrator switches sections.
  *
  * - Avatar — click to expand the emoji/icon picker inline.
  * - Name  — click-to-edit with blur-commit (persists via
@@ -123,7 +122,9 @@ interface Props {
   connectionState?: ConnectionState | null
   /** #716 — latest-turn health row rendered right after the process state. */
   recentTurn?: ReactNode
-  section?: 'overview' | 'permissions'
+  modelControls?: ReactNode
+  contextOption?: ReactNode
+  section?: 'overview' | 'runtime' | 'permissions'
 }
 
 // #907 — reasons that call for a machine decision get an action next to them.
@@ -139,6 +140,8 @@ export default function OverviewPanel({
   startAgent,
   connectionState,
   recentTurn,
+  modelControls,
+  contextOption,
   section,
 }: Props) {
   const { t } = useLocale()
@@ -379,7 +382,7 @@ export default function OverviewPanel({
 
   return (
     <div className="@container" data-testid="overview-panel">
-      <div hidden={section === 'permissions'}>
+      <div hidden={!!section && section !== 'overview'}>
         <div className="settings-field">
           <label className="font-medium" htmlFor="agent-settings-name">
             {t('agentSetup.iconAndName')}
@@ -517,8 +520,7 @@ export default function OverviewPanel({
           <AvatarPickerPanel agent={agent} updateAgent={updateAgent} onDone={() => setShowPicker(false)} />
         ) : null}
 
-        <h3 className="settings-heading">{t('agentSetup.environment')}</h3>
-        <dl className="settings-properties">
+        <dl className="settings-properties mt-3">
           <dt>ID</dt>
           <dd className="flex items-center gap-2 min-w-0">
             <span
@@ -553,6 +555,10 @@ export default function OverviewPanel({
             ) : null}
           </dd>
 
+        </dl>
+      </div>
+      <div hidden={!!section && section !== 'runtime'}>
+        <dl className="settings-properties">
           <dt>{t('admin.overview.engine')}</dt>
           <dd className="flex items-center gap-2 text-[var(--color-foreground)]">
             <span>{agent.engine}</span>
@@ -674,6 +680,15 @@ export default function OverviewPanel({
             </>
           )}
 
+        </dl>
+        {modelControls && (
+          <>
+            <h3 className="settings-heading">{t('admin.agentSettings.modelConnection')}</h3>
+            {modelControls}
+          </>
+        )}
+        <h3 className="settings-heading">{t('agentSetup.replies')}</h3>
+        <dl className="settings-properties">
           {/* #493 — Per-agent idle limit (seconds, #892). Blank = global default.
             Engine-agnostic, so it renders for every agent (outside the
             catalog-gated Model/Reasoning block). Blur-commits; the range is
@@ -717,7 +732,7 @@ export default function OverviewPanel({
           </dd>
         </dl>
       </div>
-      <div hidden={section === 'overview'}>
+      <div hidden={!!section && section !== 'permissions'}>
         <dl className="settings-options">
           <dt className="@lg:pt-2">{t('admin.overview.permission')}</dt>
           <dd>
@@ -808,9 +823,8 @@ export default function OverviewPanel({
             </div>
           </dd>
         </dl>
-      </div>
-      <div hidden={section === 'permissions'}>
-        <h3 className="settings-heading">{t('agentSetup.chat')}</h3>
+        {contextOption}
+        <h3 className="settings-heading">{t('masterChat.designation.label')}</h3>
         <dl className="settings-properties">
           <MasterDesignation agent={agent} updateAgent={updateAgent} />
         </dl>

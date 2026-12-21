@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight, Hash, Network, Plus, Settings2, X } from 'lucide-react'
+import { ChevronRight, Folder, Hash, Network, Plus, Settings2, X } from 'lucide-react'
+import type { SettingsTarget } from '@/lib/agentActions'
+import { AgentOperations } from './AgentOperations'
 import { Button } from '@/components/ui/button'
 import { AGENT_MAP_PATH } from '@/hooks/useAgentWorkspace'
 import { useAgentConversations } from '@/hooks/useAgentConversations'
@@ -62,7 +64,7 @@ interface DetailsProps {
   mobileActivity?: ReactNode
   retryAdmin?: () => void
   members: boolean
-  onSettings: () => void
+  onSettings: (target?: SettingsTarget) => void
   onAdd: () => void
   onOpenAgent: (id: string) => void
   onDeleteLink: (link: AgentLink) => void
@@ -84,6 +86,20 @@ export default function AgentDetails({
   const destinations = new Set(outgoing.map(link => link.to_agent_id))
   const canAdd = directory.some(row => row.agent.id !== agent.id && !destinations.has(row.agent.id))
   const reachable = members ? 0 : reachableFrom(agent.id, links).agents.size - 1
+
+  function shortcut(target: SettingsTarget, label: string, value: ReactNode) {
+    return (
+      <button
+        type="button"
+        onClick={() => onSettings(target)}
+        className="flex min-h-[var(--control-sm-height)] w-full items-center gap-2 rounded-[var(--radius-sm)] text-left hover:bg-[var(--color-surface-hover)] focus-visible:outline-offset-2"
+      >
+        <span className="shrink-0 text-[var(--color-foreground-muted)]">{label}</span>
+        <span className="min-w-0 flex-1 text-right">{value}</span>
+        <ChevronRight size={14} aria-hidden className="shrink-0 text-[var(--color-foreground-muted)]" />
+      </button>
+    )
+  }
 
   function connections(group: AgentLink[], direction: 'incoming' | 'outgoing') {
     const asks = direction === 'outgoing'
@@ -151,30 +167,40 @@ export default function AgentDetails({
           agentId={agent.id}
           user={user}
           settings={user.is_admin && (
-            <Button id="member-detail-settings" className="px-3" variant="outline" onClick={onSettings}>
+            <Button id="member-detail-settings" className="px-3" variant="outline" onClick={() => onSettings()}>
               <Settings2 />{t('agentLinks.settings')}
             </Button>
           )}
         />
+        {user.is_admin && (
+          <div className="mt-2 flex items-center gap-1">
+            <AgentOperations id={agent.id} name={agent.name} view="tasks" />
+            <AgentOperations id={agent.id} name={agent.name} view="activity" />
+          </div>
+        )}
       </div>
       {mobileActivity && <div className="agent-rail-activity grid gap-1 py-2 lg:hidden empty:hidden">{mobileActivity}</div>}
       {user.is_admin && <LatestRun agentId={agent.id} runs={runs} />}
       <section>
-        <h3 className="mb-2 text-caption font-semibold">{t('agentSetup.environment')}</h3>
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-[var(--agent-metadata-gap)] [&>dt]:text-[var(--color-foreground-muted)] [&>dd]:text-right">
-          <dt>{t('admin.machines.engine')}</dt>
-          <dd><Engine engine={agent.engine} /></dd>
-          {admin && (
-            <>
-              <dt>{t('admin.machines.model')}</dt>
-              <dd>{admin.model || '—'}</dd>
-              <dt>{t('admin.overview.machine')}</dt>
-              <dd>{machine(admin) || '—'}</dd>
-              <dt>{t('admin.overview.permission')}</dt>
-              <dd>{t(admin.permission_level ? permission[admin.permission_level] : 'admin.overview.permissionDefault')}</dd>
-            </>
-          )}
-        </dl>
+        <h3 className="mb-1 text-caption font-semibold">{t('agentSetup.environment')}</h3>
+        {user.is_admin && admin ? (
+          <>
+            {shortcut('runtime', t('admin.machines.engine'), <Engine engine={agent.engine} />)}
+            {shortcut('runtime', t('admin.machines.model'), admin.model || '—')}
+            {shortcut('runtime', t('admin.overview.machine'), machine(admin) || '—')}
+            {shortcut('permissions', t('admin.overview.permission'), t(admin.permission_level ? permission[admin.permission_level] : 'admin.overview.permissionDefault'))}
+          </>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[var(--color-foreground-muted)]">{t('admin.machines.engine')}</span>
+            <Engine engine={agent.engine} />
+          </div>
+        )}
+        {user.is_admin && (
+          <Button size="sm" className="mt-1 w-full justify-start px-0" variant="ghost" onClick={() => onSettings('workspace')}>
+            <Folder />{t('agentSetup.workspace')}<ChevronRight className="ml-auto text-[var(--color-foreground-muted)]" />
+          </Button>
+        )}
         {retryAdmin && (
           <p role="alert" className="mt-2">
             {t('agentLinks.adminFailed')}

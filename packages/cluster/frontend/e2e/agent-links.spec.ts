@@ -1033,6 +1033,9 @@ test.describe('Agent directory', () => {
     await expect(panel.getByRole('link', { name: 'Fix login' })).toBeVisible()
     await expect(panel.getByRole('link', { name: /e2e-room/ })).toHaveAttribute('href', '/rooms/room-1')
     await expect(panel.getByRole('button', { name: 'Settings' })).toHaveCount(0)
+    await expect(panel.getByTestId('agent-open-tasks')).toHaveCount(0)
+    await expect(panel.getByTestId('agent-open-activity')).toHaveCount(0)
+    await expect(panel.getByRole('button', { name: 'Workspace' })).toHaveCount(0)
     await expect(panel.getByRole('button', { name: 'New conversation' })).toHaveCount(0)
     await panel.getByRole('link', { name: 'Show on map' }).click()
     await expect(page.getByTestId('agent-reach-details')).toContainText('Developer')
@@ -1087,7 +1090,31 @@ test.describe('Agent directory', () => {
     await expect(page.locator('tbody tr')).toHaveCount(1)
     const choose = row.getByRole('button', { name: 'Developer', exact: true })
     await choose.click()
-    await expect(page.locator('#agent-links-panel')).toContainText('studio-02')
+    const rail = page.getByTestId('agent-reach-details')
+    await expect(rail).toContainText('studio-02')
+    for (const [name, target] of [
+      [/custom-v1/, 'runtime'],
+      [/studio-02/, 'runtime'],
+      [/Permission/, 'permissions'],
+      [/Workspace/, 'workspace'],
+    ] as const) {
+      const shortcut = rail.getByRole('button', { name }).first()
+      await shortcut.press('Enter')
+      const dialog = page.getByTestId('agent-settings-dialog')
+      await expect(dialog.locator('nav button')).toHaveCount(7)
+      await expect(page.getByTestId('agent-settings-tab-' + target)).toHaveAttribute('aria-current', 'page')
+      if (target === 'workspace') await expect(page.getByTestId('manifest-panel')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(shortcut).toBeFocused()
+      await expect(search).toHaveValue('custom-v1')
+    }
+    for (const view of ['tasks', 'activity']) {
+      const trigger = rail.getByTestId('agent-open-' + view)
+      await trigger.press('Enter')
+      await expect(page.getByRole('dialog')).toContainText('Developer')
+      await page.keyboard.press('Escape')
+      await expect(trigger).toBeFocused()
+    }
     await choose.click()
     await expect(page.locator('#agent-links-panel')).toHaveCount(0)
     await row.getByRole('button', { name: 'Settings for Developer' }).press('Enter')

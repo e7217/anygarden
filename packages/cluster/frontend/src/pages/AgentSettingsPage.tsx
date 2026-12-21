@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import {
-  Activity,
   ArrowLeft,
   CalendarClock,
   Check,
@@ -9,7 +8,6 @@ import {
   Cpu,
   Database,
   Folder,
-  ListChecks,
   Maximize2,
   Minimize2,
   X,
@@ -35,24 +33,19 @@ import { dropAgentDrafts, readDraft, readWorkDrafts } from '@/lib/agentDrafts'
 import OverviewPanel from '@/components/agent-settings/OverviewPanel'
 import ModelConnectionPanel, { type ConnectionState } from '@/components/agent-settings/ModelConnectionPanel'
 import ManifestPanel from '@/components/agent-settings/ManifestPanel'
-import AgentLinksPanel from '@/components/agent-settings/AgentLinksPanel'
 import MemoryPanel from '@/components/agent-settings/MemoryPanel'
 import ActivityPanel from '@/components/agent-settings/ActivityPanel'
 import RecentTurnSummary from '@/components/agent-settings/RecentTurnSummary'
-import TasksPanel from '@/components/agent-settings/TasksPanel'
 import GoalsPanel from '@/components/agent-settings/GoalsPanel'
 import WorkspacePanel from '@/components/agent-settings/WorkspacePanel'
 
 const sections = [
   ['overview', 'agentSetup.general', UserRound],
-  ['model-connection', 'admin.agentSettings.modelConnection', Cpu],
+  ['runtime', 'agentSetup.environment', Cpu],
   ['permissions', 'agentSetup.permissions', ShieldCheck],
-  ['links', 'agentSetup.peers', Network],
   ['workspace', 'agentSetup.workspace', Folder],
-  ['memory', 'agentMemory.title', Database],
+  ['memory', 'agentSetup.memory', Database],
   ['goals', 'admin.agentSettings.responsibilities', CalendarClock],
-  ['tasks', 'admin.agentSettings.tasks', ListChecks],
-  ['activity', 'admin.agentSettings.activity', Activity],
   ['manage', 'agentSetup.manage', Settings2],
 ] as const
 type Section = (typeof sections)[number][0]
@@ -240,7 +233,10 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
   const { t } = useLocale()
   const { confirm } = useFeedback()
   const { fetchAgentDMs } = useRooms()
-  const [section, setSection] = useState<Section>('overview')
+  const target = useLocation().state?.settingsTarget
+  const [section, setSection] = useState<Section>(() =>
+    target === 'runtime' || target === 'permissions' || target === 'workspace' ? target : 'overview',
+  )
   const [dirty, setDirty] = useState(() => !!readDraft(agent.id))
   const [workDirty, setWorkDirty] = useState(() => !!readWorkDrafts(agent.id)?.size)
   const [showConnections, setShowConnections] = useState(false)
@@ -257,12 +253,11 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
   const [error, setError] = useState('')
   const scroll = useRef<HTMLDivElement>(null)
   const connected = agent.engine === 'codex-cli' || agent.engine === 'pi-cli'
-  const items = sections.filter(([id]) => id !== 'model-connection' || connected)
-  const current = items.find(([id]) => id === section) ?? sections[0]
+  const current = sections.find(([id]) => id === section) ?? sections[0]
   const active = current[0]
-  const identity = active === 'overview' || active === 'permissions'
+  const identity = active === 'overview' || active === 'permissions' || active === 'runtime'
   // Mount on first visit, then keep forms alive through section switches.
-  const [visited, setVisited] = useState<Set<Section>>(() => new Set())
+  const [visited, setVisited] = useState<Set<Section>>(() => new Set([section]))
   function show(id: Section) {
     setError('')
     setVisited((previous) => new Set(previous).add(id))
@@ -308,7 +303,6 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
     }
   }
   const panels = {
-    links: <AgentLinksPanel agentId={agent.id} agentName={agent.name} />,
     workspace: (
       <>
         <ManifestPanel
@@ -341,8 +335,6 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
     // The memory editor resets its draft on deactivation. Mount once when first visited.
     memory: <MemoryPanel agentId={agent.id} active />,
     goals: <GoalsPanel agentId={agent.id} agentName={agent.name} />,
-    tasks: <TasksPanel agentId={agent.id} />,
-    activity: <ActivityPanel agentId={agent.id} active={active === 'activity'} focusRequestId={request} />,
   } as const
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:flex-row" data-testid="agent-settings-page">
@@ -356,7 +348,7 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
           value={active}
           onChange={(e) => show(e.target.value as Section)}
         >
-          {items.map(([id, key]) => (
+          {sections.map(([id, key]) => (
             <option key={id} value={id}>
               {t(key)}
               {id === 'workspace' && (dirty || workDirty) ? ' •' : ''}
@@ -364,8 +356,8 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
           ))}
         </Select>
         <div className="hidden space-y-0.5 lg:block">
-          {items.map(([id, key, Icon]) => (
-            <div key={id} className={id === 'manage' ? 'mt-4' : ''}>
+          {sections.map(([id, key, Icon]) => (
+            <div key={id} className={id === 'manage' || id === 'workspace' ? 'mt-4' : ''}>
               <Button
                 size="sm"
                 variant="ghost"
@@ -397,7 +389,7 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
             <h2 id="section-title" className="text-lead" aria-live="polite">
               {t(current[1])}
             </h2>
-            {identity && (
+            {active === 'overview' && (
               <span className="flex items-center gap-1.5 text-badge text-[var(--color-foreground-muted)]">
                 <Check size={14} />
                 {t('agentSetup.auto')}
@@ -412,7 +404,7 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
           <div hidden={!identity} className="@container">
             <OverviewPanel
               agent={agent}
-              section={active === 'permissions' ? 'permissions' : 'overview'}
+              section={identity ? active : 'overview'}
               updateAgent={store.updateAgent}
               fetchEngineCatalog={store.fetchEngineCatalog}
               availableEngines={store.availableEngines.map((e) => e.engine)}
@@ -420,43 +412,53 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
               changeAgentMachine={store.changeAgentMachine}
               startAgent={store.startAgent}
               connectionState={connection}
+              modelControls={connected && (
+                <ModelConnectionPanel
+                  agent={agent}
+                  updateAgent={store.updateAgent}
+                  fetchEngineCatalog={store.fetchEngineCatalog}
+                  onConnectionChange={setConnection}
+                />
+              )}
+              contextOption={
+                <div className="settings-field mt-4">
+                  <span className="font-medium text-[var(--color-foreground-muted)]">{t('agentSetup.chat')}</span>
+                  <label className="flex min-h-[var(--control-sm-height)] cursor-pointer items-center gap-3 text-caption">
+                    <input
+                      type="checkbox"
+                      disabled={busy}
+                      checked={!!agent.context_window_opt_out}
+                      onChange={() => void toggleContext()}
+                      data-testid="agent-settings-context-window-opt-out"
+                      className="size-4 accent-[var(--color-brand)]"
+                    />
+                    {t('admin.agentSettings.contextOptOut')}
+                  </label>
+                </div>
+              }
               recentTurn={
                 <RecentTurnSummary
                   agentId={agent.id}
-                  active={active === 'overview'}
-                  onShowTurn={(id) => {
-                    setRequest(id)
-                    show('activity')
-                  }}
+                  active={active === 'runtime' && !request}
+                  onShowTurn={setRequest}
                 />
               }
             />
-            {active === 'permissions' && (
-              <div className="settings-field mt-4">
-                <span className="font-medium text-[var(--color-foreground-muted)]">{t('agentSetup.chat')}</span>
-                <label className="flex min-h-[var(--control-sm-height)] cursor-pointer items-center gap-3 text-caption">
-                  <input
-                    type="checkbox"
-                    disabled={busy}
-                    checked={!!agent.context_window_opt_out}
-                    onChange={() => void toggleContext()}
-                    data-testid="agent-settings-context-window-opt-out"
-                    className="size-4 accent-[var(--color-brand)]"
-                  />
-                  {t('admin.agentSettings.contextOptOut')}
-                </label>
-              </div>
+            {active === 'overview' && (
+              <Button variant="link" size="sm" className="mt-4 px-0" asChild>
+                <Link to={AGENT_MAP_PATH} state={{ focusAgent: agent.id }}>
+                  <Network />{t('agentSetup.viewLinks')}<ChevronRight />
+                </Link>
+              </Button>
             )}
           </div>
-          {connected && (
-            <div hidden={active !== 'model-connection'}>
-              <ModelConnectionPanel
-                agent={agent}
-                updateAgent={store.updateAgent}
-                fetchEngineCatalog={store.fetchEngineCatalog}
-                onConnectionChange={setConnection}
-              />
-            </div>
+          {request && (
+            <Dialog open onOpenChange={open => { if (!open) setRequest(null) }}>
+              <DialogContent className="workspace-ui sm:max-w-2xl" aria-describedby={undefined}>
+                <DialogTitle className="pr-10 [overflow-wrap:anywhere]">{agent.name} · {t('agentSetup.events')}</DialogTitle>
+                <ActivityPanel agentId={agent.id} active focusRequestId={request} />
+              </DialogContent>
+            </Dialog>
           )}
           {(Object.keys(panels) as (keyof typeof panels)[]).map(
             (id) =>
@@ -467,8 +469,8 @@ export function AgentSettings({ agent, store, onDeleted }: { agent: Agent; store
               ),
           )}
           {active === 'manage' && (
-            <div className="form-stack">
-              <p className="text-caption break-words">{t('agentSetup.deleteHint', { name: agent.name })}</p>
+            <div className="settings-option flex-wrap gap-3">
+              <p className="min-w-0 flex-1 basis-64 text-caption break-words">{t('agentSetup.deleteHint', { name: agent.name })}</p>
               <Button
                 variant="destructive"
                 disabled={busy}

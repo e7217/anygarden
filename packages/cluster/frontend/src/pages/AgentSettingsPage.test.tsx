@@ -67,10 +67,13 @@ describe('individual agent settings', () => {
   it('opens basic information first and reads identity from the live record', () => {
     const { change, fetchAgentFiles } = setup()
     expect(screen.getByTestId('overview-name-input')).toHaveValue('Developer')
+    expect(screen.getAllByTestId(/^agent-settings-tab-/)).toHaveLength(7)
     expect(screen.queryByTestId('agent-settings-tab-model-connection')).toBeNull()
+    expect(screen.getByTestId('overview-machine')).not.toBeVisible()
     expect(fetchAgentFiles).not.toHaveBeenCalled()
     change({ ...agent, name: 'Updated', machine_online: false })
     expect(screen.getByTestId('overview-name-input')).toHaveValue('Updated')
+    open("runtime")
     expect(screen.getByText('unreachable')).toBeVisible()
   })
   it('separates permission controls from identity and saves the context option', () => {

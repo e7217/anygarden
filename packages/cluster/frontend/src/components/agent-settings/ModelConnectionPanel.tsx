@@ -197,7 +197,7 @@ export default function ModelConnectionPanel({ agent, updateAgent, fetchEngineCa
   // Reasoning follows the saved connection; engines without levels (Pi) hide it.
   const showReasoning = !!catalog && reasoningLevels.length > 0 && mode === (activeDirect ? 'direct' : 'native')
   return <div className="form-stack">
-    <div className="form-field">
+    <div className="settings-field">
       <label htmlFor="model-provider-source" className="block text-caption font-medium">{t('admin.modelConnection.providerSource')}</label>
       <Select id="model-provider-source" value={mode} disabled={busy}
         onChange={event => {
@@ -244,7 +244,7 @@ export default function ModelConnectionPanel({ agent, updateAgent, fetchEngineCa
         <Button disabled={busy} onClick={() => void switchToCodexLogin()}>{t('admin.modelConnection.useCodexLogin')}</Button>
       </div>
     </div> : <div className="form-stack">
-      <label className="form-field text-caption font-medium">{t('admin.modelConnection.model')}
+      <label className="settings-field font-medium">{t('admin.modelConnection.model')}
         <Select aria-label={t('admin.modelConnection.agentModel')} value={agent.model ?? ''} disabled={busy || !catalog}
           onChange={event => void saveModel(event.target.value)}>
           <option value="">{t('admin.modelConnection.defaultModel', { model: catalog?.default_model ?? t('admin.modelConnection.engineDefault') })}</option>
@@ -254,7 +254,7 @@ export default function ModelConnectionPanel({ agent, updateAgent, fetchEngineCa
       </label>
       {agent.placed_on_machine_id && <CodexLoginStatus machineId={agent.placed_on_machine_id} />}
     </div>}
-    {showReasoning && <label className="form-field text-caption font-medium">{t('admin.modelConnection.reasoning')}
+    {showReasoning && <label className="settings-field font-medium">{t('admin.modelConnection.reasoning')}
       <Select aria-label={t('admin.modelConnection.reasoningEffort')} value={agent.reasoning_effort ?? ''} disabled={busy}
         onChange={event => void saveReasoning(event.target.value)}>
         <option value="">{t('admin.modelConnection.default')}</option>

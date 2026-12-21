@@ -24,6 +24,7 @@ export default function MasterDesignation({ agent, updateAgent }: Props) {
   const [recommended, setRecommended] = useState(true)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [permissionsApplied, setPermissionsApplied] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -50,6 +51,7 @@ export default function MasterDesignation({ agent, updateAgent }: Props) {
   const run = async (action: () => Promise<unknown>) => {
     setSaving(true)
     setFailed(false)
+    setPermissionsApplied(false)
     try {
       await action()
     } catch {
@@ -67,6 +69,7 @@ export default function MasterDesignation({ agent, updateAgent }: Props) {
           permission_level: 'trusted',
           permission_level_set: true,
         })
+        setPermissionsApplied(true)
       }
       setMaster((await designateMaster(agent.id)).agent)
     })
@@ -104,7 +107,7 @@ export default function MasterDesignation({ agent, updateAgent }: Props) {
     ))
   return (
     <>
-      <dt className="self-start pt-2">{t('masterChat.designation.label')}</dt>
+      <dt className="self-start pt-1">{t('admin.overview.state')}</dt>
       <dd className="space-y-1" data-testid="overview-master-chat">
         <div className="flex flex-wrap items-center gap-2">
           <p>{master === undefined ? '…' : status}</p>
@@ -112,7 +115,7 @@ export default function MasterDesignation({ agent, updateAgent }: Props) {
         </div>
         <p className="text-badge text-[var(--color-foreground-muted)]">{t('masterChat.designation.hint')}</p>
         {needsConsent && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="grid justify-items-start gap-1">
             <label className="flex min-h-[var(--control-sm-height)] cursor-pointer items-center gap-2">
               <input
                 id={`${agent.id}-master-recommended`}
@@ -125,12 +128,17 @@ export default function MasterDesignation({ agent, updateAgent }: Props) {
               />
               {t('masterChat.designation.recommended')}
             </label>
+            {recommended && (
+              <p className="mb-1 text-badge font-medium text-[var(--color-warning)]">
+                {t('agentSetup.elevation')}
+              </p>
+            )}
             {action}
           </div>
         )}
         {failed && (
           <p role="alert" className="text-caption text-[var(--color-danger)]">
-            {t('masterChat.designation.failed')}
+            {t(permissionsApplied ? 'agentSetup.masterPartial' : 'masterChat.designation.failed')}
           </p>
         )}
       </dd>
