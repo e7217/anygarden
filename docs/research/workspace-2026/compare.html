@@ -17,14 +17,29 @@
   img { display: block; width: 200% }
   figure[data-view=after] img { transform: translateX(-50%) }
   figure[data-view=both] img { width: 100% }
-  figure[data-phone=true] { max-width: 375px }
-  figure[data-phone=true][data-view=both] { max-width: 750px }
   p { color: #4e5e66 }
 </style>
 <main>
   <header>
     <h1>Anygarden 화면 비교</h1>
     <select aria-label="화면">
+      <optgroup label="두 번째 검토 · 설정과 기능 배치">
+      <option value="nav-general" data-note="프로필과 ID를 남기고 실행 정보와 마스터 지정은 해당 항목으로 이동">일반</option>
+      <option value="nav-rail" data-note="담당 작업과 활동 로그를 바로 열고 모델·머신·권한 행에서 해당 설정으로 이동">에이전트 상세</option>
+      <option value="nav-runtime" data-note="최근 응답, 실행 머신, 모델 연결과 응답 제한을 한 곳에서 확인">실행 환경</option>
+      <option value="nav-permissions" data-note="대화 맥락, 워크스페이스 권한과 마스터 지정의 영향을 함께 표시">권한</option>
+      <option value="nav-tasks" data-note="설정 안에 있던 여러 방의 담당 작업을 선택한 에이전트 위에 표시">담당 작업</option>
+      <option value="nav-activity" data-note="시스템 이벤트와 처리 기록을 에이전트 상세에서 바로 열기">활동 로그</option>
+      <option value="nav-admin" data-note="머신을 보면서 다른 관리 화면으로 바로 이동할 수 있는 사이드바">관리자 화면</option>
+      <option value="nav-admin-menu" data-note="조직, 인프라, 확장 기능, 사용량 및 비용 순서로 여덟 항목을 묶음">관리자 메뉴</option>
+      <option value="nav-personal" data-note="언어·테마와 계정 보안을 한 대화상자에 모아 표시">개인 설정</option>
+      <option value="nav-room-menu" data-note="조회와 관리 동작을 나누고 중지·삭제를 마지막에 배치">룸 메뉴</option>
+      <option value="nav-room" data-note="편집할 항목을 먼저 표시하고 토큰 사용량은 펼쳐서 확인">룸 편집</option>
+      <option value="nav-mobile-runtime" data-note="작은 화면에서도 실행 상태를 보고 바로 연결 설정 변경">모바일 실행 환경</option>
+      <option value="nav-mobile-permissions" data-note="한 화면에서 마스터 지정으로 변경되는 권한을 확인">모바일 권한</option>
+      <option value="nav-mobile-room" data-note="본문을 스크롤하는 동안에도 저장과 취소를 쓸 수 있도록 배치">모바일 룸 편집</option>
+      </optgroup>
+      <optgroup label="첫 번째 검토 · 전체 화면">
       <option value="map" data-note="도구를 묶고 점과 광택을 줄여 실제 위임 경로를 강조">관계도</option>
       <option value="map-phone" data-note="이름을 읽기 쉽게 확대하고 오른쪽 위에 대화 버튼 배치">관계도 · 모바일</option>
       <option value="agents-members" data-note="표 머리글을 고정하고 행과 검색창을 인박스에 맞춤">멤버</option>
@@ -59,6 +74,7 @@
       <option value="invite-test" data-note="기존 세션 종료 안내와 참여 양식">게스트 초대</option>
       <option value="guest" data-note="현재 방으로 제한된 대화">게스트 대화</option>
       <option value="unknown" data-note="홈으로 복귀">잘못된 주소</option>
+      </optgroup>
     </select>
     <fieldset aria-label="보기">
       <label><input type="radio" name="view" value="before">기존</label>
@@ -78,10 +94,15 @@
     const item = select.selectedOptions[0]
     const choice = document.querySelector('input:checked')
     frame.dataset.view = choice.value
-    document.querySelector('p').textContent = item.dataset.note
+    const base = item.value.startsWith('nav-') ? 'PR 057b68d' : 'main 3136735'
+    document.querySelector('p').textContent = base + ' 기준 · ' + item.dataset.note
     image.alt = item.textContent + ' · ' + choice.parentElement.textContent
-    image.onload = () => { frame.dataset.phone = image.naturalWidth < image.naturalHeight }
+    const fit = () => {
+      frame.style.maxWidth = image.naturalWidth / (frame.dataset.view === 'both' ? 1 : 2) + 'px'
+    }
+    image.onload = fit
     image.src = 'screens/' + item.value + '.webp'
+    if (image.complete) fit()
   }
   document.addEventListener('change', render)
   render()
