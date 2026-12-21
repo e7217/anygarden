@@ -1,0 +1,42 @@
+# Anygarden UI review · 2026-12-21
+
+Base `3136735` · branch `feat/workspace-ui-polish` · stop at green PR for design review.
+
+## Evidence and decisions
+
+- [x] Trace the shell, all routes in App.tsx, shared controls, tokens and preview. Keep the radial layout, panel resizing, room and approval permissions, existing drafts, and the modal/direct link distinction from [the workspace plan](2026-12-17-agent-workspace-v2.md).
+- [x] Inspect real routes in Chromium. Use the local SQLite approval harness for administration, topology, runs and inbox. Use controlled REST/WS responses for the populated map, conversation, settings, guest, machines and inbox. Keep these two data sources separate. No production data. Check login, registration availability, invite, guest, missing route and dev federation preview as well. Redirect aliases share their destination.
+- [x] Compare [nine renders](../research/workspace-2026/directions.png). In each row the same 1440 × 900 viewport and sample responses are used. To reproduce the styling, inject [studies.css](../research/workspace-2026/studies.css) into the base application and set html.dataset.study to A, B or C. The sheets are design experiments, excluded from the shipped app.
+- A uses a 208px rail and 40px list rhythm. Fits the most records but stripes compete with selection and the narrow rail shortens project names.
+- B uses neutral paper, quiet groups and a teal selection. Keep its light navigation, distinguish sections by spacing, preserve current saved widths. Use more compact fine-pointer rows where a single line fits.
+- C pairs a dark sidebar and wide spacing. Strong separation, but steals attention from the chat, loses rows and competes with agent activity. Retain a clear dark theme throughout instead.
+
+### Reference decisions
+
+| Evidence | Keep | Leave out |
+| --- | --- | --- |
+| [Linear inbox](https://linear.app/docs/inbox) | Group actionable updates, prioritize subject and quiet the time | Another priority queue alongside My actions |
+| [Vercel table](https://vercel.com/geist/table) and [fields](https://vercel.com/geist/input) | Align comparable values and field accessories | Converting variable-length conversations into rows |
+| [Raycast actions](https://manual.raycast.com/action-panel) | Actions near the selection, keyboard exit | Hiding the primary action behind a shortcut |
+| [Supabase](https://supabase.com/docs/guides/deployment/branching/dashboard) | Persistent scope near the working view | Repeating project context in every heading |
+| [Resend](https://resend.com/docs/dashboard/emails/manage-emails) | Filters adjacent to delivery records | Equating a decision with successful delivery |
+| [Cursor 2.0](https://cursor.com/changelog/2-0) | Keep agents and work available beside the current task | A permanent extra column per agent |
+| [Obsidian](https://obsidian.md/help/plugins/graph) | Legible nodes and local connections | Continuous repositioning of saved nodes |
+| [shadcn Field](https://ui.shadcn.com/docs/components/radix/field) | Associate labels, hints and errors. Separate only major groups | A rule between every pair of fields |
+
+### Baseline triage
+
+| Priority | Surface and impact | Action |
+| --- | --- | --- |
+| High | Inbox at 1440 × 900, launcher obscures the last update. Narrow screens lose working width. | Keep records and their controls clear of the overlay, verify at 375 and 768. |
+| High | On selected map nodes the floating summary and rail repeat identity. Heavy grid, controls and glow compete with the live route. | Quiet the field and duplicated metadata, retain alert links, activity and keyboard paths. |
+| Medium | Sidebar and chat use different header heights. Project names lack the visual anchor used by adjacent destinations. | Align the shell, distinguish projects, retain the split and collapsed modes. |
+| Medium | Inbox, runs and directory compete for attention with strong filter borders and saturated labels. | Single-line density, secondary metadata, aligned search and focus. |
+| Medium | Chat and thread use teal across headers, summaries, controls and messages. | Reserve emphasis for action and selection. Keep the existing column, input and context. |
+| Medium | Settings, workspace, machine and admin screens interleave dashed boxes, dividers and form sections. | Reuse quiet fields, consistent grouping, restrained empty states and explicit error text. |
+| Medium | Login and invite are anonymous forms with inconsistent title scales. | Reuse the shell identity and field rhythm, keep language and theme controls. |
+| Low | New user, unavailable and stale-data paths need separate review. | Recheck first use, loading, offline, long labels, errors and empty content. |
+
+### Delivery log
+
+Research and baseline complete. Next implement shared tokens and components, shell, agents, conversations, inbox and administration. Inspect two rounds of product renders, run regressions and attach evidence before PR.
