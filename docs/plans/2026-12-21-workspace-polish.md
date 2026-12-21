@@ -39,7 +39,7 @@ Base `3136735` · branch `feat/workspace-ui-polish` · stop at green PR for desi
 
 ### Delivery log
 
-Research and baseline complete. Next implement shared tokens and components, shell, agents, conversations, inbox and administration. Inspect two rounds of product renders, run regressions and attach evidence before PR.
+The entries below record successive checkpoints. The latest results and remaining review gates are at the end.
 
 - [x] Shared primitives. Neutral surfaces, separate message tint, field and button edges, control radius and timing, brand mark, sticky table rhythm. Desktop minima 44 / 52 / 48 for inbox / members / runs. Touch unchanged. First preview check passed five widths × two themes × two languages × two pointers. Next verify actual route geometry and content.
 
@@ -47,3 +47,12 @@ Research and baseline complete. Next implement shared tokens and components, she
 
 - [x] Second pass and follow-up. Restored the same header for collapsed and expanded navigation. Moved the phone launcher into the header on PageShell and welcome routes, preserving a single button and the mounted panel across resizes. At overview zoom kept the 124px layout box, compensated the label scale and limited long labels to one line. Compared 375px paths, populated desktop, dark conversation and a 50-person hub. Selected details retain full names.
 - [x] New account and failure review. Exercised sign-in to empty workspace and project creation dialog. Inbox HTTP 503 previously declared an empty result and zero records. Added retry and explicit stale-list feedback, and suppressed false empty and missing-link notices. Checked 1,447 unit tests and 40 component preview configurations. Remaining steps are final browser verification, evidence and CI.
+
+### Final verification
+
+- [x] [34 before/after pairs](../research/workspace-2026/README.md) cover the main routes, compact layouts, settings overlays, approval, administration, onboarding and recovery. Open [compare.html](../research/workspace-2026/compare.html) locally for a fixed-position toggle. Verified decoding, crop position and overflow for every pair in all three modes at 375px and 1440px.
+- [x] Rechecked populated and empty workspaces, long labels, a 50-agent hub, pending and completed delegation, approval detail and failed loading. Reviewed focus return, keyboard activation, reduced motion, phone interaction and opening the first project dialog. The list footer now clears the launcher and the phone header owns one accessible launcher.
+- [x] Chromium layout sweep with reduced motion across 375, 768, 1024, 1440 and 1920px, light and dark, Korean and English, mouse and touch. 520 checks across sign-in, map, selection, modal, directory, inbox, runs, machines, skills, MCP templates, users, invitation and missing route. Other views use targeted coverage. Responsive emulation and fixture conversations do not establish physical device or live provider behavior.
+- [x] Frontend production build, 1,447 unit tests, 40 design preview combinations and 170 Playwright tests passed. Coverage includes search and return from settings, delegation through final reply, approvals and results, file edits across selections and opening conversations from a selection. Updated the design preview and refreshed local design sync outputs.
+- [x] Cluster regression suite from `packages/cluster` with `uv run pytest -q -n logical` passed 4,856 tests with 2 skips and 99 warnings. An earlier concurrent run had one SQLite foreign-key failure in the guest websocket send test. All ten tests in that file and the independent full rerun passed. No backend changes.
+- [ ] Check the PR workflow on GitHub at the pushed revision. Record the outcome in the PR. Hold merge, release and deployment pending final design review.
