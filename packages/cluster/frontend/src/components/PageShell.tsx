@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { useAgents } from '@/hooks/useAgents'
+import { MobileLauncherDock } from './master-chat/LauncherDock'
 import Sidebar from '@/components/Sidebar'
 import SidebarExpandButton from '@/components/SidebarExpandButton'
 import { Button } from '@/components/ui/button'
@@ -90,8 +91,9 @@ export default function PageShell({
               {navigation}
             </>
           ) : (
-            <span className="text-caption font-semibold tracking-tight">{title}</span>
+            <span className="min-w-0 truncate text-caption font-semibold tracking-tight">{title}</span>
           )}
+          <MobileLauncherDock />
         </div>
         {scroll ? <div className="flex-1 overflow-auto">{children}</div> : children}
       </main>

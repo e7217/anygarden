@@ -24,6 +24,7 @@ export default function InboxPage() {
 function Inbox({ userId }: { userId: string | null }) {
   const { t, formatNumber } = useLocale()
   const inbox = useProjectInbox(userId)
+  const loadFailed = !!inbox.error && !inbox.items.length
   const [params, setParams] = useSearchParams()
   const focused = params.get('item')
   const type = inboxTypes.find((value) => value === params.get('type')) ?? 'all'
@@ -115,9 +116,11 @@ function Inbox({ userId }: { userId: string | null }) {
                 aria-current={type === value ? 'page' : undefined}
               >
                 {t(`inbox.tab.${value}`)}
-                <span className="text-badge tabular-nums">
-                  {formatNumber(value === 'all' ? pool.length : pool.filter((row) => row.item.type === value).length)}
-                </span>
+                {!loadFailed && !inbox.loading && (
+                  <span className="text-badge tabular-nums">
+                    {formatNumber(value === 'all' ? pool.length : pool.filter((row) => row.item.type === value).length)}
+                  </span>
+                )}
               </Link>
             ))}
           </nav>
@@ -135,11 +138,15 @@ function Inbox({ userId }: { userId: string | null }) {
       }
     >
       {inbox.error && (
-        <p className="px-4 py-2 text-caption text-[var(--color-danger)]" role="alert">
-          {inbox.error}
-        </p>
+        <div className="flex items-center gap-3 bg-[var(--color-warning-soft)] px-4 py-2 text-caption text-[var(--color-warning)]" role="alert">
+          <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+            <p className="font-medium">{t(loadFailed ? 'inbox.loadFailed' : 'inbox.stale')}</p>
+            <p className="text-badge">{inbox.error}</p>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => void inbox.refresh()}>{t('common.retry')}</Button>
+        </div>
       )}
-      {!inbox.loading && focused && !selected && (
+      {!inbox.loading && !inbox.error && focused && !selected && (
         <p className="p-4 text-caption" role="status">
           {t('inbox.unavailable')}
         </p>
@@ -168,6 +175,7 @@ function Inbox({ userId }: { userId: string | null }) {
               />
               <Input
                 ref={searchInput}
+                density="compact"
                 aria-label={t('inbox.search')}
                 placeholder={t('inbox.search')}
                 value={search}
@@ -194,6 +202,7 @@ function Inbox({ userId }: { userId: string | null }) {
             </div>
             <Button
               id="inbox-mine"
+              size="sm"
               variant="outline"
               aria-pressed={state === 'mine'}
               onClick={() => {
@@ -215,6 +224,7 @@ function Inbox({ userId }: { userId: string | null }) {
               </span>
             </Button>
             <Select
+              density="compact"
               id="inbox-project"
               aria-label={t('inbox.project')}
               value={project}
@@ -231,6 +241,7 @@ function Inbox({ userId }: { userId: string | null }) {
               ))}
             </Select>
             <Select
+              density="compact"
               id="inbox-state"
               aria-label={t('inbox.state')}
               value={state === 'mine' ? '' : state}
@@ -260,7 +271,7 @@ function Inbox({ userId }: { userId: string | null }) {
               onSort={() => setAscending(!ascending)}
               onSelect={(id) => select(selected?.item.id === id ? null : id)}
             />
-          ) : (
+          ) : loadFailed ? null : (
             <div className="grid flex-1 content-start justify-items-center gap-3 py-12 text-caption text-[var(--color-foreground-muted)]">
               <p role="status">{t('inbox.empty')}</p>
               {hasFilters && (
@@ -270,7 +281,7 @@ function Inbox({ userId }: { userId: string | null }) {
               )}
             </div>
           )}
-          <div className="inbox-footer text-badge text-[var(--color-foreground-muted)]">
+          <div hidden={inbox.loading || loadFailed} className="inbox-footer text-badge text-[var(--color-foreground-muted)]">
             <span role="status">{t('inbox.total', { count: formatNumber(rows.length) })}</span>
             {!!rows.length && hasFilters && (
               <Button size="sm" variant="link" onClick={clearFilters}>

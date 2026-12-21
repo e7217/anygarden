@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import {
   BaseEdge, Controls, Background, Handle, NodeToolbar, Position, ReactFlow, ReactFlowProvider,
   applyNodeChanges, getBezierPath, useNodesInitialized, useNodesState, useInternalNode,
@@ -188,6 +188,9 @@ function CanvasInner({ radial, toggleLayout, restoreFocus, agents, links, userId
   const restored = useRef(false)
   const canvasWidth = useStore(state => state.width)
   const canvasHeight = useStore(state => state.height)
+  // Compensate for fit-to-screen shrinking 12px labels to as little as 3.6px.
+  // Quantize to tenths so panning and most zoom ticks do not re-render the map.
+  const labelScale = useStore(state => Math.max(1, Math.min(2.5, Math.round(9 / state.transform[2]) / 10)))
   const previousSize = useRef({ width: 0, height: 0 })
   const toolbarRef = useRef<HTMLDivElement>(null)
   const fitOptions = useCallback(() => fitViewOptions(toolbarRef.current), [])
@@ -347,7 +350,10 @@ function CanvasInner({ radial, toggleLayout, restoreFocus, agents, links, userId
     saveCenters(Object.fromEntries([...positions].map(([id, pos]) => [id, centerOf(id, pos)])), true)
     requestAnimationFrame(() => { void rf.fitView({ ...fitOptions(), duration: viewportDuration() }) })
   }, [centerOf, positions, saveCenters, rf, setLocalNodes, fitOptions])
-  return <div data-layout={radial ? 'radial' : 'layered'} className="agent-links-root relative h-full w-full" role="application" aria-label={t('agentLinks.canvasLabel')} onKeyDown={e => { if (e.key === 'Escape') select(null) }}>
+  return <div
+    style={{ '--map-label-scale': labelScale } as CSSProperties}
+    data-overview={labelScale > 1 || undefined}
+    data-layout={radial ? 'radial' : 'layered'} className="agent-links-root relative h-full w-full" role="application" aria-label={t('agentLinks.canvasLabel')} onKeyDown={e => { if (e.key === 'Escape') select(null) }}>
     <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
       onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
       onConnect={c => { if (c.source && c.target) onConnect(c.source, c.target) }} onConnectEnd={onConnectEnd} isValidConnection={isValidConnection}

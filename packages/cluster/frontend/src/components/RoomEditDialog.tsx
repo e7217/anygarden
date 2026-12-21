@@ -283,7 +283,7 @@ export default function RoomEditDialog({ roomId, open, onOpenChange, onSaved }: 
               <div className="form-field">
                 <label
                   htmlFor="room-edit-context-window"
-                  className="flex cursor-pointer items-start gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-2.5"
+                  className="flex min-h-[var(--target-touch)] cursor-pointer items-start gap-3 py-2"
                 >
                   <input
                     id="room-edit-context-window"
@@ -291,7 +291,7 @@ export default function RoomEditDialog({ roomId, open, onOpenChange, onSaved }: 
                     type="checkbox"
                     checked={contextWindowEnabled}
                     onChange={e => setContextWindowEnabled(e.target.checked)}
-                    className="mt-0.5"
+                    className="mt-0.5 size-4 shrink-0 accent-[var(--color-brand)]"
                   />
                   <span className="flex-1 space-y-0.5">
                     <span className="block text-caption font-medium text-[var(--color-foreground)]">
@@ -324,7 +324,7 @@ export default function RoomEditDialog({ roomId, open, onOpenChange, onSaved }: 
         {successFlash && (
           <div
             role="status"
-            className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3 py-2 text-caption text-[var(--color-foreground)]"
+            className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-alt)] px-3 py-2 text-caption text-[var(--color-foreground)]"
           >
             {successFlash}
           </div>

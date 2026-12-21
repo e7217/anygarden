@@ -713,6 +713,15 @@ code, pre, kbd, samp {
   animation: dialog-enter var(--overlay-duration) cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.launcher-dock .master-chat-launcher {
+  width: var(--target-touch);
+  height: var(--target-touch);
+  background: var(--color-brand-tint-bg);
+  color: var(--color-brand-text);
+  box-shadow: none;
+  border-radius: var(--radius-md);
+}
+
 /* ROOM-17 (#1073) — the master chat panel rises from its launcher. */
 .master-chat-panel {
   animation: dialog-enter var(--overlay-duration) cubic-bezier(0.16, 1, 0.3, 1);
@@ -826,14 +835,16 @@ code, pre, kbd, samp {
     padding: var(--space-3) var(--layout-panel-padding);
   }
   .ui-control {
+    border-color: var(--color-border-strong);
     transition: border-color var(--feedback-duration), background-color var(--feedback-duration);
   }
-  .ui-control[aria-invalid="true"] { border-color: var(--color-danger); }
+
   @media (hover: hover) {
     .ui-control:enabled:hover { border-color: var(--color-foreground-muted); }
   }
   .ui-control:focus-visible { border-color: var(--color-brand-focus); }
   .ui-control:disabled { background: var(--color-surface-alt); }
+  .ui-control[aria-invalid="true"] { border-color: var(--color-danger); }
 }
 
 /* Dense data tables share the workspace text scale, rules and pointer targets. */

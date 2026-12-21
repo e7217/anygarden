@@ -28,7 +28,7 @@
   min-width: 0;
 }
 .inbox-details { width: 22.5rem; }
-.inbox-footer {
+.inbox-footer:not([hidden]) {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -36,13 +36,15 @@
 }
 /* Keep the launcher off the final row, including its time and status.
    When details are open their own scroll region has bottom clearance. */
-body:has(.inbox-body):not(:has(.inbox-details)) [data-testid="master-chat"] {
-  bottom: max(var(--space-1), env(safe-area-inset-bottom));
-  right: var(--layout-panel-padding);
-}
-body:has(.master-chat-launcher) .inbox-body:not(:has(.inbox-details)) .inbox-footer {
-  min-height: calc(3.25rem + max(var(--space-1), env(safe-area-inset-bottom)));
-  padding-right: calc(var(--layout-panel-padding) + 3.75rem);
+@media (width >= 48rem) {
+  body:has(.inbox-list:only-child) .master-chat-widget {
+    bottom: max(var(--space-2), env(safe-area-inset-bottom));
+    right: var(--layout-panel-padding);
+  }
+  body:has(.master-chat-launcher) .inbox-list:only-child .inbox-footer {
+    min-height: calc(3.25rem + max(var(--space-2), env(safe-area-inset-bottom)));
+    padding-right: calc(var(--layout-panel-padding) + 3.75rem);
+  }
 }
 .inbox-footer { border-top: 1px solid var(--color-border); min-height: var(--control-sm-height); }
 .inbox-search { flex: 1; min-width: 0; max-width: 21.5rem; }

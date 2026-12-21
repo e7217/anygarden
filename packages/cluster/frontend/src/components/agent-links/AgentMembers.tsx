@@ -202,7 +202,7 @@ export function AgentMembers({
           </Button>
         </div>
       )}
-      <div ref={scroll} data-testid="members-scroll" className="min-h-0 flex-1 overflow-y-auto pb-20">
+      <div ref={scroll} data-testid="members-scroll" className="min-h-0 flex-1 overflow-y-auto pb-4 md:pb-20">
         <Table aria-label={t('agentLinks.members')} containerClassName="overflow-visible" className="workspace-table table-fixed">
           <TableHeader className="bg-[var(--color-surface-alt)]">
             <TableRow>

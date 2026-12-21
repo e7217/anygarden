@@ -815,6 +815,11 @@ test.describe('agent links', () => {
           await expect(page.locator('.react-flow__edge')).toHaveCount(5)
           await expect(page.getByTestId('rf__node-a-design').locator('.agent-link-node__name')).toHaveText(graphAgents[3].name)
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+          // The map scales the name independently at overview zoom. Check the
+          // rendered line, since font-size alone does not include transforms.
+          await expect.poll(() => hub.locator('.agent-link-node__name').evaluate(el =>
+            el.getBoundingClientRect().height,
+          )).toBeGreaterThanOrEqual(9)
           await capture(`${theme}-${locale}-${width}`)
           await expectFitted()
           await hub.click()
