@@ -14,6 +14,8 @@ interface SearchResult {
   content: string
   created_at: string
   snippet: string
+  room_name?: string | null
+  author_name?: string | null
 }
 
 interface SearchDialogProps {
@@ -89,7 +91,7 @@ export default function SearchDialog({ open, onClose, projectId }: SearchDialogP
               key={r.message_id}
               className="min-h-[var(--control-height)] w-full px-4 py-2.5 text-left hover:bg-[var(--color-surface-alt)] transition-colors"
               onClick={() => {
-                navigate(`/rooms/${r.room_id}`)
+                navigate(`/rooms/${r.room_id}?${new URLSearchParams({ message: r.message_id })}`)
                 onClose()
               }}
             >
@@ -100,7 +102,8 @@ export default function SearchDialog({ open, onClose, projectId }: SearchDialogP
               <div className="text-badge font-normal text-[var(--color-foreground-subtle)] mt-0.5">
                 {/* #514 — share the chat bubble's #93-safe formatter: today
                     shows the time, older results are prefixed with the date. */}
-                {formatMessageTimestamp(r.created_at, new Date(), locale)}
+                {[r.room_name, r.author_name, formatMessageTimestamp(r.created_at, new Date(), locale)]
+                  .filter(Boolean).join(' · ')}
               </div>
             </button>
           ))}

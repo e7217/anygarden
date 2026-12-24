@@ -2264,6 +2264,98 @@ class TestAgentCausalLink:
             assert "request_id" not in stored.extra_metadata
             assert not {"turn_attempt", "turn_generation", "turn_lease"} & stored.extra_metadata.keys()
 
+    @pytest.mark.asyncio
+    @pytest.mark.req("ENG-17")
+    @pytest.mark.parametrize("outcome", ["failed", "timeout", "retry_exhausted", "rejected"])
+    async def test_failure_notice_is_stored_and_its_turn_fails(self, make_room, outcome) -> None:
+        from anygarden.db.models import ActivityLog, AgentTurn, AgentTurnAttempt, Message
+        from anygarden.turns.service import create_turn
+
+        env = await make_room(agent_names=["A"])
+        async with env["sf"]() as db:
+            trigger = await append_message(
+                db, room_id=env["room_id"], participant_id=None, content="do it"
+            )
+            turn = await create_turn(
+                db, room_id=env["room_id"], participant_id=env["parts"]["A"],
+                agent_id=env["agents"]["A"], trigger_message_id=trigger.id,
+            )
+            attempt = (await db.scalars(select(AgentTurnAttempt))).one()
+            proof = {
+                "request_id": turn.request_id,
+                "turn_attempt": attempt.attempt_number,
+                "turn_generation": attempt.generation,
+                "turn_lease": attempt.lease_token,
+                "turn_outcome": outcome,
+            }
+            await db.commit()
+        message_id = self._agent_send(
+            env["app"], env["tokens"]["A"], env["room_id"], "It failed", metadata=proof,
+        )
+        async with env["sf"]() as db:
+            turn = (await db.scalars(select(AgentTurn))).one()
+            assert (turn.state, turn.terminal_reason) == ("failed", outcome)
+            assert turn.accepted_message_id == message_id
+            assert (await db.get(Message, message_id)).content == "It failed"
+            events = (await db.scalars(select(ActivityLog.event_type).where(
+                ActivityLog.request_id == turn.request_id))).all()
+            assert events.count("response_failed") == 1
+            assert "response_sent" not in events
+
+    @pytest.mark.asyncio
+    @pytest.mark.req("ENG-17")
+    async def test_notice_of_a_rejected_caller_is_posted_not_kept_as_a_draft(self, make_room) -> None:
+        """The turn closed first; asking peers earlier must not reopen it."""
+        from datetime import UTC, datetime, timedelta
+        from types import SimpleNamespace
+
+        from anygarden.db.models import (
+            AgentTurn,
+            AgentTurnAttempt,
+            Message,
+            PeerAskGroup,
+        )
+        from anygarden.turns.service import create_turn, record_lifecycle
+
+        env = await make_room(agent_names=["A"])
+        async with env["sf"]() as db:
+            trigger = await append_message(
+                db, room_id=env["room_id"], participant_id=None, content="do it"
+            )
+            turn = await create_turn(
+                db, room_id=env["room_id"], participant_id=env["parts"]["A"],
+                agent_id=env["agents"]["A"], trigger_message_id=trigger.id,
+            )
+            # Lifecycle frames count only for an agent that should be running.
+            (await db.get(Agent, env["agents"]["A"])).desired_state = "running"
+            db.add(PeerAskGroup(
+                room_id=env["room_id"], caller_participant_id=env["parts"]["A"],
+                caller_request_id=turn.request_id, state="collecting",
+                deadline_at=datetime.now(UTC) + timedelta(hours=1),
+            ))
+            attempt = (await db.scalars(select(AgentTurnAttempt))).one()
+            turn.state = attempt.state = "leased"  # delivered to the agent
+            lease = {
+                "turn_attempt": attempt.attempt_number,
+                "turn_generation": attempt.generation,
+                "turn_lease": attempt.lease_token,
+            }
+            assert await record_lifecycle(db, agent_id=env["agents"]["A"], frame=SimpleNamespace(
+                request_id=turn.request_id, room_id=env["room_id"],
+                event="handler_finished", outcome="rejected", **lease,
+            ))
+            proof = {"request_id": turn.request_id, "turn_outcome": "rejected", **lease}
+            await db.commit()
+        message_id = self._agent_send(
+            env["app"], env["tokens"]["A"], env["room_id"], "I was busy", metadata=proof,
+        )
+        async with env["sf"]() as db:
+            turn = (await db.scalars(select(AgentTurn))).one()
+            assert (turn.state, turn.terminal_reason) == ("failed", "rejected")
+            assert turn.accepted_message_id == message_id
+            assert (await db.get(Message, message_id)).content == "I was busy"
+            assert (await db.scalars(select(PeerAskGroup.caller_draft))).one() is None
+
     @staticmethod
     async def _human_sender(env, config):
         async with env["sf"]() as db:

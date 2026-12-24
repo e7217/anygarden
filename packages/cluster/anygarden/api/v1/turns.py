@@ -25,6 +25,7 @@ from anygarden.db.models import (
     Task,
 )
 from anygarden.dependencies import get_admin_identity, get_current_identity, get_db
+from anygarden.messages.mentions import render_titles
 from anygarden.rooms.authorization import (
     Capability,
     accessible_room_ids,
@@ -66,6 +67,12 @@ class TurnDetail(TurnOut):
     approval_ids: list[str]
 
 
+TITLE_LIMIT = 160
+# The mentions in front of a request are dropped from its title, so read
+# past them to fill it.
+_EXCERPT_CHARS = 1000
+
+
 # Keep recovery metadata available even when content (e.g. shared rooms)
 # is unavailable. Gate the JOINs, including the search predicate.
 def _history(readable: frozenset[str]):
@@ -77,7 +84,7 @@ def _history(readable: frozenset[str]):
             Room.name,
             Task.title,
             Message.id,
-            func.substr(Message.content, 1, 160),
+            func.substr(Message.content, 1, _EXCERPT_CHARS),
         )
         .outerjoin(
             AgentTurnAttempt,
@@ -132,7 +139,7 @@ async def list_turns(
                 Agent.name.icontains(term, autoescape=True),
                 Room.name.icontains(term, autoescape=True),
                 func.coalesce(
-                    Task.title, func.substr(Message.content, 1, 160)
+                    Task.title, func.substr(Message.content, 1, _EXCERPT_CHARS)
                 ).icontains(term, autoescape=True),
             )
         )
@@ -142,13 +149,24 @@ async def list_turns(
         stmt = stmt.where(AgentTurn.agent_id == agent_id)
     if room_id is not None:
         stmt = stmt.where(AgentTurn.room_id == room_id)
-    return [_turn_out(row) for row in await db.execute(stmt)]
+    return await _turns_out(db, (await db.execute(stmt)).all(), readable)
 
 
-def _turn_out(row) -> TurnOut:
-    turn, attempt, agent, room, task, source_id, excerpt = row
+async def _turns_out(db: AsyncSession, rows, readable: frozenset[str]) -> list[TurnOut]:
+    titles = await render_titles(
+        db,
+        [task or (" ".join(excerpt.split()) if excerpt else excerpt)
+         for *_, task, _source_id, excerpt in rows],
+        visible_room_ids=readable,
+        limit=TITLE_LIMIT,
+    )
+    return [_turn_out(row, title) for row, title in zip(rows, titles, strict=True)]
+
+
+def _turn_out(row, title: str | None) -> TurnOut:
+    turn, attempt, agent, room, _task, source_id, _excerpt = row
     return TurnOut(
-        title=task or excerpt,
+        title=title,
         agent_name=agent,
         room_name=room,
         source_message_id=source_id,
@@ -345,7 +363,7 @@ async def _related(
         Room.id.is_not(None),
         or_(*relations),
     )
-    return [_turn_out(row) for row in await db.execute(stmt)]
+    return await _turns_out(db, (await db.execute(stmt)).all(), readable)
 
 
 @router.get("/{request_id}")
@@ -391,8 +409,9 @@ async def turn_detail(
             )
             for approval_id, operating_room in approvals:
                 ids.append(approval_id)
+    [out] = await _turns_out(db, [row], readable)
     return TurnDetail(
-        **_turn_out(row).model_dump(),
+        **out.model_dump(),
         parents=parents,
         children=children,
         approval_room_id=operating_room,

@@ -12,6 +12,8 @@ import {
   type GoalMaterialize,
   type GoalTriggerType,
 } from '@/lib/goals'
+import { browserTimezone } from '@/lib/drafts'
+import { cronText, DEFAULT_TIMEZONE, scheduleTimezone } from '@/lib/schedule'
 import { useLocale } from '@/i18n/LocaleProvider'
 
 /** #312 — minimal shape needed to render the Agent picker. We only
@@ -100,19 +102,30 @@ export default function GoalForm({
   const [triggerType, setTriggerType] = useState<GoalTriggerType>(source?.trigger_type ?? 'cron')
   const [cronExpr, setCronExpr] = useState(String(source?.trigger_config.cron ?? '0 9 * * *'))
   const [intervalSecs, setIntervalSecs] = useState<number>(Number(source?.trigger_config.interval_seconds ?? 600))
+  // "9 o'clock" means the person's 9. A schedule that already exists keeps
+  // the zone it runs in, so opening the form never moves it.
+  const myTimezone = useMemo(() => browserTimezone(), [])
+  const [timezone, setTimezone] = useState(
+    source?.trigger_type === 'cron' ? scheduleTimezone(source.trigger_config) : myTimezone ?? DEFAULT_TIMEZONE,
+  )
   const [materialize, setMaterialize] =
     useState<GoalMaterialize>(source?.materialize ?? 'interesting_only')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const triggerConfig = useMemo<Record<string, unknown>>(() => {
-    // Keeps the timezone and other settings the form has no field for.
-    const preserved = source?.trigger_type === triggerType ? source.trigger_config : {}
-    if (triggerType === 'cron') return { ...preserved, cron: cronExpr.trim() }
+    // Keeps settings the form has no field for.
+    const preserved: Record<string, unknown> = source?.trigger_type === triggerType ? source.trigger_config : {}
+    if (triggerType === 'cron') {
+      const next = { ...preserved, cron: cronExpr.trim() }
+      // Leave out a zone the schedule already implies: writing it down would
+      // count as a schedule change and reset the next run.
+      return source?.trigger_type === 'cron' && scheduleTimezone(preserved) === timezone ? next : { ...next, timezone }
+    }
     if (triggerType === 'interval')
       return { ...preserved, interval_seconds: Number(intervalSecs) }
     return { ...preserved }
-  }, [source, triggerType, cronExpr, intervalSecs])
+  }, [source, triggerType, cronExpr, intervalSecs, timezone])
 
   const submit = async () => {
     setError(null)
@@ -243,13 +256,26 @@ export default function GoalForm({
           ))}
         </div>
         {triggerType === 'cron' && (
-          <Input
-            aria-label={t('goals.cron')}
-            value={cronExpr}
-            onChange={(e) => setCronExpr(e.target.value)}
-            placeholder="0 9 * * *"
-            className="mt-1 font-mono"
-          />
+          <>
+            <Input
+              aria-label={t('goals.cron')}
+              aria-describedby="goal-schedule-text"
+              value={cronExpr}
+              onChange={(e) => setCronExpr(e.target.value)}
+              placeholder="0 9 * * *"
+              className="mt-1 font-mono"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-x-3">
+              <p id="goal-schedule-text" className="text-caption text-[var(--color-foreground-muted)]">
+                {cronText(t, { cron: cronExpr, timezone })}
+              </p>
+              {myTimezone && timezone !== myTimezone && (
+                <Button type="button" variant="ghost" size="sm" onClick={() => setTimezone(myTimezone)}>
+                  {t('goals.useMyTimezone', { timezone: myTimezone })}
+                </Button>
+              )}
+            </div>
+          </>
         )}
         {triggerType === 'interval' && (
           <Input

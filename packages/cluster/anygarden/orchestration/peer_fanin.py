@@ -430,6 +430,7 @@ _REASON_NOTES = {
     ),
     "deadline": "This agent was still working when the waiting limit ran out.",
     "turn_missing": "This agent's turn no longer exists.",
+    "rejected": "This agent was busy with other requests and did not take the question.",
 }
 
 

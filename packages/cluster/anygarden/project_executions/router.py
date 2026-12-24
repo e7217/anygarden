@@ -16,7 +16,12 @@ from anygarden.auth.dependencies import Identity
 from anygarden.db.execution_request_models import ExecutionRequest
 from anygarden.db.models import Participant, ProjectExecution, Room, Task
 from anygarden.dependencies import get_current_identity, get_db
-from anygarden.rooms.authorization import Capability, require_capability
+from anygarden.messages.mentions import render_titles
+from anygarden.rooms.authorization import (
+    Capability,
+    accessible_room_ids,
+    require_capability,
+)
 
 router = APIRouter(tags=["project executions"])
 log = logging.getLogger(__name__)
@@ -80,6 +85,32 @@ def _summary(execution: ProjectExecution) -> dict:
     }
 
 
+async def _show_names(
+    db: AsyncSession, identity: Identity, slots: list[tuple[dict, str, str]]
+) -> None:
+    """For each (row, source, target): write the source text with names in it."""
+    texts = [row.get(source) for row, source, _ in slots]
+    # Looking up the reader's rooms leaves an audit row for an admin, and
+    # these routes are polled: only do it when a room is named at all.
+    room_ids = (
+        await accessible_room_ids(db, identity=identity, scope="project.executions")
+        if any(text and "<#room:" in text for text in texts)
+        else frozenset()
+    )
+    shown = await render_titles(db, texts, visible_room_ids=room_ids)
+    for (row, _, target), text in zip(slots, shown, strict=True):
+        row[target] = text
+
+
+async def _show_detail_names(db: AsyncSession, identity: Identity, detail: dict) -> dict:
+    # ``objective`` stays as written: the change form edits it and sends it back.
+    await _show_names(db, identity, [
+        *((row, "objective", "display_objective") for row in (detail["execution"], *detail["input_revisions"])),
+        *((row, "title", "title") for row in detail["tasks"]),
+    ])
+    return detail
+
+
 @router.get("/api/v1/rooms/{room_id}/executions")
 async def list_executions(
     room_id: str,
@@ -102,7 +133,9 @@ async def list_executions(
         )
     ).scalars().all()
     from anygarden.project_executions.serialization import execution_summary
-    return [await execution_summary(db, execution, access=access) for execution in executions]
+    summaries = [await execution_summary(db, execution, access=access) for execution in executions]
+    await _show_names(db, identity, [(row, "objective", "display_objective") for row in summaries])
+    return summaries
 
 
 @router.get("/api/v1/executions/{execution_id}")
@@ -124,7 +157,7 @@ async def get_execution(
         raise HTTPException(status_code=404, detail="Project execution not found")
     from anygarden.project_executions.service import get_execution_detail
 
-    return await get_execution_detail(db, execution_id, access=access)
+    return await _show_detail_names(db, identity, await get_execution_detail(db, execution_id, access=access))
 
 
 async def _mutate_execution(execution_id, body, request, identity, db, *, action):
@@ -151,7 +184,7 @@ async def _mutate_execution(execution_id, body, request, identity, db, *, action
     messages = list(db.info.pop("project_execution_messages", []))
     access = await require_capability(db, room_id=execution.operating_room_id,
         identity=identity, capability=Capability.TASK_READ)
-    result = await get_execution_detail(db, execution.id, access=access)
+    result = await _show_detail_names(db, identity, await get_execution_detail(db, execution.id, access=access))
     result["operation"] = mutation_payload(mutation)
     await db.commit()
     # Fanout failure does not turn a committed revision/cancel into a failed
@@ -280,6 +313,7 @@ async def list_execution_requests(
         ))
         from anygarden.project_executions.authorization import disposition
         payloads[-1]["disposition"] = disposition(execution, row.input_revision)[1]
+    await _show_names(db, identity, [(row, "task_title", "task_title") for row in payloads])
     return payloads
 
 
@@ -300,6 +334,7 @@ async def answer_execution_request(
         raise HTTPException(status_code=409, detail={"code": exc.code, "detail": exc.detail}) from exc
     messages = list(db.info.pop("project_execution_messages", []))
     payload = await _request_to_out(db, row)
+    await _show_names(db, identity, [(payload, "task_title", "task_title")])
     await db.commit()
     from anygarden.mcp.project_tools import broadcast_project_messages
     from anygarden.messages.service import fanout_task_event

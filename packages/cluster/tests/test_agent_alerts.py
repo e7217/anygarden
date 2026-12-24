@@ -105,6 +105,18 @@ class TestProblem:
         assert agent_id not in await _alerts(sf, {room.id}, user.id)
 
     @pytest.mark.asyncio
+    @pytest.mark.req("COL-20")
+    @pytest.mark.parametrize("before,expected", [("completed", False), ("failed", True)])
+    async def test_a_request_refused_while_busy_changes_nothing(self, ws_env, before, expected) -> None:
+        sf, room, user = ws_env["session_factory"], ws_env["room"], ws_env["user"]
+        agent_id, _pid = await _agent_in(sf, room.id)
+        await _turn_row(sf, room.id, agent_id, before, minutes=1)
+        await _turn_row(sf, room.id, agent_id, "failed", minutes=2, reason="rejected")
+
+        alerts = await _alerts(sf, {room.id}, user.id)
+        assert (agent_id in alerts) is expected
+
+    @pytest.mark.asyncio
     async def test_silent_tasks_are_not_counted(self, ws_env) -> None:
         sf, room, user = ws_env["session_factory"], ws_env["room"], ws_env["user"]
         agent_id, pid = await _agent_in(sf, room.id)
@@ -157,11 +169,12 @@ class TestWaiting:
 class TestUnread:
     @pytest.mark.asyncio
     @pytest.mark.req("COL-20")
-    async def test_finished_answer_is_unread_until_the_room_is_read(self, ws_env) -> None:
+    @pytest.mark.parametrize("state", ["completed", "failed"])
+    async def test_finished_answer_is_unread_until_the_room_is_read(self, ws_env, state) -> None:
         sf, room, user = ws_env["session_factory"], ws_env["room"], ws_env["user"]
         agent_id, pid = await _agent_in(sf, room.id)
         message_id, seq = await _message(sf, room.id, pid)
-        await _turn_row(sf, room.id, agent_id, "completed", minutes=1, message_id=message_id)
+        await _turn_row(sf, room.id, agent_id, state, minutes=1, message_id=message_id)
         skipped_id, _ = await _message(sf, room.id, pid)
         await _turn_row(sf, room.id, agent_id, "completed", minutes=2, message_id=skipped_id,
                         reason="agent_skipped")
@@ -171,7 +184,8 @@ class TestUnread:
         async with sf() as db:
             (await db.get(Participant, ws_env["participant"].id)).last_read_message_seq = seq
             await db.commit()
-        assert agent_id not in await _alerts(sf, {room.id}, user.id)
+        alerts = await _alerts(sf, {room.id}, user.id)
+        assert alerts.get(agent_id, {}).get("unread_rooms", []) == []
 
 
 class TestVisibility:

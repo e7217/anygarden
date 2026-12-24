@@ -872,13 +872,31 @@ async def deliver_pending_outbox(
     return delivered
 
 
+# Outcomes whose reply is the runtime's failure notice, not an answer.
+FAILURE_REPLY_OUTCOMES = frozenset({"failed", "timeout", "retry_exhausted", "rejected"})
+# The agent was busy with another request and never started this one.
+REJECTED_REASON = "rejected"
+
+
 @dataclass(slots=True)
 class CompletionDecision:
-    outcome: Literal["legacy", "accept", "failure", "idempotent", "stale"]
+    """``accept`` closes the turn as completed. ``accept_failed`` keeps the
+    reply as a message too, but it is a failure notice: the turn ends
+    ``failed`` with ``reply_outcome`` as the reason. ``failure`` is the
+    project-execution counterpart, which leaves the turn open for recovery.
+    """
+
+    outcome: Literal["legacy", "accept", "accept_failed", "failure", "idempotent", "stale"]
     turn: AgentTurn | None = None
     attempt: AgentTurnAttempt | None = None
     existing_message_id: str | None = None
     reason: str | None = None
+    reply_outcome: str | None = None
+
+    @property
+    def accepted(self) -> bool:
+        """The reply is posted and settles its turn."""
+        return self.outcome in {"accept", "accept_failed"}
 
 
 async def _audit_stale(
@@ -1030,6 +1048,18 @@ async def begin_completion(
             "idempotent", turn=turn, existing_message_id=turn.accepted_message_id
         )
 
+    failed_reply = turn.execution_id is None and reply_outcome in FAILURE_REPLY_OUTCOMES
+    if (
+        failed_reply
+        and reply_outcome == REJECTED_REASON
+        and turn.state == "failed"
+        and turn.terminal_reason == REJECTED_REASON
+    ):
+        # The runtime reports the rejection first, which already closed the
+        # turn (``record_lifecycle``); its notice is still owed to the room.
+        return CompletionDecision("accept_failed", turn=turn, attempt=attempt,
+                                  reply_outcome=reply_outcome)
+
     execution_ok, execution_reason, _ = await _execution_gate(
         db, turn, lock=True, completion_attempt=attempt
     )
@@ -1039,9 +1069,7 @@ async def begin_completion(
                            attempt_number=attempt_number, generation=generation)
         return CompletionDecision("stale", turn=turn, reason=reason)
 
-    if turn.execution_id is not None and reply_outcome in {
-        "failed", "timeout", "retry_exhausted", "rejected",
-    }:
+    if turn.execution_id is not None and reply_outcome in FAILURE_REPLY_OUTCOMES:
         # A handler's failure notice is not the accepted result of the task.
         # Keep its completion CAS available for the next bounded attempt.
         # Native termination and retry eligibility come from the authenticated
@@ -1100,6 +1128,9 @@ async def begin_completion(
             )
         )
     attempt.state = "completing"
+    if failed_reply:
+        return CompletionDecision("accept_failed", turn=turn, attempt=attempt,
+                                  reply_outcome=reply_outcome)
     return CompletionDecision("accept", turn=turn, attempt=attempt)
 
 
@@ -1120,33 +1151,54 @@ async def finish_completion(
     turn: AgentTurn,
     attempt: AgentTurnAttempt,
     message_id: str,
+    failure: str | None = None,
 ) -> None:
+    """Close the turn its posted reply settles.
+
+    ``failure`` is the outcome a failure notice reports
+    (:data:`FAILURE_REPLY_OUTCOMES`): the message stays, the turn fails.
+    """
     now = _now()
     turn.accepted_message_id = message_id
     turn.updated_at = now
-    # A visible reply never set a terminal reason; keep the (always ``None``
-    # after the completion CAS) value exactly as it is.
-    await mark_turn_terminal(
-        db,
-        turn,
-        state="completed",
-        reason=turn.terminal_reason,
-        at=now,
-        attempt=attempt,
-        attempt_outcome="ok",
-    )
+    if failure is None:
+        # A visible reply never set a terminal reason; keep the (always
+        # ``None`` after the completion CAS) value exactly as it is.
+        await mark_turn_terminal(
+            db,
+            turn,
+            state="completed",
+            reason=turn.terminal_reason,
+            at=now,
+            attempt=attempt,
+            attempt_outcome="ok",
+        )
+    elif turn.state not in TERMINAL_TURN_STATES:
+        await mark_turn_terminal(
+            db,
+            turn,
+            state="failed",
+            reason=failure,
+            at=now,
+            attempt=attempt,
+            attempt_outcome=failure,
+            attempt_reason=failure,
+        )
+    details = {
+        "room_id": turn.room_id,
+        "attempt": attempt.attempt_number,
+        "generation": attempt.generation,
+        "message_id": message_id,
+    }
+    if failure is not None:
+        details["outcome"] = failure
     db.add(
         ActivityLog(
             agent_id=turn.agent_id,
-            event_type="response_sent",
+            event_type="response_sent" if failure is None else "response_failed",
             request_id=turn.request_id,
             room_id=turn.room_id,
-            details={
-                "room_id": turn.room_id,
-                "attempt": attempt.attempt_number,
-                "generation": attempt.generation,
-                "message_id": message_id,
-            },
+            details=details,
         )
     )
     workspace_ok, _, workspace_attachment = await _workspace_gate(db, turn)
@@ -1161,7 +1213,7 @@ async def finish_completion(
             task_id=turn.task_id,
             source_message_id=turn.trigger_message_id,
             source_thread_root_id=turn.thread_root_id,
-            outcome="ok",
+            outcome=failure or "ok",
             changed_count=0,
             details={"attempt": attempt.attempt_number},
         )
@@ -1307,12 +1359,20 @@ async def record_lifecycle(
             "handler_finished", "engine_call_finished",
         } else None,
     )
+    # A failure notice closed this turn a moment ago; the frame that reports
+    # the same end is recorded, and changes nothing below.
+    settled_by_notice = (
+        frame.event == "handler_finished"
+        and turn.execution_id is None
+        and turn.state == "failed"
+        and turn.accepted_message_id is not None
+    )
     valid = (
         attempt is not None
         and gate is not None
         and workspace_ok
         and execution_ok
-        and turn.state not in {"cancelled", "failed"}
+        and (turn.state not in {"cancelled", "failed"} or settled_by_notice)
         and turn.agent_id == agent_id
         and turn.room_id == frame.room_id
         and (
@@ -1400,6 +1460,8 @@ async def record_lifecycle(
             outcome=getattr(frame, "outcome", None),
             details={"attempt": attempt.attempt_number},
         )
+    if settled_by_notice:
+        return True
     if frame.event == "handler_started":
         if attempt.state in {"pending", "leased"}:
             attempt.state = "started"
@@ -1479,6 +1541,21 @@ async def record_lifecycle(
                     attempt=attempt,
                     attempt_outcome="skipped",
                 )
+        elif (
+            frame.outcome == REJECTED_REASON
+            and turn.execution_id is None
+            and attempt.state in ACTIVE_ATTEMPT_STATES
+            and turn.state in {"pending", "leased", "retrying"}
+        ):
+            # The room's queue was full: the agent never started this request
+            # and says so in a notice right after this frame. Close the turn
+            # now — expiring the lease would let recovery run the request
+            # again and drop the notice.
+            await mark_turn_terminal(
+                db, turn, state="failed", reason=REJECTED_REASON, at=now,
+                attempt=attempt, attempt_outcome=REJECTED_REASON,
+                attempt_reason=REJECTED_REASON,
+            )
         elif attempt.state in ACTIVE_ATTEMPT_STATES:
             # A terminal lifecycle frame normally follows the agent's visible
             # reply, whose completion CAS has already closed the Turn. If that

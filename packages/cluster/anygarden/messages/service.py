@@ -458,13 +458,16 @@ async def _build_task_ws_payload(
         p = await db.get(Participant, task.assignee_participant_id)
         if p is not None:
             agent_id = p.agent_id
+    from anygarden.messages.mentions import render_titles
     from anygarden.task_service import source_thread_root_id
 
+    # One frame reaches everyone in the room, so only this room is named.
+    [title] = await render_titles(db, [task.title], visible_room_ids={task.room_id})
     payload = {
         "id": task.id,
         "room_id": task.room_id,
         "room_name": room_name,
-        "title": task.title,
+        "title": title,
         "status": task.status,
         "assignee_participant_id": task.assignee_participant_id,
         "agent_id": agent_id,
@@ -496,12 +499,15 @@ async def _build_task_ws_payload(
             )
 
             is_current, task_disposition = disposition(execution, task.input_revision)
+            [objective] = await render_titles(
+                db, [execution.objective], visible_room_ids={task.room_id}
+            )
             payload.update(await execution_operation_projection(db, execution))
             payload.update({
                 "execution_id": execution.id,
                 "execution_operating_room_id": execution.operating_room_id,
                 "execution_source_message_id": execution.source_message_id,
-                "execution_objective": execution.objective,
+                "execution_objective": objective,
                 "execution_status": execution.status,
                 "execution_input_revision": execution.input_revision,
                 "is_current": is_current,

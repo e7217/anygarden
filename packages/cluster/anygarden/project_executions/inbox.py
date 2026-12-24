@@ -22,6 +22,7 @@ from anygarden.db.models import (
     Task,
     TaskResult,
 )
+from anygarden.messages.mentions import render_titles
 from anygarden.project_executions.authorization import disposition
 from anygarden.rooms.authorization import (
     Capability,
@@ -36,6 +37,23 @@ def _iso(value: datetime | None) -> str | None:
 
 def _disposition(execution: ProjectExecution, input_revision: int) -> str:
     return disposition(execution, input_revision)[1]
+
+
+async def _name_mentions(db: AsyncSession, items: list[dict], room_ids: frozenset[str]) -> None:
+    """Show names instead of mention tokens in every title of ``items``."""
+    slots = [
+        (holder, key)
+        for item in items
+        for holder, key in (
+            (item, "task_title"), (item.get("task"), "title"),
+            (item.get("question"), "task_title"),
+            (item.get("approval"), "task_title"), (item.get("approval"), "source_task_title"),
+        )
+        if holder and key in holder
+    ]
+    titles = await render_titles(db, [holder[key] for holder, key in slots], visible_room_ids=room_ids)
+    for (holder, key), title in zip(slots, titles, strict=True):
+        holder[key] = title
 
 
 async def list_inbox(db: AsyncSession, *, identity: Identity, targets: dict) -> dict:
@@ -275,6 +293,7 @@ async def list_inbox(db: AsyncSession, *, identity: Identity, targets: dict) -> 
                      "current_action": "decide" if payload["can_decide"] else "read",
                      "created_at": _iso(row.created_at), "updated_at": _iso(row.finished_at or row.executed_at or row.decided_at or row.created_at), "approval": payload})
         items.append(item)
+    await _name_mentions(db, items, room_ids)
     # Identity is the source row/task, never delivery count or event timestamp.
     unique = {item["id"]: item for item in items}
     ordered = sorted(unique.values(), key=lambda item: (item["needs_action"], item["updated_at"], item["id"]), reverse=True)

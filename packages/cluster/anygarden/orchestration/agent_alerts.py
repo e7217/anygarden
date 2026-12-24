@@ -4,11 +4,12 @@ The overview map puts these on each agent's circle. Nothing is stored here:
 every alert is read from the rows that cause it, so it goes away with them.
 
 - failed_rooms: rooms where the agent's latest finished turn failed. A later
-  completed turn in the same room clears it; a cancelled one does not.
+  completed turn in the same room clears it; a cancelled one does not. A
+  request the agent refused because it was busy says nothing either way.
 - waiting: requests from the agent waiting on a person — workspace action
   approvals still open, and project approvals and questions from the inbox.
-- unread_rooms: rooms with a finished answer of the agent the person has not
-  read yet (skipped turns do not count).
+- unread_rooms: rooms with a finished answer or failure notice of the agent
+  the person has not read yet (skipped turns do not count).
 - queued_tasks: tasks assigned to the agent that have not started.
 
 Failed tasks are not alerts (#1077): their titles are the person's own
@@ -26,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from anygarden.db.models import AgentTurn, Message, Participant, Task
 from anygarden.db.workspace_action_models import WorkspaceActionRequest
+from anygarden.turns.service import REJECTED_REASON
 
 # The overview only needs a few of each to link to; counts stay exact.
 LIST_LIMIT = 5
@@ -70,7 +72,8 @@ async def agent_alerts(
     finished = (
         select(AgentTurn.agent_id, AgentTurn.room_id, AgentTurn.state, latest)
         .where(AgentTurn.room_id.in_(room_ids), AgentTurn.agent_id.is_not(None),
-               AgentTurn.state.in_(("completed", "failed")))
+               AgentTurn.state.in_(("completed", "failed")),
+               func.coalesce(AgentTurn.terminal_reason, "") != REJECTED_REASON)
         .subquery()
     )
     for agent_id, room_id in (await db.execute(
@@ -110,7 +113,7 @@ async def agent_alerts(
         select(AgentTurn.agent_id, Message.room_id)
         .join(Message, Message.id == AgentTurn.accepted_message_id)
         .join(me, me.c.room_id == Message.room_id)
-        .where(AgentTurn.state == "completed", AgentTurn.agent_id.is_not(None),
+        .where(AgentTurn.state.in_(("completed", "failed")), AgentTurn.agent_id.is_not(None),
                func.coalesce(AgentTurn.terminal_reason, "") != "agent_skipped",
                Message.seq > func.coalesce(me.c.last_read_message_seq, -1))
         .distinct()

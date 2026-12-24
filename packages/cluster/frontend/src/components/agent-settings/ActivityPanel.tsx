@@ -82,7 +82,9 @@ function deriveOutcome(events: ActivityLog[]): TurnOutcome {
 // #222 — system events (start_requested / stop_requested /
 // state_changed / replacement_requested) are lifecycle-independent
 // so they land in a dedicated "System" section rather than forming a
-// null-request_id pseudo-turn.
+// null-request_id pseudo-turn. A request whose only rows are
+// ``stale_completion`` goes there too: another agent (or an earlier
+// attempt) already closed it, so this agent never had a turn to finish.
 export function splitLogs(
   logs: ActivityLog[],
 ): { turns: Turn[]; system: ActivityLog[] } {
@@ -99,6 +101,10 @@ export function splitLogs(
   }
   const turns: Turn[] = []
   for (const [requestId, rawEvents] of byRequest.entries()) {
+    if (rawEvents.every(e => e.event_type === 'stale_completion')) {
+      system.push(...rawEvents)
+      continue
+    }
     const events = [...rawEvents].sort((a, b) =>
       a.timestamp === b.timestamp ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.timestamp.localeCompare(b.timestamp),
     )
@@ -130,6 +136,9 @@ export function splitLogs(
         finalOutcome = null
         durationMs = null
         error = null
+      }
+      if (e.event_type === 'response_failed') {
+        finalOutcome = (str(d.outcome) as EngineOutcome | null) ?? 'failed'
       }
       if (e.event_type === 'handler_finished') {
         finalOutcome = (str(d.outcome) as EngineOutcome | null) ?? finalOutcome
