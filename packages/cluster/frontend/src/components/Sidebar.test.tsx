@@ -447,7 +447,30 @@ describe('Sidebar — agent actions requested from chat', () => {
     expect(roomsMockState.createAgentDM).not.toHaveBeenCalled()
   })
 
+  it('looks again before creating: the list may not have loaded yet [AGT-15]', async () => {
+    const loaded = roomsMockState.agentDMs
+    roomsMockState.agentDMs = []
+    roomsMockState.fetchAgentDMs.mockResolvedValueOnce(loaded)
+    renderSidebar()
+    act(() => { requestAgentAction('a1', 'direct-message'); requestAgentAction('a1', 'direct-message') })
+    await waitFor(() => expect(screen.getByTestId('current-path')).toHaveTextContent('/rooms/dm1'))
+    expect(roomsMockState.fetchAgentDMs).toHaveBeenCalledOnce()
+    expect(roomsMockState.createAgentDM).not.toHaveBeenCalled()
+  })
+
+  it('does not create a second conversation when the list cannot be read [AGT-15]', async () => {
+    roomsMockState.agentDMs = []
+    roomsMockState.fetchAgentDMs.mockResolvedValueOnce(null)
+    const alert = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    renderSidebar()
+    act(() => requestAgentAction('a1', 'direct-message'))
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Conversations could not be loaded. Try again.'))
+    alert.mockRestore()
+    expect(roomsMockState.createAgentDM).not.toHaveBeenCalled()
+  })
+
   it('creates a DM when the agent has none', async () => {
+    roomsMockState.fetchAgentDMs.mockResolvedValueOnce(roomsMockState.agentDMs)
     roomsMockState.createAgentDM.mockResolvedValueOnce({ id: 'dm-new' })
     renderSidebar()
     act(() => requestAgentAction('a2', 'direct-message'))

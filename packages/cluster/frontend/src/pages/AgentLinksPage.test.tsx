@@ -13,12 +13,12 @@ const authMock = vi.hoisted(() => ({ user: { id: 'u', is_admin: true } }))
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: authMock.user }) }))
 // The create-agent flow is the sidebar's own dialog; here it only has to open.
 vi.mock('@/components/SidebarCreateAgentDialog', () => ({
-  default: ({ open, onCreated }: { open: boolean; onCreated: (agent: unknown) => void }) => open
-    ? <div role="dialog" aria-label="create agent"><button type="button" onClick={() => onCreated({ id: 'new' })}>created</button></div>
+  default: ({ open, onCreated }: { open: boolean; onCreated: (agent: unknown, outcome: unknown) => void }) => open
+    ? <div role="dialog" aria-label="create agent"><button type="button" onClick={() => onCreated({ id: 'new', dm_room_id: 'dm-new' }, { roomIds: [], keyFailed: false })}>created</button></div>
     : null,
 }))
 const roomsMock = vi.hoisted(() => ({ rooms: {} as Record<string, { id: string; name: string; has_updates?: boolean }[]> }))
-vi.mock('@/hooks/useRooms', () => ({ useRooms: () => ({ createAgentDM: vi.fn(), rooms: roomsMock.rooms, agentDMs: [] }) }))
+vi.mock('@/hooks/useRooms', () => ({ useRooms: () => ({ fetchAgentDMs: vi.fn(), createAgentDM: vi.fn(), rooms: roomsMock.rooms, agentDMs: [] }) }))
 // The page frame and the xyflow canvas need a real layout engine; the
 // stand-ins expose the canvas callbacks as plain buttons.
 vi.mock('@/components/PageShell', () => ({

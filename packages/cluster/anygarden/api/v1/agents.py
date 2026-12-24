@@ -442,6 +442,32 @@ async def _agent_out(request: Request, db: AsyncSession, agent: Agent) -> AgentO
     return (await _agents_out(request, db, [agent]))[0]
 
 
+class AgentCreatedOut(AgentOut):
+    # The creator's 1:1 room with the new agent, so a client can open the
+    # conversation without another lookup. None when they no longer have one
+    # (a replayed request after the room was archived).
+    dm_room_id: Optional[str] = None
+
+
+async def _created_agent_out(
+    request: Request, db: AsyncSession, agent: Agent, creator_id: str
+) -> AgentCreatedOut:
+    out = await _agent_out(request, db, agent)
+    dm_room_id = await db.scalar(
+        select(Room.id)
+        .join(Participant, Participant.room_id == Room.id)
+        .where(
+            Room.is_dm.is_(True),
+            Room.archived_at.is_(None),
+            Room.representative_agent_id == agent.id,
+            Participant.user_id == creator_id,
+        )
+        .order_by(Room.created_at, Room.id)
+        .limit(1)
+    )
+    return AgentCreatedOut(**out.model_dump(), dm_room_id=dm_room_id)
+
+
 class AgentFileOut(BaseModel):
     """Row from ``agent_files`` visible over the REST API."""
 
@@ -594,7 +620,7 @@ async def _existing_creation(db: AsyncSession, key: str | None, fingerprint: str
     return existing
 
 
-@router.post("", status_code=status.HTTP_201_CREATED, response_model=AgentOut)
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=AgentCreatedOut)
 async def create_agent(
     body: AgentCreate,
     request: Request,
@@ -619,7 +645,7 @@ async def create_agent(
     )
     existing = await _existing_creation(db, creation_key, fingerprint)
     if existing is not None:
-        return await _agent_out(request, db, existing)
+        return await _created_agent_out(request, db, existing, identity.id)
     _validate_reasoning(body.engine, body.model, body.reasoning_effort)
     # Reject invalid file paths up-front. Defense-in-depth: the
     # machine materializer also validates, but catching here lets
@@ -654,7 +680,7 @@ async def create_agent(
         # waited for its machine lock (and used the last available slot).
         existing = await _existing_creation(db, creation_key, fingerprint)
         if existing is not None:
-            return await _agent_out(request, db, existing)
+            return await _created_agent_out(request, db, existing, identity.id)
         raise
 
     agent = Agent(
@@ -687,7 +713,7 @@ async def create_agent(
         await db.rollback()
         existing = await _existing_creation(db, creation_key, fingerprint)
         if existing is not None:
-            return await _agent_out(request, db, existing)
+            return await _created_agent_out(request, db, existing, identity.id)
         raise
 
     # Seed AgentFile rows from the request manifest.
@@ -723,7 +749,7 @@ async def create_agent(
 
     await db.commit()
     await db.refresh(agent)
-    created_out = await _agent_out(request, db, agent)
+    created_out = await _created_agent_out(request, db, agent, identity.id)
 
     # #732 — the rows above bypass ``ensure_agent_in_room`` to keep the
     # creation atomic, so push the refreshed roster to the agents
@@ -741,7 +767,7 @@ async def create_agent(
     try:
         await lifecycle.request_start(agent.id)
         await db.refresh(agent)
-        return await _agent_out(request, db, agent)
+        return await _created_agent_out(request, db, agent, identity.id)
     except Exception:
         # Creation is durable; dispatch failure is a pending lifecycle state,
         # never a failed create that invites a second Agent/DM. Do not clear
@@ -758,7 +784,7 @@ async def create_agent(
                 db.add(ActivityLog(agent_id=agent.id, event_type="initial_dispatch_deferred"))
                 await db.commit()
             if agent:
-                return await _agent_out(request, db, agent)
+                return await _created_agent_out(request, db, agent, identity.id)
         except Exception:
             logger.exception("Could not record deferred initial dispatch", extra={"agent_id": created_out.id})
         return created_out

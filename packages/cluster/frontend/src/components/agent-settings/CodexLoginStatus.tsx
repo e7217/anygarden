@@ -29,8 +29,11 @@ function normalize(value: string | null | undefined): CodexAuthStatus {
  * the machine user's `codex login`, so this is the only credential the
  * default Codex connection has. "Check again" asks the daemon to re-run
  * `codex login status` and polls until a newer report arrives.
+ *
+ * ``todoOnly`` is for creating an agent: nothing while signed in, otherwise
+ * the one thing left to do.
  */
-export default function CodexLoginStatus({ machineId, machineName }: { machineId: string; machineName?: string | null }) {
+export default function CodexLoginStatus({ machineId, machineName, todoOnly = false }: { machineId: string; machineName?: string | null; todoOnly?: boolean }) {
   const { t } = useLocale()
   const [row, setRow] = useState<EngineRow | null>(null)
   const [checking, setChecking] = useState(false)
@@ -73,6 +76,8 @@ export default function CodexLoginStatus({ machineId, machineName }: { machineId
 
   if (!row) return null
   const status = normalize(row.auth_status)
+  const todo = status === 'none' ? 'agentSetup.codexLogin.noneTodo' : status === 'unknown' ? 'agentSetup.codexLogin.unknownTodo' : null
+  if (todoOnly && !todo) return null
   const machine = machineName || t('agentSetup.codexLogin.thisMachine')
   const Icon = status === 'none' ? AlertTriangle : status === 'unknown' ? HelpCircle : CheckCircle2
   const tone = status === 'none'
@@ -80,15 +85,15 @@ export default function CodexLoginStatus({ machineId, machineName }: { machineId
     : status === 'unknown' ? 'text-[var(--color-foreground-muted)]' : 'text-[var(--color-success)]'
   return (
     <div data-testid="codex-login-status" data-status={status} className="space-y-1 rounded-[var(--radius-md)] bg-[var(--color-surface-alt)] p-3">
-      <div className="flex items-center gap-2">
+      <div className={`flex items-center gap-2 ${todoOnly ? 'flex-wrap justify-end' : ''}`}>
         <Icon className={`h-4 w-4 shrink-0 ${tone}`} aria-hidden="true" />
-        <span className="flex-1 text-caption font-medium">{t(COPY[status].title)}</span>
+        <span className={`flex-1 text-caption font-medium ${todoOnly ? 'min-w-[min(14rem,80%)]' : ''}`}>{todoOnly && todo ? t(todo, { machine }) : t(COPY[status].title)}</span>
         <Button variant="ghost" size="sm" disabled={checking} onClick={() => void recheck()}>
           <RefreshCw className={`h-3.5 w-3.5 ${checking ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />
           {checking ? t('agentSetup.codexLogin.checking') : t('agentSetup.codexLogin.recheck')}
         </Button>
       </div>
-      <p className="text-caption text-[var(--color-foreground-muted)]">{t(COPY[status].body, { machine })}</p>
+      {!todoOnly && <p className="text-caption text-[var(--color-foreground-muted)]">{t(COPY[status].body, { machine })}</p>}
       {error && <p role="status" className="text-caption text-[var(--color-foreground-muted)]">{error}</p>}
     </div>
   )

@@ -1,12 +1,13 @@
 """Creation acknowledgements and capacity under real multi-connection races."""
 
 import asyncio
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
 from anygarden.auth.jwt import create_user_token
-from anygarden.db.models import Agent, Machine, Room
+from anygarden.db.models import Agent, Machine, Participant, Room
 from anygarden.scheduler import placement
 from sqlalchemy import func, select
 
@@ -33,10 +34,51 @@ async def test_committed_creation_survives_dispatch_failure_and_retry(agents_env
     assert first.json()["id"] == second.json()["id"]
     assert first.json()["unavailable_reason"]["code"] == "spawn_failed"
     assert first.json()["placed_on_machine_id"] == env["machine"].id
+    # A failed start still leads the creator to the conversation.
+    assert first.json()["dm_room_id"]
+    assert second.json()["dm_room_id"] == first.json()["dm_room_id"]
     async with env["factory"]() as db:
         assert await db.scalar(select(func.count()).select_from(Agent)) == 1
         assert await db.scalar(select(func.count()).select_from(Room).where(Room.is_dm.is_(True))) == 1
     assert env["lifecycle"]._build_sync_frame.await_count == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.req("AGT-14")
+async def test_creation_returns_the_creators_oldest_open_conversation(agents_env):
+    """The response names the 1:1 room to open, on a replay as well."""
+    env = agents_env
+    body = {"request_id": str(uuid4())}
+    first = (await create(env, body)).json()
+    async with env["factory"]() as db:
+        room = await db.get(Room, first["dm_room_id"])
+        assert room.is_dm and room.representative_agent_id == first["id"]
+        owner = await db.scalar(select(Participant).where(
+            Participant.room_id == room.id, Participant.user_id.is_not(None)))
+        assert owner.role == "owner"
+        # A newer 1:1 room, and an older one that belongs to someone else.
+        later = Room(name="later", is_dm=True, representative_agent_id=first["id"],
+                     created_at=room.created_at + timedelta(minutes=1))
+        foreign = Room(name="foreign", is_dm=True, representative_agent_id=first["id"],
+                       created_at=room.created_at - timedelta(minutes=1))
+        db.add_all([later, foreign])
+        await db.flush()
+        db.add_all([Participant(room_id=later.id, user_id=owner.user_id, role="owner"),
+                    Participant(room_id=foreign.id, user_id=env["regular"].id, role="owner")])
+        await db.commit()
+        later_id = later.id
+
+    assert (await create(env, body)).json()["dm_room_id"] == first["dm_room_id"]
+
+    async def archive(room_id):
+        async with env["factory"]() as db:
+            (await db.get(Room, room_id)).archived_at = datetime.now(UTC)
+            await db.commit()
+
+    await archive(first["dm_room_id"])
+    assert (await create(env, body)).json()["dm_room_id"] == later_id
+    await archive(later_id)
+    assert (await create(env, body)).json()["dm_room_id"] is None
 
 
 @pytest.mark.asyncio
@@ -118,6 +160,7 @@ async def test_concurrent_pinned_creates_serialize_the_last_slot(agents_env, mon
     assert sorted(r.status_code for r in responses) == ([201, 201] if same_key else [201, 409])
     if same_key:
         assert responses[0].json()["id"] == responses[1].json()["id"]
+        assert responses[0].json()["dm_room_id"] == responses[1].json()["dm_room_id"] is not None
     async with env["factory"]() as db:
         assert await db.scalar(select(func.count()).select_from(Agent)) == 1
         assert await db.scalar(select(func.count()).select_from(Room)) == 1

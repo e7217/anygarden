@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -43,6 +43,19 @@ describe('ChatArea history loading', () => {
     renderArea({ loading: false })
     expect(screen.getByText('No messages yet')).toBeInTheDocument()
     expect(screen.queryByTestId('chat-history-loading')).not.toBeInTheDocument()
+  })
+
+  it('offers things to ask in an empty 1:1 conversation, and only there [AGT-15]', () => {
+    const onPickStarter = vi.fn()
+    const { unmount } = renderArea({ starterName: 'Reviewer', onPickStarter })
+    expect(screen.getByText('What should Reviewer do?')).toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(3)
+    fireEvent.click(screen.getByRole('button', { name: 'What can you do?' }))
+    expect(onPickStarter).toHaveBeenCalledWith('What can you help me with?')
+    unmount()
+
+    renderArea({ starterName: 'Reviewer', onPickStarter, messages: [message] })
+    expect(screen.queryByText('What should Reviewer do?')).not.toBeInTheDocument()
   })
 
   it('renders messages that arrived before history finished', () => {

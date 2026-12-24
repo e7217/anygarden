@@ -5,7 +5,7 @@ import Sidebar from '@/components/Sidebar'
 import SidebarExpandButton from '@/components/SidebarExpandButton'
 import RoomHeader from '@/components/RoomHeader'
 import ChatArea from '@/components/ChatArea'
-import MessageInput from '@/components/MessageInput'
+import MessageInput, { type ComposerPrefill } from '@/components/MessageInput'
 import RoomArtifactsDialog from '@/components/RoomArtifactsDialog'
 import RoomActivityDialog from '@/components/RoomActivityDialog'
 import ManageRoomAgentsDialog from '@/components/ManageRoomAgentsDialog'
@@ -39,7 +39,8 @@ import { useParticipantPresence } from '@/hooks/useParticipantPresence'
 import { useRoomParticipants } from '@/hooks/useRoomParticipants'
 import { useRooms, type Room } from '@/hooks/useRooms'
 import { useAuth } from '@/hooks/useAuth'
-import { AgentActionsContext } from '@/lib/agentActions'
+import type { ComposerFocusState } from '@/hooks/useOpenCreatedAgent'
+import { AgentActionsContext, requestAgentAction } from '@/lib/agentActions'
 import { apiFetch } from '@/lib/api'
 import { deleteRoom, deleteRoomFailure } from '@/lib/roomDelete'
 import { leaveRoom } from '@/lib/roomMembership'
@@ -77,7 +78,7 @@ export default function ChatPage() {
   // must never briefly open the ordinary WS/files/tasks paths on first load.
   if (roomId && !currentRoom && status !== 'ready') {
     return (
-      <PageShell title="Anygarden">
+      <PageShell title="Anygarden" selectedRoom={roomId}>
         <div className="p-4 text-caption">
           {status === 'error' ? <><p role="alert">{t('federation.room.discoveryFailed')}</p><Button className="mt-2" variant="outline" onClick={() => void refetch()}>{t('federation.room.retry')}</Button></> : <p role="status">{t('common.loading')}</p>}
         </div>
@@ -106,6 +107,7 @@ function LocalChatPage() {
     fetchAgentDMs,
     setRoomEphemeral,
     markRoomRead,
+    refetch,
   } = useRooms()
   const { user } = useAuth()
   const { messages, historyLoading, connected, typingUsers, typingStages, typingProgress, typingWork, typingSince, send, sendTyping, messageContextError } = useWebSocket(selectedRoom, focusMessageId)
@@ -228,6 +230,9 @@ function LocalChatPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [createProjectRequest, requestCreateProject] = useState(0)
   const [createRoomRequest, requestCreateRoom] = useState(0)
+  const [createAgentRequest, requestCreateAgent] = useState(0)
+  // AGT-15 — an example the person picked in an empty 1:1 conversation.
+  const [starter, setStarter] = useState<ComposerPrefill | undefined>()
   // #115 — desktop collapse state + Ctrl/Cmd+B handler now live in
   // <Sidebar> + <SidebarExpandButton>, backed by <SidebarLayoutProvider>.
   // ChatPage no longer owns any sidebar-collapse state.
@@ -242,6 +247,10 @@ function LocalChatPage() {
   const [pageEl, setPageEl] = useState<HTMLDivElement | null>(null)
   const [roomHeaderEl, setRoomHeaderEl] = useState<HTMLDivElement | null>(null)
   useElementHeightVar(roomHeaderEl, pageEl, '--room-header-h')
+
+  // AGT-14 — an admin's first screen: ``null`` = make the first agent, an
+  // agent = talk to it, ``undefined`` = members, or the check failed.
+  const firstAgent = user?.is_admin && landing.agents ? landing.agents[0] ?? null : undefined
 
   const currentRoom = useMemo<Room | null>(() => {
     if (!selectedRoom) return null
@@ -321,6 +330,7 @@ function LocalChatPage() {
   // null currentRoom (waiting for the room details fetch) never
   // accidentally flips the guard true.
   const isDm = !!currentRoom?.is_dm
+  const dmAgentName = isDm ? Object.values(members).find(member => member.agent_id)?.display_name : undefined
 
   // Walk the ``parent_room_id`` chain upward and return the parent
   // breadcrumb (root → direct parent). Rooms from the same
@@ -668,6 +678,7 @@ function LocalChatPage() {
         onClose={() => setSidebarOpen(false)}
         createProjectRequest={createProjectRequest}
         createRoomRequest={createRoomRequest}
+        createAgentRequest={createAgentRequest}
       />
       <SidebarExpandButton />
 
@@ -796,6 +807,8 @@ function LocalChatPage() {
             <ChatArea
               messages={messages}
               loading={historyLoading}
+              starterName={isDm ? dmAgentName : undefined}
+              onPickStarter={text => setStarter(previous => ({ text, key: (previous?.key ?? 0) + 1 }))}
               focusedMessageId={focusMessageId}
               participants={participants}
               myParticipantId={myParticipantId}
@@ -821,6 +834,9 @@ function LocalChatPage() {
             />
             <MessageInput
               key={`composer-${selectedRoom}`}
+              prefill={starter}
+              // Touch keyboards would cover the examples this conversation starts with.
+              autoFocus={(location.state as ComposerFocusState | null)?.focusComposer === true && !window.matchMedia('(pointer: coarse)').matches}
               onSend={send}
               onTyping={sendTyping}
               disabled={!connected}
@@ -898,7 +914,7 @@ function LocalChatPage() {
               onOpenChange={open => setWorkspaceRoomId(open ? selectedRoom : null)}
             />
           </>
-        ) : landing === 'checking' ? (
+        ) : landing.state === 'checking' ? (
           <div className="flex-1 bg-[var(--color-surface-alt)]" aria-busy="true" />
         ) : (
           <>
@@ -915,36 +931,57 @@ function LocalChatPage() {
               <span className="text-body font-bold tracking-tight">Anygarden</span>
             </div>
             <div className="flex flex-1 flex-col items-center justify-center bg-[var(--color-surface-alt)] px-6 text-center">
-              <div className="flex w-full max-w-sm flex-col items-center">
+              {selectedRoom ? (
+                // The list does not know this room: it was removed, or the last refresh failed.
+                <div className="flex w-full max-w-sm flex-col items-center">
+                  <h2 className="text-lead text-[var(--color-foreground)]">{t('chat.roomNotListed')}</h2>
+                  <p className="mt-2 text-caption text-[var(--color-foreground-muted)]">{t('chat.roomNotListedDescription')}</p>
+                  <Button className="mt-6" variant="outline" onClick={() => void refetch()}>{t('common.retry')}</Button>
+                </div>
+              ) : <div className="flex w-full max-w-sm flex-col items-center">
                 <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-whisper">
                   <MessageSquare className="h-8 w-8 text-[var(--color-foreground-muted)]" />
                 </div>
                 <h2 className="text-lead text-[var(--color-foreground)]">{t('chat.welcome')}</h2>
-                <p className="mt-2 text-caption text-[var(--color-foreground-muted)]">
-                  {projects.length === 0
-                    ? t('chat.emptyProjectDescription')
-                    : t('chat.emptyRoomDescription')}
-                </p>
-                <Button
-                  className="mt-6"
-                  onClick={() => {
-                    if (projects.length === 0) requestCreateProject(value => value + 1)
-                    else requestCreateRoom(value => value + 1)
-                  }}
-                >
-                  <Plus className="h-4 w-4" />
-                  {projects.length === 0 ? t('chat.createProject') : t('chat.createRoom')}
-                </Button>
-                {projects.length > 0 && (
-                  <Button
-                    variant="ghost"
-                    className="mt-2 md:hidden"
-                    onClick={() => setSidebarOpen(true)}
-                  >
-                    {t('chat.browseRooms')}
+                {firstAgent === undefined && <>
+                  <p className="mt-2 text-caption text-[var(--color-foreground-muted)]">
+                    {projects.length === 0
+                      ? t('chat.emptyProjectDescription')
+                      : t('chat.emptyRoomDescription')}
+                  </p>
+                </>}
+                {firstAgent === null ? (
+                  <Button className="mt-6" onClick={() => requestCreateAgent(value => value + 1)}>
+                    <Plus className="h-4 w-4" />{t('admin.machines.createAgent')}
                   </Button>
-                )}
-              </div>
+                ) : <>
+                  {firstAgent && (
+                    <Button className="mt-6 max-w-full" onClick={() => requestAgentAction(firstAgent.id, 'direct-message')}>
+                      <MessageSquare className="h-4 w-4" /><span className="truncate">{t('chat.messageAgent', { name: firstAgent.name })}</span>
+                    </Button>
+                  )}
+                  <Button
+                    variant={firstAgent ? 'ghost' : 'default'}
+                    className={firstAgent ? 'mt-2' : 'mt-6'}
+                    onClick={() => {
+                      if (projects.length === 0) requestCreateProject(value => value + 1)
+                      else requestCreateRoom(value => value + 1)
+                    }}
+                  >
+                    <Plus className="h-4 w-4" />
+                    {projects.length === 0 ? t('chat.createProject') : t('chat.createRoom')}
+                  </Button>
+                  {projects.length > 0 && (
+                    <Button
+                      variant="ghost"
+                      className="mt-2 md:hidden"
+                      onClick={() => setSidebarOpen(true)}
+                    >
+                      {t('chat.browseRooms')}
+                    </Button>
+                  )}
+                </>}
+              </div>}
             </div>
           </>
         )}
