@@ -8,6 +8,8 @@ every alert is read from the rows that cause it, so it goes away with them.
   request the agent refused because it was busy says nothing either way.
 - waiting: requests from the agent waiting on a person — workspace action
   approvals still open, and project approvals and questions from the inbox.
+  Workspace approvals are read from their own rows only: the inbox lists
+  them too, but just for rooms the person is seated in.
 - unread_rooms: rooms with a finished answer or failure notice of the agent
   the person has not read yet (skipped turns do not count).
 - queued_tasks: tasks assigned to the agent that have not started.
@@ -28,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from anygarden.db.models import AgentTurn, Message, Participant, Task
 from anygarden.db.workspace_action_models import WorkspaceActionRequest
 from anygarden.turns.service import REJECTED_REASON
+from anygarden.workspace.subjects import request_subjects
 
 # The overview only needs a few of each to link to; counts stay exact.
 LIST_LIMIT = 5
@@ -83,25 +86,31 @@ async def agent_alerts(
     )).all():
         entry(agent_id)["failed_rooms"].append(room_id)
 
-    actions = (await db.execute(
-        select(WorkspaceActionRequest.agent_id, WorkspaceActionRequest.id,
-               WorkspaceActionRequest.summary, WorkspaceActionRequest.room_id)
+    actions = (await db.scalars(
+        select(WorkspaceActionRequest)
         .where(WorkspaceActionRequest.room_id.in_(room_ids), WorkspaceActionRequest.status == "pending",
                WorkspaceActionRequest.expires_at > now)
         .order_by(WorkspaceActionRequest.created_at, WorkspaceActionRequest.id)
     )).all()
-    for agent_id, action_id, summary, room_id in actions:
-        entry(agent_id)["waiting"].append(
-            {"kind": "workspace_action", "id": action_id, "title": summary, "room_id": room_id, "href": None})
+    subjects = await request_subjects(db, actions, visible_room_ids=room_ids)
+    for row in actions:
+        entry(row.agent_id)["waiting"].append({
+            "kind": "workspace_action", "id": row.id, "action": row.action,
+            "title": subjects[row.id] or "", "room_id": row.room_id, "href": None,
+        })
     for item in inbox_items:
         kind = item.get("type")
         if kind not in ("approval", "question") or not item.get("needs_action"):
             continue
-        agent_id = (item.get(kind) or {}).get("requester_agent_id")
+        if item.get("action_request"):
+            continue
+        agent_id = (item.get(kind) or item.get("room_question") or {}).get("requester_agent_id")
         if agent_id:
+            # A room task's own entry does not show the question it waits on.
+            href = f"/inbox?item=question%3A{item['id'].removeprefix('question:')}" if item.get("room_question") else item.get("task_href")
             entry(agent_id)["waiting"].append({
                 "kind": kind, "id": item["id"], "title": item.get("task_title") or "",
-                "room_id": item.get("task_room_id"), "href": item.get("task_href"),
+                "room_id": item.get("task_room_id"), "href": href,
             })
 
     me = (

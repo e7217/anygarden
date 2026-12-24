@@ -24,6 +24,7 @@ import PresenceDot from '@/components/PresenceDot'
 import MachineBadge from '@/components/MachineBadge'
 import UpdateDot from '@/components/UpdateDot'
 import RespondingIndicator from '@/components/RespondingIndicator'
+import { useInboxCount } from '@/hooks/useInboxCount'
 import { ActiveTurnsContext, useActiveTurns, useActiveTurnsContext } from '@/hooks/useActiveTurns'
 import { EntityAvatar, type AvatarKind } from '@/components/EntityAvatar'
 import RoomEditDialog from '@/components/RoomEditDialog'
@@ -200,7 +201,6 @@ function GroupedChats({ groups, renderRoom }: {
 }
 
 interface SidebarProps {
-  inboxCount?: number
   agentStore?: ReturnType<typeof useAgents>
   selectedRoom: string | null
   /** Mobile off-canvas open state. Desktop (md+) is always visible. */
@@ -212,7 +212,6 @@ interface SidebarProps {
 }
 
 export default function Sidebar({
-  inboxCount,
   agentStore,
   selectedRoom,
   open = false,
@@ -255,7 +254,9 @@ export default function Sidebar({
   const isAdmin = !!user?.is_admin
   const inAgents = location.pathname.startsWith('/agents/')
   // MSG-09 — guests can't reach the endpoint; their sidebar has no rooms to mark.
-  const activeTurns = useActiveTurns(localStorage.getItem('anygarden_is_guest') !== '1')
+  const isGuest = localStorage.getItem('anygarden_is_guest') === '1'
+  const activeTurns = useActiveTurns(!isGuest)
+  const inboxCount = useInboxCount(!isGuest)
 
   // #546 — server version (all users) + admin-only cached update status.
   const serverVersion = useSystemVersion()
@@ -582,7 +583,7 @@ export default function Sidebar({
           <button key={path} type="button" onClick={() => go(path)} aria-current={active ? 'page' : undefined} data-testid={testId}
             className={`flex min-h-[var(--control-height)] w-full items-center gap-2 rounded-[var(--radius-sm)] px-2 text-caption font-medium ${active ? 'bg-[var(--color-surface-selected)] text-[var(--color-brand-text)]' : 'text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)]'}`}>
             <Icon aria-hidden className="size-4 shrink-0" />{label}
-            {path === '/inbox' && !!inboxCount && (
+            {path === '/inbox' && inboxCount > 0 && (
               <span className="ml-auto rounded-[var(--radius-xs)] bg-[var(--color-surface)] px-1.5 text-badge font-semibold tabular-nums" title={t('inbox.mine')}>
                 {inboxCount}
               </span>

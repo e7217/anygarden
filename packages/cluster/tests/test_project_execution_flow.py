@@ -539,6 +539,32 @@ async def test_inbox_lists_open_question_for_members_only(harness):
     assert outsider.json()["items"] == []
 
 
+async def _waiting_for_me(harness: Harness, who: str = "owner") -> list[str]:
+    """The current actions in the inbox; the count beside it must agree."""
+
+    listed = await harness.client.get("/api/v1/inbox", headers=harness.user(who))
+    counted = await harness.client.get("/api/v1/inbox/count", headers=harness.user(who))
+    assert (listed.status_code, counted.status_code) == (200, 200)
+    actions = [item["current_action"] for item in listed.json()["items"]
+               if item["needs_action"] and item["is_current"] and item["current_action"] in {"answer", "decide", "retry"}]
+    assert counted.json() == {"count": len(actions)}
+    return actions
+
+
+@pytest.mark.req("INB-10")
+async def test_the_count_includes_questions_of_a_project_execution(harness):
+    _, _, question = await _ask(harness)
+    assert await _waiting_for_me(harness) == ["answer"]
+    assert await _waiting_for_me(harness, "outsider") == []
+
+    answered = await harness.client.post(
+        f"/api/v1/execution-requests/{question['id']}/answer",
+        json={"answer": "Lower-case on write."}, headers=harness.user(),
+    )
+    assert answered.status_code == 200, answered.text
+    assert await _waiting_for_me(harness) == []
+
+
 # -- QA-13 cancellation -------------------------------------------------------
 
 
@@ -723,6 +749,22 @@ async def test_rejected_action_is_never_sent(harness, monkeypatch):
         ready["releaser_turn"], "execute_approved_project_action", approval_id=approval["id"]
     )
     assert portal.requests == []
+
+
+@pytest.mark.req("INB-10")
+async def test_the_count_includes_approvals_of_a_project_execution(harness, monkeypatch):
+    _Portal(monkeypatch)
+    approval = await _request_approval(harness, await _ready_for_approval(harness))
+    assert await _waiting_for_me(harness) == ["decide"]
+    assert (await _decide(harness, approval["id"], "reject")).status_code == 200
+    assert "decide" not in await _waiting_for_me(harness)
+
+
+@pytest.mark.req("INB-10")
+async def test_the_count_includes_work_a_person_can_retry(harness):
+    await harness.begin_and_delegate()
+    await harness.end_turn(await harness.deliver("worker"), outcome="failed")
+    assert await _waiting_for_me(harness) == ["retry"]
 
 
 # -- Execution-managed tasks reject the generic task API ----------------------

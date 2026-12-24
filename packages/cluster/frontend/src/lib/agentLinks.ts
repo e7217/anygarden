@@ -405,7 +405,10 @@ export async function fetchActivePeerEdges(signal?: AbortSignal): Promise<Active
 export interface AgentWaitingItem {
   kind: 'workspace_action' | 'approval' | 'question'
   id: string
+  /** For a workspace action: the name of what it acts on. */
   title: string
+  /** Which workspace action it is; absent for the other kinds. */
+  action?: string
   room_id: string | null
   href: string | null
 }

@@ -6,6 +6,8 @@
  * carries ``metadata.workspace_action_result``. Mirrors
  * ``anygarden/workspace/router.py``.
  */
+import type { useLocale } from '@/i18n/LocaleProvider'
+import type { MessageKey } from '@/i18n/messages'
 import { apiFetch } from '@/lib/api'
 
 export type WorkspaceActionStatus = 'pending' | 'executing' | 'executed' | 'rejected' | 'expired' | 'failed'
@@ -22,8 +24,31 @@ export interface WorkspaceAction {
   result: Record<string, unknown> | null
   error: string | null
   admin_only: boolean
+  /** May approve it. */
   can_decide: boolean
+  /** May reject it. Approving a goal needs more, so this can be true alone. */
+  can_reject?: boolean
+  /** Name of what it acts on, without ids; ``null`` when there is none to show. */
+  subject?: string | null
+  /** Names for the agent and room ids in ``params``. */
+  names?: Record<string, string>
   expires_at: string
+}
+
+const TITLES: Record<string, MessageKey> = {
+  create_routine: 'chat.workspaceAction.do.create_routine',
+  create_goal: 'chat.workspaceAction.do.create_goal',
+  hire_agent: 'chat.workspaceAction.do.hire_agent',
+  archive_room: 'chat.workspaceAction.do.archive_room',
+  remove_room_member: 'chat.workspaceAction.do.remove_room_member',
+}
+
+/** What approving does, in the reader's language: "루틴 만들기: 아침 보고". */
+export function workspaceActionTitle(
+  t: ReturnType<typeof useLocale>['t'], action: string | undefined, subject: string | null | undefined,
+): string {
+  const label = t(TITLES[action ?? ''] ?? 'chat.workspaceAction.title')
+  return subject ? `${label}: ${subject}` : label
 }
 
 export interface WorkspaceActionRequestMeta {

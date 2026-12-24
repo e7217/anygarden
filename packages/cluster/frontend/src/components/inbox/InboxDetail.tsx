@@ -4,6 +4,8 @@ import AuthenticatedArtifactLink from '@/components/AuthenticatedArtifactLink'
 import { DispositionNotice } from '@/components/ExecutionState'
 import TaskRecoveryState, { hasTaskRecovery } from '@/components/TaskRecoveryState'
 import { RequestCard } from '@/components/right-rail/ExecutionRequestsSection'
+import WorkspaceActionCard from '@/components/WorkspaceActionCard'
+import { Button } from '@/components/ui/button'
 import { ApprovalCard } from '@/components/right-rail/ExecutionApprovalsSection'
 import type { useProjectInbox, InboxItem } from '@/hooks/useProjectInbox'
 import { useLocale } from '@/i18n/LocaleProvider'
@@ -30,7 +32,10 @@ function TaskRecord({ item }: { item: InboxItem }) {
         )}
         {task.result_markdown && (
           <div>
-            <p className="mb-2 font-semibold">{t('tasks.resultVersion', { version: task.result_version })}</p>
+            <p className="mb-2 font-semibold">
+              {/* Only project work keeps versions of a result. */}
+              {task.result_version ? t('tasks.resultVersion', { version: task.result_version }) : t('tasks.result')}
+            </p>
             <MarkdownContent content={task.result_markdown} />
           </div>
         )}
@@ -50,7 +55,7 @@ function TaskRecord({ item }: { item: InboxItem }) {
             ))}
           </div>
         )}
-        {item.source_href && (
+        {item.execution_id && item.source_href && (
           <Link
             to={item.source_href}
             className="inline-flex min-h-[var(--control-height)] items-center text-[var(--color-brand-text)] underline"
@@ -58,15 +63,19 @@ function TaskRecord({ item }: { item: InboxItem }) {
             {t('tasks.openOriginalRequest')}
           </Link>
         )}
-        <Link
-          to={`/rooms/${item.operating_room_id}`}
-          className="ml-3 inline-flex min-h-[var(--control-height)] items-center text-[var(--color-brand-text)] underline"
-        >
-          {t('inbox.openOperatingRoom')}
-        </Link>
-        <p className="break-all text-badge text-[var(--color-foreground-muted)]">
-          {t('tasks.sourceTask')}: {task.id}
-        </p>
+        {item.execution_id && (
+          <>
+            <Link
+              to={`/rooms/${item.operating_room_id}`}
+              className="ml-3 inline-flex min-h-[var(--control-height)] items-center text-[var(--color-brand-text)] underline"
+            >
+              {t('inbox.openOperatingRoom')}
+            </Link>
+            <p className="break-all text-badge text-[var(--color-foreground-muted)]">
+              {t('tasks.sourceTask')}: {task.id}
+            </p>
+          </>
+        )}
       </div>
     </div>
   )
@@ -101,8 +110,12 @@ export function InboxDetail({ row, inbox, draft, onDraft, onClose }: Props) {
         <section className="my-4 space-y-3 border-y border-[var(--color-border)] py-4">
           <h3 className="text-caption font-semibold">{t('inbox.info')}</h3>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-2.5 [&>dt]:text-[var(--color-foreground-muted)]">
-            <dt>{t('inbox.project')}</dt>
-            <dd>{item.project_name}</dd>
+            {item.project_name && (
+              <>
+                <dt>{t('inbox.project')}</dt>
+                <dd>{item.project_name}</dd>
+              </>
+            )}
             <dt>{t('inbox.room')}</dt>
             <dd># {item.task_room_name}</dd>
             {assignee && (
@@ -121,7 +134,7 @@ export function InboxDetail({ row, inbox, draft, onDraft, onClose }: Props) {
           <>
             <TaskRecoveryState
               recovery={item.task.recovery && { ...item.task.recovery, can_retry: action === 'retry' }}
-              taskId={item.task_id}
+              taskId={item.task.id}
               inputRevision={item.task.input_revision ?? item.input_revision}
             />
             <TaskRecord item={item} />
@@ -143,7 +156,31 @@ export function InboxDetail({ row, inbox, draft, onDraft, onClose }: Props) {
             sourceTaskHref={`/inbox?item=${encodeURIComponent(`task:${item.approval.source_task_id}`)}`}
           />
         )}
-        {item.type !== 'task' && (
+        {item.room_question && (
+          <div className="space-y-3">
+            <MarkdownContent content={item.room_question.question} />
+            {item.room_question.answer && (
+              <div>
+                <h3 className="mb-1 text-caption font-semibold">{t('inbox.answered')}</h3>
+                <MarkdownContent content={item.room_question.answer} />
+              </div>
+            )}
+          </div>
+        )}
+        {item.action_request && (
+          <WorkspaceActionCard
+            panel
+            meta={{ request_id: item.action_request.id, action: item.action_request.action }}
+            fallbackText={title}
+            onDecided={() => void inbox.refresh()}
+          />
+        )}
+        {!item.execution_id && item.source_href && (
+          <Button asChild size="sm" variant={action === 'answer' ? 'default' : 'outline'} className="mt-3">
+            <Link to={item.source_href}>{t(action === 'answer' ? 'inbox.replyInRoom' : 'inbox.openInRoom')}</Link>
+          </Button>
+        )}
+        {item.type !== 'task' && item.task_href && (
           <Link
             to={item.task_href}
             className="mt-3 flex min-h-[var(--control-height)] items-center font-medium text-[var(--color-brand-text)] hover:underline"

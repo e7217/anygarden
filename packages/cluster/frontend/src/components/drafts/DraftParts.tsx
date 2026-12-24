@@ -26,8 +26,8 @@ const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
 const text = (value: unknown): string => (typeof value === 'string' ? value : value == null ? '' : String(value))
 
-function agentName(participants: Record<string, Participant>, agentId: string): string {
-  return Object.values(participants).find(p => p.agent_id === agentId)?.display_name ?? agentId
+function agentName(participants: Record<string, Participant>, names: Record<string, string>, agentId: string): string {
+  return Object.values(participants).find(p => p.agent_id === agentId)?.display_name ?? names[agentId] ?? agentId
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -68,9 +68,10 @@ function GoalSummary({ spec }: { spec: Record<string, unknown> }) {
 
 const SPEC_PREVIEW = 240
 
-function RoutineSummary({ params, participants, roomId }: {
+function RoutineSummary({ params, participants, names, roomId }: {
   params: Record<string, unknown>
   participants: Record<string, Participant>
+  names: Record<string, string>
   roomId: string
 }) {
   const { t } = useLocale()
@@ -83,7 +84,7 @@ function RoutineSummary({ params, participants, roomId }: {
   return (
     <dl className="flex flex-col gap-1" data-testid="draft-summary-routine">
       <Row label={t('goals.title')}>{text(params.title)}</Row>
-      <Row label={t('goals.agent')}>{agentName(participants, text(params.agent_id))}</Row>
+      <Row label={t('goals.agent')}>{agentName(participants, names, text(params.agent_id))}</Row>
       <Row label={t('goals.schedule')}>
         {words ?? raw}
         {words && raw && <code className={`${mono} ml-2 text-[var(--color-foreground-muted)]`}>{raw}</code>}
@@ -93,7 +94,7 @@ function RoutineSummary({ params, participants, roomId }: {
         <span className="whitespace-pre-wrap">{spec.length > SPEC_PREVIEW ? `${spec.slice(0, SPEC_PREVIEW)}…` : spec}</span>
       </Row>
       <Row label={t('goals.reportRoom')}>
-        {!reportRoom ? t('chat.draft.noReportRoom') : reportRoom === roomId ? t('chat.draft.thisRoom') : <code className={mono}>{reportRoom}</code>}
+        {!reportRoom ? t('chat.draft.noReportRoom') : reportRoom === roomId ? t('chat.draft.thisRoom') : names[reportRoom] ? `# ${names[reportRoom]}` : <code className={mono}>{reportRoom}</code>}
       </Row>
       <Row label={t('goals.recording')}>
         {params.materialize === 'full' ? t('goals.full') : t('goals.interestingOnly')}
@@ -102,14 +103,16 @@ function RoutineSummary({ params, participants, roomId }: {
   )
 }
 
-export function DraftSummary({ action, params, participants, roomId }: {
+export function DraftSummary({ action, params, participants, names = {}, roomId }: {
   action: string
   params: Record<string, unknown>
   participants: Record<string, Participant>
+  /** Names for ids the participants of this room do not cover. */
+  names?: Record<string, string>
   roomId: string
 }) {
   if (action === 'create_goal') return <GoalSummary spec={record(params.spec)} />
-  return <RoutineSummary params={params} participants={participants} roomId={roomId} />
+  return <RoutineSummary params={params} participants={participants} names={names} roomId={roomId} />
 }
 
 export function DraftEditDialog({ action, params, participants, open, onClose, onApprove }: {

@@ -135,6 +135,9 @@ vi.mock('@/hooks/useActiveTurns', async (importOriginal) => ({
   useActiveTurns: () => activeTurnsMockState,
 }))
 
+const inboxCountMockState = vi.hoisted(() => ({ count: 0 }))
+vi.mock('@/hooks/useInboxCount', () => ({ useInboxCount: () => inboxCountMockState.count }))
+
 // #115 — Sidebar now reads collapse state from useSidebarLayout.
 // Mock the module the same way useRooms/useAuth are mocked; each
 // test controls the returned collapsed/toggleCollapsed via the
@@ -227,6 +230,21 @@ function renderSidebar(path = '/', onClose?: () => void) {
     </ThemeProvider>,
   )
 }
+
+describe('Sidebar — inbox count', () => {
+  afterEach(() => { inboxCountMockState.count = 0 })
+
+  it.each(['/', '/inbox', '/admin/machines'])('[INB-10] shows the same number at %s', path => {
+    inboxCountMockState.count = 3
+    renderSidebar(path)
+    expect(screen.getByTestId('sidebar-inbox')).toHaveTextContent('3')
+  })
+
+  it('shows no number when nothing waits', () => {
+    renderSidebar()
+    expect(screen.getByTestId('sidebar-inbox')).toHaveTextContent(/^Inbox$/)
+  })
+})
 
 describe('Sidebar — footer admin menu (#699)', () => {
   it('hides admin navigation from non-admins', () => {

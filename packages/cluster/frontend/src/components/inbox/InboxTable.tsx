@@ -41,7 +41,7 @@ export function InboxStatus({ row }: { row: InboxRow }) {
   let tone = 'foreground-muted'
   if (action || status === 'unknown') tone = 'warning'
   else if (status === 'failed') tone = 'danger'
-  else if (['done', 'succeeded', 'answered'].includes(status)) tone = 'success'
+  else if (['done', 'succeeded', 'answered', 'executed'].includes(status)) tone = 'success'
   else if (['in_progress', 'executing', 'approved'].includes(status)) tone = 'brand-text'
   return (
     <span className="inbox-status text-badge" style={{ color: `var(--color-${tone})` }}>
@@ -117,7 +117,7 @@ export function InboxTable({ rows, tasks, selectedId, ascending, onSort, onSelec
               data-testid={`inbox-item-${item.id}`}
               data-state={selected ? 'selected' : undefined}
               data-inbox-type={item.type}
-              data-project-id={item.project_id}
+              data-project-id={item.project_id ?? undefined}
               className="relative text-[var(--color-foreground-muted)]"
             >
               <TableCell className={tasks ? 'assignee' : 'kind'}>
@@ -146,13 +146,13 @@ export function InboxTable({ rows, tasks, selectedId, ascending, onSort, onSelec
                 >
                   <span className={`block truncate ${action ? 'font-semibold' : 'font-medium'}`}>{title}</span>
                   <span className="inbox-subtitle truncate text-badge text-[var(--color-foreground-muted)]">
-                    {item.project_name} · {item.task_room_name}
+                    {[item.project_name, item.task_room_name].filter(Boolean).join(' · ')}
                     {tasks && assignee && <span className="mobile-assignee"> · {assignee}</span>}
                   </span>
                 </button>
               </TableCell>
-              <TableCell className="project truncate" title={item.project_name}>
-                {item.project_name}
+              <TableCell className="project truncate" title={item.project_name ?? undefined}>
+                {item.project_name ?? '—'}
               </TableCell>
               <TableCell className="room" title={item.task_room_name}>
                 <div className="flex items-center gap-1">

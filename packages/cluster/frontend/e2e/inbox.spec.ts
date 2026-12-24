@@ -187,6 +187,7 @@ for (const [locale, touch] of [
           ],
           projects: [{ id: 'p', name: 'Project' }],
         }
+      if (path === '/api/v1/inbox/count') body = { count: decisions ? 1 : 2 }
       if (path === '/api/v1/execution-approvals/a/decision') {
         expect(route.request().postDataJSON()).toEqual({ decision: 'approve' })
         decisions++
@@ -233,9 +234,52 @@ for (const [locale, touch] of [
       await page.keyboard.press('Escape')
       await expect(page.locator('tbody tr')).toHaveCount(1)
       await expect(page.locator('#inbox-mine')).toContainText('1')
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await expect(page.getByTestId('sidebar-inbox')).toContainText('1')
       expect(decisions).toBe(1)
     } finally {
       await page.close()
     }
   })
 }
+
+test('a question in a room shows in the chat sidebar and leads back to its thread [INB-08] [INB-10]', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('anygarden_token', 'test-token')
+    localStorage.setItem('anygarden_locale', 'ko')
+  })
+  const room = { id: 'room', project_id: 'p', name: 'release', is_dm: false, parent_room_id: null }
+  const waiting = {
+    ...question, id: 'question:r', question: undefined, execution_id: null, operating_room_id: null,
+    operating_room_name: null, task_title: '배포 노트 정리', task_href: '/inbox?item=task%3At',
+    source_href: '/rooms/room?message=asked',
+    room_question: { question: '어느 버전인가요?', answer: null, requester_agent_id: 'a', assignee_display_name: '작성 담당' },
+  }
+  const requested: string[] = []
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname
+    requested.push(path)
+    let body: unknown = []
+    if (path === '/api/v1/auth/me') body = { id: 'user', email: 'review@example.test', is_admin: false }
+    if (path === '/api/v1/inbox/count') body = { count: 1 }
+    if (path === '/api/v1/inbox') body = { items: [waiting], projects: [{ id: 'p', name: 'Project' }] }
+    if (path === '/api/v1/projects') body = [{ id: 'p', name: 'Project' }]
+    if (path === '/api/v1/rooms') body = [room]
+    if (path === '/api/v1/rooms/room') body = { ...room, participants: [] }
+    if (path === '/api/v1/system/version') body = { version: 'test' }
+    await route.fulfill({ json: body })
+  })
+  await page.goto('/rooms/room')
+  await expect(page.getByTestId('sidebar-inbox')).toContainText('1')
+  // The chat screen asks for the number only, not for the whole list.
+  expect(requested).not.toContain('/api/v1/inbox')
+
+  await page.getByTestId('sidebar-inbox').click()
+  await expect(page.getByTestId('sidebar-inbox')).toContainText('1')
+  await expect(page.locator('#inbox-mine')).toContainText('1')
+  await page.getByTestId('inbox-item-question:r').getByRole('button').click()
+  const details = page.locator('#inbox-details')
+  await expect(details).toContainText('어느 버전인가요?')
+  await details.getByRole('link', { name: '방에서 답하기' }).click()
+  await expect(page).toHaveURL(/\/rooms\/room\?message=asked$/)
+})

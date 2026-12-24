@@ -1,10 +1,28 @@
 // @vitest-environment jsdom
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { MemoryRouter } from 'react-router-dom'
 import InboxPage from './InboxPage'
 import type { InboxItem } from '@/hooks/useProjectInbox'
+import type { WorkspaceAction } from '@/lib/workspaceActions'
+
+const api = vi.hoisted(() => ({ getWorkspaceAction: vi.fn(), decideWorkspaceAction: vi.fn() }))
+vi.mock('@/lib/workspaceActions', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/workspaceActions')>()),
+  ...api,
+}))
+function action(): WorkspaceAction {
+  return {
+    id: 'w', room_id: 'room', agent_id: 'agent-1', action: 'create_routine', summary: 'Create a routine {"agent_id": "agent-1"}',
+    params: {
+      agent_id: 'agent-1', title: 'Morning report', spec: 'Summarise', trigger_type: 'cron',
+      trigger_config: { cron: '0 9 * * *', timezone: 'Asia/Seoul' }, report_room_id: 'room-2',
+    },
+    status: 'pending', result: null, error: null, admin_only: false, can_decide: true, can_reject: true,
+    subject: 'Morning report', names: { 'agent-1': 'Ops', 'room-2': 'Reports' }, expires_at: '2026-10-27T05:00:00Z',
+  }
+}
 
 const mocks = vi.hoisted(() => ({
   submitting: new Set<string>(),
@@ -88,6 +106,21 @@ function task(overrides: Partial<InboxItem> = {}): InboxItem {
       assignee_display_name: 'Researcher',
       artifacts: [],
     },
+    ...overrides,
+  }
+}
+/** Work that lives in a room: no execution, and no project in a direct chat. */
+function roomItem(overrides: Partial<InboxItem>): InboxItem {
+  return {
+    ...question(),
+    project_id: null,
+    project_name: null,
+    execution_id: null,
+    operating_room_id: null,
+    operating_room_name: null,
+    question: undefined,
+    task_href: null,
+    source_href: '/rooms/room?message=m1',
     ...overrides,
   }
 }
@@ -238,5 +271,65 @@ describe('inbox table and details', () => {
     const first = screen.getByTestId('inbox-item-question:q')
     const info = screen.getByTestId('inbox-item-task:t')
     expect(first.compareDocumentPosition(info) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+describe('work from rooms', () => {
+  it('[INB-07] shows a room task without project-execution actions', () => {
+    mocks.items = [roomItem({ ...task(), project_id: null, project_name: null, execution_id: null,
+      operating_room_id: null, operating_room_name: null, source_href: '/rooms/room?message=m1' })]
+    setup()
+    expect(screen.getByTestId('inbox-item-task:t')).toHaveTextContent('Review report')
+    fireEvent.change(screen.getByLabelText('Search title, project or room'), { target: { value: 'research' } })
+    open('task:t')
+    const details = screen.getByTestId('inbox-content-task:t')
+    expect(within(details).getByRole('link', { name: 'Open in room' })).toHaveAttribute('href', '/rooms/room?message=m1')
+    expect(details).not.toHaveTextContent('Open operating room')
+    expect(details).not.toHaveTextContent('null')
+    expect(screen.getByRole('button', { name: /My actions/ })).toHaveTextContent('0')
+  })
+
+  it('[INB-08] sends the person to the thread to answer a room question', () => {
+    mocks.items = [roomItem({
+      id: 'question:r', task_href: '/inbox?item=task%3At',
+      room_question: { question: 'Which version?', answer: null, requester_agent_id: 'a', assignee_display_name: 'Writer' },
+    })]
+    setup()
+    expect(screen.getByRole('button', { name: /My actions/ })).toHaveTextContent('1')
+    expect(screen.getByTestId('inbox-item-question:r')).toHaveTextContent('Answer needed')
+    open('question:r')
+    const details = screen.getByTestId('inbox-content-question:r')
+    expect(details).toHaveTextContent('Which version?')
+    expect(details).toHaveTextContent('Writer')
+    expect(within(details).getByRole('link', { name: 'Reply in room' })).toHaveAttribute('href', '/rooms/room?message=m1')
+    expect(within(details).queryByRole('textbox')).toBeNull()
+  })
+
+  it('[INB-09] names an approval by what it does and decides it in place', async () => {
+    api.getWorkspaceAction.mockResolvedValue(action())
+    const { names: _names, subject: _subject, ...decided } = action()
+    api.decideWorkspaceAction.mockResolvedValue({ ...decided, status: 'rejected', can_decide: false, can_reject: false })
+    mocks.items = [roomItem({
+      id: 'approval:w', type: 'approval', task_id: null, task_title: 'Morning report', current_action: 'decide',
+      action_request: { id: 'w', action: 'create_routine', subject: 'Morning report', assignee_display_name: 'Ops' },
+    })]
+    setup()
+    const row = screen.getByTestId('inbox-item-approval:w')
+    expect(row).toHaveTextContent('Create routine: Morning report')
+    expect(row).toHaveTextContent('Approval needed')
+    open('approval:w')
+    const details = screen.getByTestId('inbox-content-approval:w')
+    await within(details).findByRole('button', { name: 'Reject' })
+    const summary = within(details).getByTestId('draft-summary-routine')
+    expect(summary).toHaveTextContent('Ops')
+    expect(summary).toHaveTextContent('# Reports')
+    expect(summary).not.toHaveTextContent('agent-1')
+    expect(within(details).queryByRole('button', { name: 'Edit in form' })).toBeNull()
+
+    fireEvent.click(within(details).getByRole('button', { name: 'Reject' }))
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled())
+    expect(api.decideWorkspaceAction).toHaveBeenCalledWith('w', 'reject')
+    expect(within(details).queryByRole('button', { name: 'Reject' })).toBeNull()
+    expect(summary).toHaveTextContent('Ops')
   })
 })

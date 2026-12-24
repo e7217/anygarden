@@ -14,6 +14,7 @@ from typing import Any
 
 from fastapi import BackgroundTasks, HTTPException, Request
 from pydantic import BaseModel, ValidationError
+from pydantic_core import to_jsonable_python
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -51,13 +52,15 @@ async def require_visible_room(db: AsyncSession, request: Request, identity: Ide
 
 
 def _brief(obj: Any, *fields: str) -> dict[str, Any]:
+    """The named fields as plain JSON: a request stores them in its ``result``."""
+
     if isinstance(obj, BaseModel):
         data = obj.model_dump(mode="json")
     elif isinstance(obj, Mapping):
         data = obj
     else:
         data = {f: getattr(obj, f, None) for f in fields}
-    return {f: data.get(f) for f in fields}
+    return {f: to_jsonable_python(data.get(f)) for f in fields}
 
 
 async def _create_room(db, request, identity, params: p.CreateRoomParams, ctx) -> dict:

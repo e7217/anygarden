@@ -34,12 +34,12 @@ function Inbox({ userId }: { userId: string | null }) {
   const [opened, setOpened] = useState<string | null>(null)
   const drafts = useRef(new Map<string, string>())
   const query = search.trim().toLowerCase()
-  const items = useMemo(() => inbox.items.map(inboxRow), [inbox.items])
+  const items = useMemo(() => inbox.items.map((item) => inboxRow(item, t)), [inbox.items, t])
   const selected = items.find((row) => row.item.id === (focused ?? opened))
   const filtered = items.filter(
     ({ title, item }) =>
       (!project || project === item.project_id) &&
-      (!query || [title, item.project_name, item.task_room_name].some((value) => value.toLowerCase().includes(query))),
+      (!query || [title, item.project_name, item.task_room_name].some((value) => value?.toLowerCase().includes(query))),
   )
   const pool = filtered.filter((row) => (state === 'mine' ? row.action : !state || row.group === state))
   const matchesType = (row: InboxRow) => type === 'all' || row.item.type === type
@@ -101,7 +101,6 @@ function Inbox({ userId }: { userId: string | null }) {
       title={t('inbox.title')}
       scroll={false}
       stackNavigation
-      inboxCount={items.filter((row) => row.action).length}
       navigation={
         <>
           <nav className="inbox-tabs" aria-label={t('inbox.type')}>

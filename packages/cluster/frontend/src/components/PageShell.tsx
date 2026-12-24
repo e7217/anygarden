@@ -23,7 +23,6 @@ import { useLocale } from '@/i18n/LocaleProvider'
  * §5 "Layout Principles".
  */
 interface PageShellProps {
-  inboxCount?: number
   /** Mobile top-bar label. The bar is hidden ≥ md, where the rail is
    *  always visible and pages supply their own header/content. */
   title: string
@@ -42,7 +41,6 @@ interface PageShellProps {
 }
 
 export default function PageShell({
-  inboxCount,
   title,
   children,
   scroll = true,
@@ -63,7 +61,6 @@ export default function PageShell({
   return (
     <div className="flex h-dvh overflow-hidden bg-[var(--color-background)]">
       <Sidebar
-        inboxCount={inboxCount}
         agentStore={agentStore}
         selectedRoom={null}
         open={sidebarOpen}
