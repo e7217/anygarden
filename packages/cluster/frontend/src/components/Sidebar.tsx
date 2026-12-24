@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef, type CSSProperties, type ReactNode } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useLocation, type NavigateOptions } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useSystemVersion, useUpdateStatus } from '@/hooks/useSystemVersion'
 import { BADGE_POLL_MS, useMachinePairing } from '@/hooks/useMachinePairing'
@@ -11,6 +11,7 @@ import { useSidebarLayout } from '@/hooks/useSidebarLayout'
 import { useSidebarSplit } from '@/hooks/useSidebarSplit'
 import { useModalDrawer } from '@/hooks/useModalDrawer'
 import { deleteRoom, deleteRoomFailure } from '@/lib/roomDelete'
+import { useOpenCreatedAgent } from '@/hooks/useOpenCreatedAgent'
 import { requestAgentAction, AGENT_ACTION_EVENT, type AgentActionDetail } from '@/lib/agentActions'
 import { agentStatusLabel, deriveAgentOnline } from '@/lib/agent-liveness'
 import { Button } from '@/components/ui/button'
@@ -209,6 +210,7 @@ interface SidebarProps {
   /** Requests from the empty chat state reuse the sidebar's dialogs. */
   createProjectRequest?: number
   createRoomRequest?: number
+  createAgentRequest?: number
 }
 
 export default function Sidebar({
@@ -218,6 +220,7 @@ export default function Sidebar({
   onClose,
   createProjectRequest = 0,
   createRoomRequest = 0,
+  createAgentRequest = 0,
 }: SidebarProps) {
   const { t } = useLocale()
   const { confirm, notify } = useFeedback()
@@ -356,6 +359,10 @@ export default function Sidebar({
     setNewRoomName('')
     setRoomDialogOpen(true)
   }, [createRoomRequest, projects])
+
+  useEffect(() => {
+    if (createAgentRequest > 0) setCreateAgentOpen(true)
+  }, [createAgentRequest])
   // Delete-project confirmation target. ``null`` means the dialog
   // is closed. When set, the dialog shows the cascade warning if
   // the project has any rooms (``rooms[id].length > 0``) and a
@@ -494,8 +501,8 @@ export default function Sidebar({
   }
 
   // Close the drawer when navigating on mobile.
-  const go = (path: string) => {
-    navigate(path)
+  const go = (path: string, options?: NavigateOptions) => {
+    navigate(path, options)
     onClose?.()
   }
 
@@ -875,6 +882,7 @@ export default function Sidebar({
                       dms={agentsCollapsed ? [] : agentDMs}
                       selectedRoom={selectedRoom}
                       onGo={go}
+                      onCloseDrawer={onClose}
                       createAgentOpen={createAgentOpen}
                       onCreateAgentOpenChange={setCreateAgentOpen}
                     />
@@ -1207,7 +1215,8 @@ function saveExpandedAgents(
 interface AdminDMProps {
   dms: Room[]
   selectedRoom: string | null
-  onGo: (path: string) => void
+  onGo: (path: string, options?: NavigateOptions) => void
+  onCloseDrawer?: () => void
   createAgentOpen: boolean
   onCreateAgentOpenChange: (open: boolean) => void
 }
@@ -1222,7 +1231,7 @@ function StandaloneConversations(props: AdminDMProps) {
 }
 
 function AdminConversations({
-  store, dms, selectedRoom, onGo, createAgentOpen, onCreateAgentOpenChange,
+  store, dms, selectedRoom, onGo, onCloseDrawer, createAgentOpen, onCreateAgentOpenChange,
 }: AdminDMProps & {store: ReturnType<typeof useAgents>}) {
   const { t } = useLocale()
   const { agentIds: activeAgentIds } = useActiveTurnsContext()
@@ -1311,16 +1320,32 @@ function AdminConversations({
     [fetchAgentDMs, onGo, selectedRoom, t, confirm, notify],
   )
 
+  const openCreatedAgent = useOpenCreatedAgent({ openRoomId: selectedRoom, go: onGo, onStay: onCloseDrawer })
+
   // Agent actions requested outside the sidebar (a chat message's sender
   // menu). Direct message reuses the agent's existing DM when there is
   // one and creates it otherwise.
   const agentActionRef = useRef<(detail: AgentActionDetail) => void>(() => {})
-  agentActionRef.current = ({ agentId, action }) => {
-    if (action === 'settings') return
+  const openingDM = useRef(false)
+  agentActionRef.current = async ({ agentId, action }) => {
+    if (action === 'settings' || openingDM.current) return
+    // The agent list may not have arrived yet; the room itself names its agent.
+    const find = (list: Room[]) => list.find(dm =>
+      dm.representative_agent_id === agentId || findAgentForDM(dm, agents)?.id === agentId)
     // ``dms`` is empty while the agents section is collapsed; use the full list.
-    const existing = allDMs.find(dm => findAgentForDM(dm, agents)?.id === agentId)
-    if (existing) onGo(`/rooms/${existing.id}`)
-    else void handleCreateDM(agentId)
+    let existing = find(allDMs)
+    if (!existing) {
+      // Creating always makes another room, so "none" has to be a fresh answer
+      // and not a list that is still loading or failed to load.
+      openingDM.current = true
+      try {
+        const fresh = await fetchAgentDMs()
+        if (!fresh) return notify({ message: t('chat.conversationsLoadFailed'), tone: 'error' })
+        existing = find(fresh)
+        if (!existing) return await handleCreateDM(agentId)
+      } finally { openingDM.current = false }
+    }
+    onGo(`/rooms/${existing.id}`)
   }
   useEffect(() => {
     const onAction = (e: Event) => agentActionRef.current((e as CustomEvent<AgentActionDetail>).detail)
@@ -1565,10 +1590,7 @@ function AdminConversations({
         fetchEngineCatalog={fetchEngineCatalog}
         availableEngines={availableEngines}
         initialRoomIds={selectedRoom ? [selectedRoom] : undefined}
-        onCreated={created => {
-          fetchAgentDMs()
-          requestAgentAction(created.id, 'settings')
-        }}
+        onCreated={(created, outcome) => void openCreatedAgent(created, outcome)}
       />
       {/* #241 — DM rename dialog. Reuses RoomEditDialog so DM
           rename flows through the same PATCH /rooms/{id} endpoint

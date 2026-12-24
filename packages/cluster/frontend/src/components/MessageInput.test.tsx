@@ -560,3 +560,49 @@ it.each([undefined, 'thread:a:1'])('commits IME text before sending from %s', dr
   fireEvent.keyDown(editor, { key: 'Enter' })
   expect(onSend).toHaveBeenCalledWith('확인', undefined)
 })
+
+describe('MessageInput examples [AGT-15]', () => {
+  const setup = (prefill?: { text: string; key: number }) => {
+    const onSend = vi.fn()
+    const ui = (next?: { text: string; key: number }) => <MessageInput onSend={onSend} onTyping={vi.fn()} roomId="room-1" prefill={next} />
+    const view = render(ui(prefill))
+    return { onSend, pick: (next: { text: string; key: number }) => view.rerender(ui(next)) }
+  }
+
+  it('fills the composer and waits for the person to send', () => {
+    const { onSend, pick } = setup()
+    pick({ text: 'First example', key: 1 })
+    expect(screen.getByRole('textbox')).toHaveValue('First example')
+    expect(screen.getByRole('textbox')).toHaveFocus()
+    // Another example replaces an untouched one instead of piling up.
+    pick({ text: 'Second example', key: 2 })
+    expect(screen.getByRole('textbox')).toHaveValue('Second example')
+    expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it("keeps the person's own text", () => {
+    const { pick } = setup()
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'My notes' } })
+    pick({ text: 'Example', key: 1 })
+    expect(screen.getByRole('textbox')).toHaveValue('My notes\nExample')
+  })
+
+  it('ignores an example picked in another conversation', () => {
+    setup({ text: 'Old example', key: 3 })
+    expect(screen.getByRole('textbox')).toHaveValue('')
+  })
+})
+
+describe('MessageInput focus on arrival [AGT-14]', () => {
+  it('takes the focus once it is connected, and not again after a reconnect', () => {
+    const ui = (disabled: boolean) => <><button>Elsewhere</button><MessageInput autoFocus disabled={disabled} onSend={vi.fn()} onTyping={vi.fn()} roomId="room-1" /></>
+    const { rerender } = render(ui(true))
+    expect(screen.getByRole('textbox')).not.toHaveFocus()
+    rerender(ui(false))
+    expect(screen.getByRole('textbox')).toHaveFocus()
+    screen.getByRole('button', { name: 'Elsewhere' }).focus()
+    rerender(ui(true))
+    rerender(ui(false))
+    expect(screen.getByRole('button', { name: 'Elsewhere' })).toHaveFocus()
+  })
+})

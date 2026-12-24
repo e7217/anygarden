@@ -18,6 +18,12 @@ export function requestAgentAction(agentId: string, action: AgentAction) {
   )
 }
 
+/** An agent was just made. The first screen may still be mounted behind its
+ *  settings, and must not offer to make the first agent again. */
+export const AGENT_CREATED_EVENT = 'anygarden:agent:created'
+
+export interface AgentCreatedDetail { id: string; name: string }
+
 /** True where the viewer may use agent actions (admins on the chat
  *  page). Defaults to false so shared/guest views render plain senders. */
 export const AgentActionsContext = createContext(false)

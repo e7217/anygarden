@@ -26,6 +26,7 @@ import { useProjectInbox } from '@/hooks/useProjectInbox'
 import { useRooms } from '@/hooks/useRooms'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { requestAgentAction } from '@/lib/agentActions'
+import { useOpenCreatedAgent } from '@/hooks/useOpenCreatedAgent'
 import { agentActivity, findCycles, type AgentLink } from '@/lib/agentLinks'
 
 /** Keeps a React Flow crash from blanking the whole SPA (as on Topology). */
@@ -58,6 +59,7 @@ function Notice({ title, body, action, tone = 'neutral' }: { title: string; body
 function AddAgentAction({ store, onCreated }: { store: AgentStore; onCreated: () => void }) {
   const { t } = useLocale()
   const [open, setOpen] = useState(false)
+  const openCreatedAgent = useOpenCreatedAgent()
   const { createAgent, fetchEngineCatalog, availableEngines } = store
   return (
     <>
@@ -68,11 +70,9 @@ function AddAgentAction({ store, onCreated }: { store: AgentStore; onCreated: ()
         createAgent={createAgent}
         fetchEngineCatalog={fetchEngineCatalog}
         availableEngines={availableEngines}
-        onCreated={created => {
-          // The new agent's DM room belongs in the sidebar too.
-          window.dispatchEvent(new CustomEvent('anygarden:rooms:invalidate'))
+        onCreated={(created, outcome) => {
           onCreated()
-          requestAgentAction(created.id, 'settings')
+          void openCreatedAgent(created, outcome)
         }}
       />
     </>

@@ -23,6 +23,8 @@ import { useLocale } from '@/i18n/LocaleProvider'
  * §5 "Layout Principles".
  */
 interface PageShellProps {
+  /** The room the route names, while a chat page is still resolving it. */
+  selectedRoom?: string | null
   /** Mobile top-bar label. The bar is hidden ≥ md, where the rail is
    *  always visible and pages supply their own header/content. */
   title: string
@@ -41,6 +43,7 @@ interface PageShellProps {
 }
 
 export default function PageShell({
+  selectedRoom = null,
   title,
   children,
   scroll = true,
@@ -62,7 +65,7 @@ export default function PageShell({
     <div className="flex h-dvh overflow-hidden bg-[var(--color-background)]">
       <Sidebar
         agentStore={agentStore}
-        selectedRoom={null}
+        selectedRoom={selectedRoom}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
       />

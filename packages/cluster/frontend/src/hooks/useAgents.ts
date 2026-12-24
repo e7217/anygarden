@@ -14,6 +14,8 @@ export interface AgentPlacement {
 
 export interface Agent {
   id: string;
+  /** Create response only: the creator's 1:1 room with the new agent. */
+  dm_room_id?: string | null;
   name: string;
   engine: string;
   desired_state: string;
