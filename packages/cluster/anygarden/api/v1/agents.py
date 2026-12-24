@@ -43,7 +43,12 @@ from anygarden.engines.validation import (
     pi_provider_error,
     removed_engine_error,
 )
-from anygarden.rooms.authorization import Capability, require_capability
+from anygarden.messages.mentions import render_titles
+from anygarden.rooms.authorization import (
+    Capability,
+    accessible_room_ids,
+    require_capability,
+)
 from anygarden.rooms.dms import create_dm_room
 from anygarden.rooms.membership import ensure_agent_in_room
 from anygarden.rooms.roster import (
@@ -2101,14 +2106,18 @@ async def list_agent_tasks(
     if status:
         stmt = stmt.where(Task.status == status)
     rows = (await db.execute(stmt)).all()
+    titles = await render_titles(
+        db, [task.title for task, _ in rows],
+        visible_room_ids=await accessible_room_ids(db, identity=identity, scope="agents.tasks"),
+    )
     results: list[AgentTaskOut] = []
-    for task, room_name in rows:
+    for (task, room_name), title in zip(rows, titles, strict=True):
         results.append(
             AgentTaskOut(
                 id=task.id,
                 room_id=task.room_id,
                 room_name=room_name,
-                title=task.title,
+                title=title,
                 status=task.status,
                 assignee_participant_id=task.assignee_participant_id,
                 created_by=task.created_by,
@@ -2224,8 +2233,6 @@ async def get_agent_activity(
         .limit(limit)
     )
     if request_id is not None:
-        from anygarden.rooms.authorization import accessible_room_ids
-
         turn = await db.get(AgentTurn, request_id)
         if turn is None or turn.agent_id != agent_id or turn.room_id not in await accessible_room_ids(
             db, identity=identity, scope="turns.activity"

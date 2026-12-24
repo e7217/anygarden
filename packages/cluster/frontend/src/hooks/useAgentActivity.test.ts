@@ -167,10 +167,16 @@ it.each(['queued', 'retrying'])('keeps polling %s until the request actually fin
 
 it('recognizes only supported terminal outcomes and legacy completion', () => {
   const started = row('start', { event_type: 'handler_started', request_id: 'request' })
-  for (const outcome of ['ok', 'failed', 'timeout', 'cancelled', 'rejected', 'retry_exhausted', undefined]) {
+  for (const outcome of ['ok', 'failed', 'timeout', 'cancelled', 'rejected', 'retry_exhausted', 'skipped', undefined]) {
     expect(hasPendingActivity([started, row('end', { event_type: 'handler_finished', request_id: 'request', details: { outcome } })])).toBe(false)
   }
   expect(hasPendingActivity([started, row('unknown', { event_type: 'handler_finished', request_id: 'request', details: { outcome: 'future_nonterminal' } })])).toBe(true)
+})
+
+it('[ENG-18] counts a failure notice as finished and ignores a request someone else closed', () => {
+  const started = row('start', { event_type: 'handler_started', request_id: 'request' })
+  expect(hasPendingActivity([started, row('end', { event_type: 'response_failed', request_id: 'request' })])).toBe(false)
+  expect(hasPendingActivity([row('stale', { event_type: 'stale_completion', request_id: 'other' })])).toBe(false)
 })
 
 it('drops old pages when another run on the same agent opens', async () => {

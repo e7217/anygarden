@@ -40,10 +40,13 @@ export function isPendingOutcome(outcome: unknown): boolean {
 }
 export function isTerminalActivity(row: ActivityLog): boolean {
   if (row.event_type === 'handler_orphaned') return true
+  // The agent's failure notice closes the turn on its own; the
+  // handler_finished that follows may be lost.
+  if (row.event_type === 'response_failed') return true
   if (row.event_type !== 'handler_finished') return false
   const outcome = row.details?.outcome
   // A missing outcome is the historical handler_finished contract.
-  return outcome == null || ['ok', 'failed', 'timeout', 'cancelled', 'rejected', 'retry_exhausted'].includes(String(outcome))
+  return outcome == null || ['ok', 'failed', 'timeout', 'cancelled', 'rejected', 'retry_exhausted', 'skipped'].includes(String(outcome))
 }
 export function hasPendingActivity(logs: ActivityLog[]): boolean {
   const pending = new Set<string>()

@@ -28,7 +28,7 @@ def test_mentions_resolve_to_names() -> None:
 
 
 def test_unknown_mentions_and_names_are_escaped() -> None:
-    assert _render_snippet("<@user:zz> <#room:yy>", {}, {}) == "@? #?"
+    assert _render_snippet("<@user:zz> <#room:yy>", {}, {}) == "@알 수 없음 #방"
     assert _render_snippet("<@user:p1>", {"p1": "<b>x</b>"}, {}) == "@&lt;b&gt;x&lt;/b&gt;"
 
 

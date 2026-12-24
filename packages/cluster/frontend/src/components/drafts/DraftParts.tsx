@@ -15,14 +15,12 @@ import GoalForm, { type GoalDraftValues } from '@/components/goal-form/GoalForm'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useLocale } from '@/i18n/LocaleProvider'
-import type { MessageKey } from '@/i18n/messages'
 import type { CampaignCreateInput } from '@/lib/campaigns'
 import { SLASH_FORM_OPEN_EVENT, type DraftFailedMeta, type DraftRequestMeta } from '@/lib/drafts'
 import { routineAgentOptions } from '@/lib/goals'
 import type { Participant } from '@/lib/participants'
+import { describeSchedule, scheduleTimezone } from '@/lib/schedule'
 import type { SlashFormRequest } from '@/lib/slashCommands'
-
-type Translate = (key: MessageKey, vars?: Record<string, string | number>) => string
 
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
@@ -30,32 +28,6 @@ const text = (value: unknown): string => (typeof value === 'string' ? value : va
 
 function agentName(participants: Record<string, Participant>, agentId: string): string {
   return Object.values(participants).find(p => p.agent_id === agentId)?.display_name ?? agentId
-}
-
-const WEEKDAYS: Record<string, MessageKey> = {
-  '0': 'chat.draft.sun', '1': 'chat.draft.mon', '2': 'chat.draft.tue', '3': 'chat.draft.wed',
-  '4': 'chat.draft.thu', '5': 'chat.draft.fri', '6': 'chat.draft.sat', '7': 'chat.draft.sun',
-}
-
-/** A cron or interval schedule in words; ``null`` when it is not a common shape. */
-export function describeSchedule(t: Translate, triggerType: string, config: Record<string, unknown>): string | null {
-  if (triggerType === 'manual') return t('chat.draft.manual')
-  if (triggerType === 'interval') {
-    const seconds = Number(config.interval_seconds)
-    if (!Number.isFinite(seconds) || seconds <= 0) return null
-    if (seconds % 3600 === 0) return t('chat.draft.everyHours', { n: seconds / 3600 })
-    if (seconds % 60 === 0) return t('chat.draft.everyMinutes', { n: seconds / 60 })
-    return t('chat.draft.everySeconds', { n: seconds })
-  }
-  const parts = text(config.cron).trim().split(/\s+/)
-  if (parts.length !== 5) return null
-  const [minute, hour, dom, month, dow] = parts
-  if (!/^\d+$/.test(minute) || !/^\d+$/.test(hour) || dom !== '*' || month !== '*') return null
-  const time = `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}`
-  if (dow === '*') return t('chat.draft.daily', { time })
-  if (dow === '1-5') return t('chat.draft.weekdays', { time })
-  if (WEEKDAYS[dow]) return t('chat.draft.weekly', { day: t(WEEKDAYS[dow]), time })
-  return null
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -116,7 +88,7 @@ function RoutineSummary({ params, participants, roomId }: {
         {words ?? raw}
         {words && raw && <code className={`${mono} ml-2 text-[var(--color-foreground-muted)]`}>{raw}</code>}
       </Row>
-      {triggerType === 'cron' && <Row label={t('chat.draft.timezone')}>{text(config.timezone) || 'UTC'}</Row>}
+      {triggerType === 'cron' && <Row label={t('chat.draft.timezone')}>{scheduleTimezone(config)}</Row>}
       <Row label={t('goals.instructions')}>
         <span className="whitespace-pre-wrap">{spec.length > SPEC_PREVIEW ? `${spec.slice(0, SPEC_PREVIEW)}…` : spec}</span>
       </Row>

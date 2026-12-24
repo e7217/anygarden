@@ -147,8 +147,10 @@ ACTIONS: dict[str, ActionSpec] = {
         ActionSpec("pause_goal", "allowed", GoalRefParams, "Pause a goal."),
         ActionSpec("resume_goal", "allowed", GoalRefParams, "Resume a paused goal."),
         ActionSpec("create_routine", "ask", CreateRoutineParams,
-                   "Create a routine: recurring work for an agent. trigger_config is {cron: '0 9 * * *'} "
-                   "or {interval_seconds: 3600}; the agent must be in report_room_id."),
+                   "Create a routine: recurring work for an agent. trigger_config is {cron: '0 9 * * *', "
+                   "timezone: 'Asia/Seoul'} or {interval_seconds: 3600}. Leave timezone out unless the "
+                   "person named one: theirs is filled in when known, else UTC, and the answer says "
+                   "which. The agent must be in report_room_id."),
         ActionSpec("create_goal", "ask", CreateGoalParams,
                    "Start a goal in a project room with a lead: cycles that improve a measured score. spec is "
                    "{title, purpose, mode: target|optimize, metric: {name, direction: maximize|minimize, "

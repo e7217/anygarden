@@ -35,7 +35,7 @@ function ExecutionHistory({ detail }: { detail: ExecutionDetail }) {
     <ExecutionUsageHistory summary={detail.execution.usage_summary} executionId={detail.execution.id} />
     {detail.input_revisions.map(input => <details key={input.revision} data-testid={`execution-input-history-${detail.execution.id}-${input.revision}`}>
       <summary className="min-h-[var(--control-height)] cursor-pointer content-center font-medium">{t(input.revision === current ? 'executions.inputVersion' : 'executions.previousInput', { version: input.revision })}</summary>
-      <div className="space-y-2 py-2"><p>{input.objective}</p>{input.reason && <p>{t('executions.reason')}: {input.reason}</p>}<p className="whitespace-pre-wrap">{input.user_constraints}</p>{input.completion_criteria.length > 0 && <ul className="list-inside list-disc">{input.completion_criteria.map((criterion, index) => <li key={index}>{criterion}</li>)}</ul>}{input.input_files.map(file => <p key={file.file_id}>{file.filename}<span className="block break-all text-badge text-[var(--color-foreground-muted)]">SHA-256: {file.sha256}</span></p>)}</div>
+      <div className="space-y-2 py-2"><p>{input.display_objective ?? input.objective}</p>{input.reason && <p>{t('executions.reason')}: {input.reason}</p>}<p className="whitespace-pre-wrap">{input.user_constraints}</p>{input.completion_criteria.length > 0 && <ul className="list-inside list-disc">{input.completion_criteria.map((criterion, index) => <li key={index}>{criterion}</li>)}</ul>}{input.input_files.map(file => <p key={file.file_id}>{file.filename}<span className="block break-all text-badge text-[var(--color-foreground-muted)]">SHA-256: {file.sha256}</span></p>)}</div>
     </details>)}
     {detail.results.length > 0 && <div className="space-y-2"><p className="font-semibold">{t('executions.resultHistory')}</p>{detail.results.map(result => <div key={result.id} className="space-y-1 border-l-2 border-[var(--color-border)] pl-2"><Link to={`/inbox?item=${encodeURIComponent(`task:${result.task_id}`)}`} className="inline-flex min-h-[var(--control-height)] items-center text-[var(--color-brand-text)] underline">{detail.tasks.find(task => task.id === result.task_id)?.title ?? t('tasks.details')}</Link><p>{t('executions.inputVersion', { version: result.input_revision })} · {t('tasks.resultVersion', { version: result.version })}</p><DispositionNotice disposition={result.disposition} inputRevision={result.input_revision} /></div>)}</div>}
     {effects.length > 0 && <div className="space-y-2"><p className="font-semibold">{t('executions.transmissions')}</p>{effects.map(approval => <div key={approval.id} className="space-y-1 border-l-2 border-[var(--color-border)] pl-2" data-testid={`execution-transmission-${approval.id}`}><Link to={`/inbox?item=${encodeURIComponent(`approval:${approval.id}`)}`} className="inline-flex min-h-[var(--control-height)] items-center text-[var(--color-brand-text)] underline">{approval.target_label || approval.target_alias} · {approval.artifact_filename}</Link><p>{t('executions.inputVersion', { version: approval.input_revision })} · {t('tasks.resultVersion', { version: approval.source_result_version })}</p><TransmissionNotice approval={approval} />{approval.receipt?.http_status != null && <p>{t('executionApprovals.response', { status: approval.receipt.http_status })}</p>}{(approval.finished_at || approval.executed_at) && <time dateTime={(approval.finished_at || approval.executed_at)!}>{formatDate(new Date((approval.finished_at || approval.executed_at)!), { dateStyle: 'medium', timeStyle: 'short' })}</time>}</div>)}</div>}
@@ -62,6 +62,7 @@ function ExecutionCard({ execution, api, onNavigate }: { execution: ProjectExecu
   const loadSequence = useRef(0)
   const inFlight = useRef(false)
   const operation = useRef<{ fingerprint: string; id: string } | null>(null)
+  const shownObjective = execution.display_objective ?? execution.objective
   const deadline = execution.latest_operation?.action === 'deadline'
   const limit = execution.latest_operation?.action === 'limit'
   const deadlineStatus: MessageKey | null = deadline
@@ -131,12 +132,12 @@ function ExecutionCard({ execution, api, onNavigate }: { execution: ProjectExecu
   }
   const previousFilesChanged = !loadingFiles && !!initial?.current_input_files?.some(previous => !files.some(file => file.id === previous.file_id && file.sha256 === previous.sha256))
   return <article data-testid={`project-execution-${execution.id}`} className="min-w-0 space-y-2 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-caption [overflow-wrap:anywhere]">
-    <p className="line-clamp-2 font-semibold" title={execution.objective}>{execution.objective}</p>
+    <p className="line-clamp-2 font-semibold" title={shownObjective}>{shownObjective}</p>
     <p data-testid={`execution-status-${execution.id}`} data-execution-action={execution.latest_operation?.action} className="text-[var(--color-foreground-muted)]">{deadlineStatus ? t(deadlineStatus) : limitStatus ? t(limitStatus) : STATUS[execution.status] ? t(STATUS[execution.status]) : execution.status} · {t('executions.inputVersion', { version: execution.input_revision })}</p>
     <details onToggle={event => setHistoryOpen(event.currentTarget.open)}>
       <summary className="min-h-[var(--control-height)] cursor-pointer content-center text-[var(--color-brand-text)]">{t('contextRail.details')}</summary>
       <div className="min-w-0 space-y-3 pt-2">
-        <p className="whitespace-pre-wrap">{execution.objective}</p>
+        <p className="whitespace-pre-wrap">{shownObjective}</p>
     {execution.source_message_id && <Link to={`/rooms/${execution.operating_room_id}?message=${encodeURIComponent(execution.source_message_id)}`} onClick={onNavigate} className="inline-flex min-h-[var(--control-height)] items-center text-[var(--color-brand-text)] underline">{t('tasks.openOriginalRequest')}</Link>}
     {!deadline && !limit && execution.latest_operation?.phase === 'awaiting_stop' && !execution.stop_summary?.unknown && <p className="text-[var(--color-warning)]">{t('executions.waitingStop')}</p>}
     <StopState summary={execution.stop_summary} />
@@ -152,7 +153,7 @@ function ExecutionCard({ execution, api, onNavigate }: { execution: ProjectExecu
       <DialogContent data-testid={`execution-dialog-${execution.id}`} className="max-w-2xl">
         <DialogHeader><DialogTitle>{t(mode === 'revise' ? 'executions.change' : 'executions.cancel')}</DialogTitle><DialogDescription>{t(mode === 'revise' ? 'executions.changeImpact' : 'executions.cancelImpact')}</DialogDescription></DialogHeader>
         <form className="min-w-0 space-y-4" onSubmit={event => { event.preventDefault(); void submit() }}>
-          <p className="text-caption">{initial?.objective} · {t('executions.inputVersion', { version: initial?.input_revision ?? execution.input_revision })}</p>
+          <p className="text-caption">{initial?.display_objective ?? initial?.objective} · {t('executions.inputVersion', { version: initial?.input_revision ?? execution.input_revision })}</p>
           {mode === 'cancel' && loadingFiles && <p role="status">{t('common.loading')}</p>}
           {(detail?.effects ?? detail?.approvals ?? []).some(approval => ['executing', 'succeeded', 'failed', 'unknown'].includes(approval.status)) && <div className="space-y-2 border-l-2 border-[var(--color-warning)] pl-3 text-caption"><p className="font-semibold">{t('executions.transmissions')}</p>{(detail?.effects ?? detail?.approvals ?? []).filter(approval => ['executing', 'succeeded', 'failed', 'unknown'].includes(approval.status)).map(approval => <div key={approval.id} className="space-y-1"><p>{approval.target_label || approval.target_alias} · {approval.artifact_filename} · {t('tasks.resultVersion', { version: approval.source_result_version })}</p><TransmissionNotice approval={approval} /></div>)}</div>}
           {mode === 'revise' && <>

@@ -43,3 +43,11 @@ it('isolates goals and unfinished edits when the selected agent changes', async 
   await act(async () => resolve(json([goal])))
   expect(screen.queryByText(goal.title)).not.toBeInTheDocument()
 })
+
+it('[EXE-26] says when a routine runs and in which time zone', async () => {
+  const cron = { ...goal, trigger_type: 'cron', trigger_config: { cron: '0 9 * * *' } }
+  fetch.mockResolvedValue(json([cron, { ...cron, id: 'goal-B', trigger_config: { cron: '0 9 * * *', timezone: 'Asia/Seoul' } }]))
+  render(<MemoryRouter><GoalsPanel agentId="A" /></MemoryRouter>)
+  expect(await screen.findByText(/Every day at 09:00 · UTC/)).toBeInTheDocument()
+  expect(screen.getByText(/Every day at 09:00 · Asia\/Seoul/)).toBeInTheDocument()
+})
