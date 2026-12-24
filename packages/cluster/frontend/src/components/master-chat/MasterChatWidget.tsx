@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
+import { useLauncherDock } from './LauncherDock'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { useMasterChat } from '@/hooks/useMasterChat'
@@ -23,6 +25,7 @@ export default function MasterChatWidget() {
   // another account signs in without this widget unmounting.
   const { info, roomError, ensureRoom, retryRoom } = useMasterChat(getAuthToken())
   const { open, setOpen, ...size } = useMasterChatLayout()
+  const dock = useLauncherDock()
   const launcherRef = useRef<HTMLButtonElement>(null)
 
   const agent = info?.agent ?? null
@@ -34,9 +37,17 @@ export default function MasterChatWidget() {
     if (shown && agent && !roomId && !roomError) void ensureRoom()
   }, [shown, agent, roomId, roomError, ensureRoom])
 
+  // The phone launcher is hidden until React commits the closed state.
+  const restoreFocus = useRef(false)
+  useLayoutEffect(() => {
+    if (!shown && restoreFocus.current) {
+      restoreFocus.current = false
+      launcherRef.current?.focus()
+    }
+  }, [shown])
   const close = useCallback(() => {
+    restoreFocus.current = true
     setOpen(false)
-    launcherRef.current?.focus()
   }, [setOpen])
 
   if (!visible) return null
@@ -72,12 +83,15 @@ export default function MasterChatWidget() {
     body = <MasterChatConversation roomId={roomId} agentName={agent.name} />
   }
 
+  const launcher = (
+    <MasterChatLauncher ref={launcherRef} open={shown} agentName={agent?.name ?? null} onToggle={() => setOpen(!shown)} />
+  )
   return (
     <div
       data-testid="master-chat"
       // In a room the composer sits at the bottom edge; lift the corner above it.
       style={{ ['--master-chat-bottom' as string]: onRoomPage ? 'calc(var(--footer-min-height) + var(--space-4))' : 'var(--space-6)' }}
-      className="pointer-events-none fixed bottom-[var(--master-chat-bottom)] right-[var(--space-6)] z-[45] flex flex-col items-end gap-[var(--space-3)]"
+      className="master-chat-widget pointer-events-none fixed bottom-[var(--master-chat-bottom)] right-[var(--space-6)] z-[45] flex flex-col items-end gap-[var(--space-3)]"
     >
       {shown && (
         <MasterChatPanel
@@ -89,7 +103,7 @@ export default function MasterChatWidget() {
           {body}
         </MasterChatPanel>
       )}
-      <MasterChatLauncher ref={launcherRef} open={shown} agentName={agent?.name ?? null} onToggle={() => setOpen(!shown)} />
+      {dock ? createPortal(launcher, dock) : launcher}
     </div>
   )
 }

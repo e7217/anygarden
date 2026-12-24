@@ -815,6 +815,11 @@ test.describe('agent links', () => {
           await expect(page.locator('.react-flow__edge')).toHaveCount(5)
           await expect(page.getByTestId('rf__node-a-design').locator('.agent-link-node__name')).toHaveText(graphAgents[3].name)
           expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+          // The map scales the name independently at overview zoom. Check the
+          // rendered line, since font-size alone does not include transforms.
+          await expect.poll(() => hub.locator('.agent-link-node__name').evaluate(el =>
+            el.getBoundingClientRect().height,
+          )).toBeGreaterThanOrEqual(9)
           await capture(`${theme}-${locale}-${width}`)
           await expectFitted()
           await hub.click()
@@ -1028,6 +1033,9 @@ test.describe('Agent directory', () => {
     await expect(panel.getByRole('link', { name: 'Fix login' })).toBeVisible()
     await expect(panel.getByRole('link', { name: /e2e-room/ })).toHaveAttribute('href', '/rooms/room-1')
     await expect(panel.getByRole('button', { name: 'Settings' })).toHaveCount(0)
+    await expect(panel.getByTestId('agent-open-tasks')).toHaveCount(0)
+    await expect(panel.getByTestId('agent-open-activity')).toHaveCount(0)
+    await expect(panel.getByRole('button', { name: 'Workspace' })).toHaveCount(0)
     await expect(panel.getByRole('button', { name: 'New conversation' })).toHaveCount(0)
     await panel.getByRole('link', { name: 'Show on map' }).click()
     await expect(page.getByTestId('agent-reach-details')).toContainText('Developer')
@@ -1082,7 +1090,31 @@ test.describe('Agent directory', () => {
     await expect(page.locator('tbody tr')).toHaveCount(1)
     const choose = row.getByRole('button', { name: 'Developer', exact: true })
     await choose.click()
-    await expect(page.locator('#agent-links-panel')).toContainText('studio-02')
+    const rail = page.getByTestId('agent-reach-details')
+    await expect(rail).toContainText('studio-02')
+    for (const [name, target] of [
+      [/custom-v1/, 'runtime'],
+      [/studio-02/, 'runtime'],
+      [/Permission/, 'permissions'],
+      [/Workspace/, 'workspace'],
+    ] as const) {
+      const shortcut = rail.getByRole('button', { name }).first()
+      await shortcut.press('Enter')
+      const dialog = page.getByTestId('agent-settings-dialog')
+      await expect(dialog.locator('nav button')).toHaveCount(7)
+      await expect(page.getByTestId('agent-settings-tab-' + target)).toHaveAttribute('aria-current', 'page')
+      if (target === 'workspace') await expect(page.getByTestId('manifest-panel')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(shortcut).toBeFocused()
+      await expect(search).toHaveValue('custom-v1')
+    }
+    for (const view of ['tasks', 'activity']) {
+      const trigger = rail.getByTestId('agent-open-' + view)
+      await trigger.press('Enter')
+      await expect(page.getByRole('dialog')).toContainText('Developer')
+      await page.keyboard.press('Escape')
+      await expect(trigger).toBeFocused()
+    }
     await choose.click()
     await expect(page.locator('#agent-links-panel')).toHaveCount(0)
     await row.getByRole('button', { name: 'Settings for Developer' }).press('Enter')
@@ -1173,6 +1205,31 @@ test('radial view preserves the original centres and zoom and fits a dense hub',
   await radial.click()
   await expect.poll(center).toEqual([170, 190])
   await expect(viewport).toHaveAttribute('style', /translate\(24px, 48px\) scale\(1\)/)
+})
+
+test('settings opens the selected agent on the map and mobile shortcuts preserve its sheet', async ({ page }) => {
+  await stubWebSocket(page)
+  await stubApi(page, [])
+  const directory = agents.map(agent => ({ ...agent, permission_level: 'standard', restart_policy: 'never' }))
+  await page.route('**/api/v1/agents', route => fulfillJson(route, 200, directory))
+  await page.route('**/api/v1/master-chat', route => fulfillJson(route, 200, { agent: null, room_id: null, can_designate: true }))
+  await signIn(page)
+  await page.goto('/agents/a-dev/settings')
+  await page.getByRole('link', { name: 'Manage links on map' }).click()
+  await expect(page).toHaveURL(/agents\/links$/)
+  const rail = page.getByTestId('agent-reach-details')
+  await expect(rail.getByRole('heading', { level: 2 })).toHaveText('Developer')
+  for (const width of [768, 375]) {
+    await page.setViewportSize({ width, height: 812 })
+    const launcher = page.getByTestId('master-chat-launcher')
+    await expect(page.locator('.launcher-dock button')).toHaveCount(1)
+    await expect.poll(async () => (await launcher.boundingBox())!.y).toBeLessThan(60)
+    await rail.getByRole('button', { name: /Permission/ }).click()
+    await expect(page.getByTestId('agent-settings-dialog').locator('nav select')).toHaveValue('permissions')
+    await expect(page.getByTestId('overview-permission-select')).toHaveValue('standard')
+    await page.getByTestId('settings-return').click()
+    await expect(rail).toBeVisible()
+  }
 })
 
 test('agent instructions stay scoped to the agent across navigation, then save explicitly', async ({ page }) => {
@@ -1476,7 +1533,7 @@ for (const theme of ['light', 'dark']) for (const locale of ['ko', 'en']) {
           }
           if (path === '/agents/members') {
             await expect(page.getByTestId(id)).toHaveCSS('font-size', labelSize)
-            await expect(page.getByTestId(id)).toHaveCSS('height', compact ? '56px' : '68px')
+            await expect(page.getByTestId(id)).toHaveCSS('height', compact ? '52px' : '68px')
           }
           if (path.endsWith('/settings')) {
             await expect(page.locator('#section-title')).toHaveCSS('font-size', compact ? '18px' : '20px')

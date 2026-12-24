@@ -1,6 +1,15 @@
-.agent-links-root { background: var(--color-surface-alt); }
+.agent-links-root { background: var(--agent-canvas); }
+.agent-map-tools, .agent-links-root .react-flow__controls {
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-md);
+}
+.agent-map-tools { padding: 3px; }
+.agent-links-root .react-flow__controls-button:first-child { border-radius: var(--radius-md) var(--radius-md) 0 0; }
+.agent-links-root .react-flow__controls-button:last-child { border-radius: 0 0 var(--radius-md) var(--radius-md); border-bottom: none; }
 .agent-links-root .react-flow__controls-button {
-  width: 44px; height: 44px; color: var(--color-foreground);
+  width: var(--control-icon-size); height: var(--control-icon-size); color: var(--color-foreground);
   background: var(--color-surface-elevated); border-color: var(--color-border);
 }
 .agent-links-root .react-flow__controls-button:hover { background: var(--color-surface-hover); }
@@ -33,6 +42,15 @@
   width: 7.75rem; text-align: center; font-size: 0.75rem; font-weight: 500; line-height: 1.3; color: var(--color-foreground);
   overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
 }
+/* One line at overview scale fits the same 124 × 40 layout reservation.
+   Keep the measured circles, link endpoints and stored positions untouched. */
+.agent-links-root[data-overview] .agent-link-node__name {
+  transform-origin: top center;
+  transform: translateX(-50%) scale(var(--map-label-scale));
+  max-width: calc(7.75rem / var(--map-label-scale));
+  line-height: 1.12;
+  -webkit-line-clamp: 1;
+}
 /* #1047 — one ring per circle. Answering: a comet whose tail fades in to a bright head.
    Selected: the full gradient, which grows in and keeps turning. The glow is blurred outside the mask so it spreads,
    and only the direct layers turn (the arc inside the glow rides along). Without motion both stay still. */
@@ -42,7 +60,7 @@
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
           mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
 }
-.agent-link-node__aurora-glow { filter: blur(3px); opacity: 0.6; }
+.agent-link-node__aurora-glow { filter: blur(2px); opacity: 0.18; }
 .agent-link-node__aurora.is-busy .agent-link-node__aurora-arc {
   background: conic-gradient(from 0deg, transparent 0deg, transparent 30deg, var(--color-aurora-1) 190deg,
     var(--color-aurora-2) 290deg, var(--color-aurora-3) 340deg, var(--color-aurora-head) 360deg);
@@ -80,7 +98,7 @@
 .agent-link-card {
   min-width: 11rem; max-width: 16rem; display: grid; gap: 0.125rem; padding: 0.5rem 0.75rem;
   border-radius: var(--radius-md); border: 1px solid var(--color-border);
-  background: var(--color-surface-elevated); color: var(--color-foreground); box-shadow: var(--shadow-deep);
+  background: var(--color-surface-elevated); color: var(--color-foreground); box-shadow: var(--shadow-card);
   font-size: var(--ui-caption-size); line-height: var(--ui-caption-line);
 }
 .agent-link-card__name { font-weight: 600; overflow-wrap: anywhere; }
@@ -176,7 +194,7 @@
 .agent-link-direction { pointer-events: none; opacity: 0; }
 .agent-links-root .react-flow__edge:is(.is-active,.is-emphasized,.is-activity,:hover,:focus-visible) .agent-link-direction { opacity: 1; }
 .agent-links-root[data-layout="radial"] .agent-link-node__name {
-  width: max-content; max-width: 7.75rem; padding-inline: var(--space-1);
+  width: max-content; max-width: calc(7.75rem / var(--map-label-scale, 1)); padding-inline: var(--space-1);
   border-radius: var(--radius-sm); background: var(--color-surface-alt);
 }
 

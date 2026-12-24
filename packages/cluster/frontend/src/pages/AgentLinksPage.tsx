@@ -25,7 +25,7 @@ import { inboxAction } from '@/lib/inbox'
 import { useProjectInbox } from '@/hooks/useProjectInbox'
 import { useRooms } from '@/hooks/useRooms'
 import { useLocale } from '@/i18n/LocaleProvider'
-import { requestAgentAction } from '@/lib/agentActions'
+import { requestAgentAction, type SettingsTarget } from '@/lib/agentActions'
 import { agentActivity, findCycles, type AgentLink } from '@/lib/agentLinks'
 
 /** Keeps a React Flow crash from blanking the whole SPA (as on Topology). */
@@ -108,7 +108,8 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
   const { t } = useLocale()
   const { confirm, notify } = useFeedback()
   const { graph, loading, errorStatus, refresh, create, remove } = useAgentLinks()
-  const members = useLocation().pathname === AGENT_MEMBERS_PATH
+  const location = useLocation()
+  const members = location.pathname === AGENT_MEMBERS_PATH
   const [saving, setSaving] = useState(0)
   const { selection, setSelection, filters, setFilters, view } = useAgentWorkspace(JSON.stringify([user.id,user.is_admin]))
   const [editor, setEditor] = useState<LinkCreateTarget | null>(null)
@@ -222,9 +223,18 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
   const selectedLink = selection?.kind === 'link' ? links.find(link => link.id === selection.id) ?? null : null
   const selectedAgent = selection?.kind === 'agent' ? agents.find(agent => agent.id === selection.id) ?? null : null
 
-  function openMemberSettings(id: string) {
+  // Settings can open the map for an agent outside the current directory filter.
+  const focusedEntry = useRef<string | null>(null)
+  useEffect(() => {
+    const id = location.state?.focusAgent
+    if (members || !id || focusedEntry.current === location.key || !agents.some(agent => agent.id === id)) return
+    focusedEntry.current = location.key
+    openAgent(id)
+  }, [agents, members, location, openAgent])
+
+  function openMemberSettings(id: string, target?: SettingsTarget) {
     setSelection({ kind: 'agent', id })
-    openSettings(id)
+    requestAgentAction(id, 'settings', target)
   }
   const member = rows.find(row=>row.agent.id===selectedAgent?.id)
   const detail = members ? member : directory.find(row => row.agent.id === selectedAgent?.id)
@@ -254,7 +264,7 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
           }} />
         )}
         retryAdmin={!members && store?.listStatus === 'error' ? () => void store.fetchAgents().catch(() => {}) : undefined}
-        onSettings={() => openMemberSettings(detail.agent.id)}
+        onSettings={target => openMemberSettings(detail.agent.id, target)}
         onAdd={() => setEditor({ fromId: detail.agent.id, lockFrom: true })}
         onOpenAgent={id => {
           if (members && !rows.some(row => row.agent.id === id)) setFilters(emptyFilters)
@@ -354,7 +364,7 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
                     >
                       {panel.collapsed ? <PanelRightOpen /> : <PanelRightClose />}
                     </Button>}
-                    <Button variant="outline" size="icon" onClick={() => void refresh()} disabled={loading} aria-label={t('common.refresh')} title={t('common.refresh')}>
+                    <Button variant="ghost" size="icon" onClick={() => void refresh()} disabled={loading} aria-label={t('common.refresh')} title={t('common.refresh')}>
                       <RefreshCcw className={loading ? 'motion-safe:animate-spin' : undefined} />
                     </Button>
                   </>
@@ -414,6 +424,7 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
 
   return (
     <PageShell
+      dockLauncher
       inboxCount={inbox.items?.filter(inboxAction).length}
       title={t('agentLinks.title')}
       scroll={false}

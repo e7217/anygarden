@@ -21,7 +21,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "dialog-overlay fixed inset-0 z-50 bg-[var(--color-overlay)] backdrop-blur-[2px]",
+      "dialog-overlay fixed inset-0 z-50 bg-[var(--color-overlay)]",
       className
     )}
     {...props}
@@ -38,13 +38,13 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "dialog-content fixed left-1/2 top-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-[var(--dialog-padding)] text-[var(--color-foreground)] shadow-deep",
+        "dialog-content fixed left-1/2 top-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-[var(--dialog-padding)] text-[var(--color-foreground)] shadow-deep",
         className
       )}
       {...props}
     >
       {children}
-      {showCloseButton && <DialogPrimitive.Close className="absolute right-2 top-2 flex size-11 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground)] focus-visible:outline-2 focus-visible:outline-[var(--color-brand-focus)] disabled:pointer-events-none sm:right-3 sm:top-3 sm:size-9">
+      {showCloseButton && <DialogPrimitive.Close className="absolute right-2 top-2 flex size-11 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-foreground-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground)] focus-visible:outline-2 focus-visible:outline-[var(--color-brand-focus)] disabled:pointer-events-none sm:right-3 sm:top-3 sm:pointer-fine:size-9">
         <X className="h-4 w-4" />
         <LocalizedCloseLabel />
       </DialogPrimitive.Close>}

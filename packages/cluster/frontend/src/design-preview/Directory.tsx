@@ -2,7 +2,10 @@ import {
   Check,
   ChevronRight,
   Cpu,
-  GitBranch,
+  CalendarClock,
+  Database,
+  Folder,
+  Network,
   MessageSquare,
   Search,
   Settings2,
@@ -132,7 +135,7 @@ export function Detail({
   close,
   chat,
   settings,
-}: { openRun: (i: number) => void; close: () => void; chat: () => void; settings: () => void } & Selection) {
+}: { openRun: (i: number) => void; close: () => void; chat: () => void; settings: (page: number) => void } & Selection) {
   const { team, runs } = useScenario()
   const a = team[id]
   const last = runs.findIndex((r) => r.id === id)
@@ -157,7 +160,7 @@ export function Detail({
             <MessageSquare />
             대화 열기
           </Button>
-          <Button variant="outline" onClick={settings}>
+          <Button variant="outline" onClick={() => settings(0)}>
             <Settings2 />
             설정
           </Button>
@@ -182,9 +185,9 @@ export function Detail({
             <Engine id={id} />
           </dd>
           <dt>모델</dt>
-          <dd>{a.model}</dd>
+          <dd><Button variant="link" size="sm" onClick={() => settings(1)}>{a.model}<ChevronRight /></Button></dd>
           <dt>머신</dt>
-          <dd>{a.machine}</dd>
+          <dd><Button variant="link" size="sm" onClick={() => settings(1)}>{a.machine}<ChevronRight /></Button></dd>
         </dl>
       </section>
       {[true, false].map((out) => {
@@ -272,20 +275,25 @@ export function initialDraft(id: number) {
 }
 export function Settings({
   id,
+  initialPage,
   draft,
   save,
 }: {
   id: number
+  initialPage: number
   draft: ReturnType<typeof initialDraft>
   save: (next: ReturnType<typeof initialDraft>) => void
 }) {
-  const [page, go] = useState(0)
+  const [page, go] = useState(initialPage)
   const changed = JSON.stringify(initialDraft(id)) !== JSON.stringify(draft)
   const topics = [
-    ['기본 정보', UserRound],
-    ['모델 연결', Cpu],
+    ['일반', UserRound],
+    ['실행 환경', Cpu],
     ['권한', ShieldCheck],
-    ['에이전트 연결', GitBranch],
+    ['워크스페이스', Folder],
+    ['기억', Database],
+    ['루틴', CalendarClock],
+    ['고급', Settings2],
   ] as const
   const select = (label: string, key: 'model' | 'permission' | 'machine', values: string[]) => (
     <label className="setting settings-field">
@@ -344,40 +352,26 @@ export function Settings({
                   <small>사용자와 다른 에이전트가 이 설명을 볼 수 있습니다.</small>
                 </span>
               </label>
-              <h2>실행 환경</h2>
+              <Button variant="link" size="sm" asChild>
+                <a href="#graph"><Network />관계도에서 연결 관리<ChevronRight /></a>
+              </Button>
+            </>
+          )}
+          {page === 1 && (
+            <>
               <dl className="settings-properties mb-2">
                 <dt>엔진</dt>
                 <dd><Engine id={id} /></dd>
               </dl>
               {select('실행 머신', 'machine', ['studio-01', 'studio-02', 'studio-03'])}
-              {['모델', '권한'].map((label, i) => (
-                <div key={label} className="setting settings-field">
-                  {label}
-                  <div className="line">
-                    {i ? draft.permission : draft.model}
-                    <Button size="sm" variant="link" onClick={() => go(i + 1)}>
-                      {topics[i + 1][0]}
-                      <ChevronRight />
-                    </Button>
-                  </div>
-                </div>
-              ))}
+              {select('모델', 'model', [team[id].model, '엔진 기본값'])}
             </>
           )}
-          {page === 1 && select('모델', 'model', [team[id].model, '엔진 기본값'])}
-          {page === 2 && select('권한', 'permission', ['읽기 전용', '표준', '모든 작업 확인'])}
-          {page === 3 &&
-            team.map(
-              (a, i) =>
-                i !== id && (
-                  <AgentTaskRow
-                    key={i}
-                    label={a.name}
-                    icon={<Face id={i} />}
-                    status={links.some(([from, to]) => from === id && to === i) ? '질문 가능' : '연결 안 됨'}
-                  />
-                ),
-            )}
+          {page === 2 && select('권한', 'permission', ['제한됨', '표준', '신뢰'])}
+          {page === 3 && <AgentTaskRow label="AGENTS.md" status="지침" icon={<Folder size={16} />} description={draft.description} />}
+          {page === 4 && <p>방을 선택하면 이 에이전트가 해당 방에서 기억한 내용을 볼 수 있습니다.</p>}
+          {page === 5 && <p>아직 등록된 루틴이 없습니다.</p>}
+          {page === 6 && <Button variant="destructive" disabled>에이전트 삭제</Button>}
           {changed && <small role="status">이 탭의 설정 예시에만 반영됩니다. 새로고침하면 초기화됩니다.</small>}
         </div>
       </div>

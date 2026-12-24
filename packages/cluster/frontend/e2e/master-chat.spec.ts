@@ -25,6 +25,7 @@ async function stubApi(page: Page, master: typeof agent | null = agent) {
     if (pathname === '/api/v1/auth/me') return fulfillJson(route, 200, user)
     if (pathname === '/api/v1/system/version') return fulfillJson(route, 200, { version: '0.30.0' })
     if (pathname === '/api/v1/projects') return fulfillJson(route, 200, [{ id: 'proj-1', name: 'e2e-proj' }])
+    if (pathname === '/api/v1/agent-links') return fulfillJson(route, 200, { agents: [], links: [] })
     if (pathname === '/api/v1/master-chat') {
       return fulfillJson(route, 200, { agent: master, room_id: roomOpens ? 'dm-1' : null, can_designate: false })
     }
@@ -114,6 +115,10 @@ test.describe('master chat (#1073)', () => {
     await expect(composer).toBeVisible()
     await composer.fill('draft for the master')
 
+    await navigate(page, '/agents/links')
+    await expect(page.locator('.launcher-dock button')).toHaveCount(1)
+    await expect(launcher(page)).toHaveCount(1)
+    await expect(composer).toHaveValue('draft for the master')
     await navigate(page, '/inbox')
     await expect(page).toHaveURL(/\/inbox$/)
     await expect(panel(page).getByRole('textbox', { name: 'Message' })).toHaveValue('draft for the master')
@@ -240,3 +245,31 @@ async function drag(page: Page, handle: ReturnType<Page['getByTestId']>, dx: num
   await page.mouse.up()
 }
 
+
+test('[ROOM-17] launcher clears inbox rows and moves into the phone header without losing the draft', async ({ page }) => {
+  await stubWebSocket(page)
+  const api = await stubApi(page)
+  await page.route('**/api/v1/inbox', route => fulfillJson(route, 200, { items: [], projects: [] }))
+  await signIn(page)
+  await navigate(page, '/inbox')
+  await expect(page.locator('.inbox-footer')).toBeVisible()
+  await expect(launcher(page)).toBeVisible()
+  const footer = await page.locator('.inbox-footer').boundingBox()
+  const button = await launcher(page).boundingBox()
+  expect(button!.y).toBeGreaterThanOrEqual(footer!.y)
+  await launcher(page).click()
+  const draft = panel(page).getByRole('textbox', { name: 'Message' })
+  await draft.fill('Keep this task open')
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expect(draft).toHaveValue('Keep this task open')
+  await page.keyboard.press('Escape')
+  await expect(launcher(page)).toBeFocused()
+  const dock = page.locator('.launcher-dock')
+  await expect(dock.getByRole('button')).toHaveCount(1)
+  const tabs = await page.locator('.inbox-tabs').boundingBox()
+  const mobile = await launcher(page).boundingBox()
+  expect(mobile!.y + mobile!.height).toBeLessThanOrEqual(tabs!.y)
+  await launcher(page).press('Enter')
+  await expect(draft).toHaveValue('Keep this task open')
+  expect(api.roomOpens()).toBe(1)
+})

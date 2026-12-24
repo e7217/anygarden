@@ -121,6 +121,25 @@ afterEach(() => {
 })
 
 describe('inbox table and details', () => {
+  it('offers retry instead of declaring a failed inbox empty or the linked item missing', () => {
+    mocks.items = []
+    mocks.error = 'HTTP 503'
+    setup('/inbox?item=question%3Aq')
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('Could not load your inbox.')
+    expect(screen.queryByText('No matching inbox items.')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+    fireEvent.click(within(alert).getByRole('button'))
+    expect(mocks.refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('marks a cached list stale without discarding the records', () => {
+    mocks.error = 'HTTP 503'
+    setup()
+    expect(screen.getByRole('alert')).toHaveTextContent('Showing the last available items.')
+    expect(screen.getByTestId('inbox-item-question:q')).toBeVisible()
+  })
+
   it('shows one table without mounting long bodies or actions', () => {
     setup()
     expect(screen.getByRole('table')).toBeVisible()

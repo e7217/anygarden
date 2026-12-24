@@ -35,7 +35,7 @@ export function DetailPanel({
       )}
     >
       {resizeHandle}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [overflow-wrap:anywhere]">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 md:pb-20 [overflow-wrap:anywhere]">
         <div className={inlineClose ? 'float-right ml-2' : 'mb-2 flex justify-end'}>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label={closeLabel}>
             <X />

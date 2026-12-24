@@ -97,6 +97,7 @@ function renderPage(agent: Partial<Agent> = {}) {
       />
     </MemoryRouter>,
   )
+  fireEvent.click(screen.getByTestId('agent-settings-tab-runtime'))
 }
 
 describe('AgentSettings recent turn health (#716)', () => {
@@ -145,8 +146,8 @@ describe('AgentSettings recent turn health (#716)', () => {
     serve(failedTurn('POLICY_DENIED'))
     renderPage()
     fireEvent.click(await screen.findByTestId('overview-recent-turn-details'))
-    expect(screen.getByTestId('agent-settings-tab-activity')).toHaveAttribute('aria-current', 'page')
-    const activity = screen.getByTestId('agent-settings-section-activity')
+    expect(screen.getByTestId('agent-settings-tab-runtime')).toHaveAttribute('aria-current', 'page')
+    const activity = screen.getByTestId('activity-panel')
     const row = await waitFor(() => {
       const found = activity.querySelector('[data-request-id="turn-new"]')
       expect(found).not.toBeNull()

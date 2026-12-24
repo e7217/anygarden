@@ -10,7 +10,7 @@ The default appearance is light. Teal marks interactive intent. Green, amber and
 
 ### Agent workspace brief
 
-The [phase-one reference decisions](docs/design/anygarden-ui-review/references.md) and [interactive study](docs/research/agent-ui/workspace.html) specify the next workspace. The study uses administrator fixtures. The shipped routes and graph are described separately below.
+See the [current product comparisons](docs/research/workspace-2026/README.md) and [decision log](docs/plans/2026-12-21-workspace-polish.md) for visual examples. The [phase-one reference decisions](docs/design/anygarden-ui-review/references.md) and [interactive study](docs/research/agent-ui/workspace.html) specify the next workspace. The study uses administrator fixtures. The shipped routes and graph are described separately below.
 
 1. A person selects an agent, asks once, and gets the final response from that agent. Preserve the message timeline, composer and existing thread. Put a short expandable progress summary beside the reply count. Open the appropriate question branch when a task is selected. Collapse the summary on completion and keep prior replies available.
 2. Keep identity, activity and authority distinct. Use one consistent icon per agent, a named status with an icon for work, a stable outline for selection and a dashed path for a live request. In the mobile study, show the selected agent with immediate callers and peers first. Allow panning the full map separately.
@@ -23,16 +23,16 @@ The [phase-one reference decisions](docs/design/anygarden-ui-review/references.m
 
 | Role | Token | Light | Dark |
 | --- | --- | --- | --- |
-| Page | `--color-background` | `#ffffff` | `#0b1412` |
-| Primary text | `--color-foreground` | `#122522` | `#edf6f2` |
-| Work surface | `--color-surface` | `#ffffff` | `#101b18` |
-| Secondary surface | `--color-surface-alt` | `#f5f8f7` | `#15221e` |
-| Raised surface | `--color-surface-elevated` | `#ffffff` | `#1b2b26` |
-| Hover | `--color-surface-hover` | `#eef4f1` | `#20332d` |
-| Selected | `--color-surface-selected` | `#e6f4f1` | `#183b35` |
+| Page | `--color-background` | `#ffffff` | `#101518` |
+| Primary text | `--color-foreground` | `#18242a` | `#edf3f6` |
+| Work surface | `--color-surface` | `#ffffff` | `#151b1f` |
+| Secondary surface | `--color-surface-alt` | `#f6f8f9` | `#11171b` |
+| Raised surface | `--color-surface-elevated` | `#ffffff` | `#20292e` |
+| Hover | `--color-surface-hover` | `#edf1f3` | `#263137` |
+| Selected | `--color-surface-selected` | `#e1f3ef` | `#173d39` |
 | Primary action | `--color-brand` | `#0f766e` | `#0f766e` |
 | Link or teal text | `--color-brand-text` | `#0b5f58` | `#5eead4` |
-| Divider | `--color-border` | `#dce7e3` | `#30433a` |
+| Divider | `--color-border` | `#dee5e8` | `#303d44` |
 
 The same file defines foreground variants, strong borders, focus, message surfaces, semantic statuses and paired avatar tones. Keep text on teal buttons white through `--color-on-brand`; use `--color-brand-text` for teal labels and links. The theme provider stores `anygarden-theme` and a small `index.html` script applies it before React paints.
 
@@ -44,7 +44,7 @@ The named typography utilities must be registered as font sizes in `lib/utils.ts
 
 Interactive controls use the density tokens in `index.css`: `--control-height` is 36px, `--control-sm-height` and `--control-icon-size` are 32px, and `--control-lg-height` is 40px on desktop with a fine pointer. Below 768px and on coarse pointers all four are 44px. Use the shared Button, Input and Select; do not combine `min-height` and padding to approximate their heights. Inputs and selects in the same form must have equal computed heights. Multiline input uses Textarea. Default dialog and card titles are 20px. Default page titles are 24px and the chat room title is 16px so opening a side panel does not resize it.
 
-The spacing scale follows 4px steps. `--space-6` (24px) is the standard page section and card padding on wide screens, reduced on narrow screens. Dividers and surface changes carry hierarchy; elevation is for overlays and raised cards. Radius tokens range from 4px controls to 12px dialogs and full pill badges.
+The spacing scale follows 4px steps. `--space-6` (24px) is the standard page section and card padding on wide screens, reduced on narrow screens. Dividers and surface changes carry hierarchy; elevation is for overlays and raised cards. Radius tokens range from 4px accents through 7px controls to 12px dialogs and full pill badges.
 
 ### Agent workspace primitives
 
@@ -58,7 +58,7 @@ Apply `workspace-ui` to the management area of PageShell and to the shared sideb
 | Tabs, menu items, buttons and list labels | `text-caption` | 13/18px | 14/20px |
 | Time and status | `text-badge` | 12/16px | 12/16px |
 | Agent header | `--agent-header-height` | 52px | 60px |
-| Member row minimum | `agent-member-row` on `TableRow` | 56px | 68px |
+| Member row minimum | `agent-member-row` on `TableRow` | 52px | 68px |
 | Run row minimum including divider | `agent-run-row` on `TableRow` | 48px | 56px |
 | Settings input | `settings-field` with Input or Select | 36px | 44px |
 | Read-only value minimum | `settings-properties` | 24px | 24px |
@@ -79,7 +79,9 @@ The map uses `--agent-canvas`, `--agent-grid`, `--agent-link` and `--agent-activ
 
 ## 4. Components and feedback
 
-Use `DataTable` for lists with a sticky header and a scrollable body. Compose it with the existing table elements inside a column with a bounded height. `--workspace-row-height` sets the minimum to 48px on compact desktops and 56px by default. Use a keyboard-operable button for the primary row action and mark the selected row with `data-state="selected"`.
+Use neutral surfaces for navigation, messages and metadata. Reserve the teal fill for primary actions and the Sprout mark. The default inline icon is 16px. Use a 7px control radius and a 120ms feedback duration. A labelled outline button uses the quiet control edge. Text inputs use the stronger field edge and a slight fill, a visible focus ring and invalid border. Overlays enter in 150ms and respect reduced motion. Reserve deep shadows for overlays. Table headers use sentence case. Keep the 48px minimum for execution history, which includes a second line. Under coarse pointers preserve 44px control targets even at desktop widths.
+
+Use `DataTable` for lists with a sticky header and a scrollable body. Compose it with the existing table elements inside a column with a bounded height. `--workspace-row-height` sets the minimum to 44px on compact desktops and 56px by default. Use a keyboard-operable button for the primary row action and mark the selected row with `data-state="selected"`.
 
 Use `DetailPanel` with a localized label and close action. The host owns selection, return focus, narrow layout and any resize handle. Map, Members and Runs keep the existing resizable panel and bottom sheet. Inbox uses a 360px panel on wide screens.
 
@@ -107,19 +109,23 @@ The reply count opens the complete thread. A separate disclosure shows successfu
 
 The chat context rail prioritizes pending questions and approvals, followed by compact execution and task summaries. Question bodies and approval decisions are revealed together; approval destination, artifact and effect precede decision buttons. Execution usage and management live under Details and actions. Confirmed cancellation and superseded inputs belong in task history, while unconfirmed stopping remains visible as pending. Show three recent completed tasks and preserve remaining records in expandable history. Responsibilities and shared files remain reachable in a collapsed resource section. Disclosure must preserve unsaved answer drafts.
 
-Inbox (`인박스`) uses All, Tasks, Questions and Approvals tabs. A single table shows type, title, project, room, status and update time. Tasks replaces type with assignee. On small screens, put project and room under the title and time below status. Put items the viewer can answer, decide or retry first, then other pending requests, then informational items. Sort each group by update time. Only actionable records contribute to My actions and the sidebar count. Reuse available inbox data for the badge on Map and Inbox.
+Inbox (`인박스`) uses All, Tasks, Questions and Approvals tabs. A single table shows type, title, project, room, status and update time. Tasks replaces type with assignee. On small screens, put project and room under the title and time below status. Put items the viewer can answer, decide or retry first, then other pending requests, then informational items. Sort each group by update time. Only actionable records contribute to My actions and the sidebar count. Reuse available inbox data for the badge on Map and Inbox. During a failed fetch, offer Retry and explain whether any visible records are stale. Suppress the empty state and zero-result count when no data could be loaded. Only report a missing item after a successful fetch.
 
 Select a row to open one detail panel. Below 1200px it replaces the list. Escape and the close button restore focus to the row or the search field. A direct link keeps the linked record reachable even outside current filters. Preserve unsent answers across row changes and refreshes while the user, request, input version and permission remain valid. Show target, impact and file before the approval controls. Keep approval separate from delivery.
 
-Language and theme live in Personal settings beside the signed-in account. Login keeps its own visible language/theme controls. The sidebar header leads with the Anygarden wordmark (body size, semibold); the desktop collapse toggle sits at the end of that header, in the same slot as the mobile close button, and a collapsed desktop sidebar keeps a narrow rail with the expand control at its upper left. Each sidebar section (projects, agents) carries its own create action in its header. The sidebar footer and the message composer share `--footer-min-height` so their top dividers form one line. Menus in scrollable navigation use SidebarMenuPopover so actions stay inside the viewport. The context rail toggle stays at the end of the room header; thread layout is also available in the room menu on small screens.
+Personal settings opens a dialog beside the signed-in account. Group language and theme above account security. Returning from password and API key dialogs restores the parent dialog. Group admin destinations under Organization, Infrastructure, Extensions and Usage and cost. Use one destination list for the footer menu and the administrator sidebar. Mark the current page and let administrators collapse the list to reach their projects. Keep Agents and Inbox available.
 
-The master chat (#1073) is the only floating surface. Its round launcher sits in the bottom-right corner at `--space-6` from the edges on every signed-in page, and on room pages it rises above the composer by `--footer-min-height`. It layers above the side rails (`z-40`) and below dialogs (`z-50`) and notices (`z-[70]`). On desktop the panel is a card above the launcher (26rem by 40rem by default, `shadow-deep`) and the page behind stays usable. Its left edge, top edge and top-left corner resize it down to 20rem by 24rem, and the window caps it without rewriting the saved size (#1075); below 768px it fills the screen and the launcher hides until it closes. Escape closes it and returns focus to the launcher. It is hidden on sign-in and guest pages, and from members while no master agent is set.
+Put search, artifacts and activity first in the room menu. Separate management from stop and delete actions. The room editor keeps Save and Cancel outside the scrolling body. Put token usage in a disclosure.
+
+Login keeps its own visible language/theme controls. The sidebar header leads with the Anygarden wordmark (body size, semibold); the desktop collapse toggle sits at the end of that header, in the same slot as the mobile close button, and a collapsed desktop sidebar keeps a narrow rail with the expand control at its upper left. Each sidebar section (projects, agents) carries its own create action in its header. The sidebar footer and the message composer share `--footer-min-height` so their top dividers form one line. Menus in scrollable navigation use SidebarMenuPopover so actions stay inside the viewport. The context rail toggle stays at the end of the room header; thread layout is also available in the room menu on small screens.
+
+Maintain a single master chat launcher (#1073). Dock it in the header at every width on Map, Members and Runs so it clears detail actions. Below 768px also dock it in the header on other PageShell routes and the welcome screen. Keep the conversation mounted outside the route when switching hosts. Elsewhere float the button at the bottom right, inset by `--space-6`. Lift it above the room composer by `--footer-min-height`. At 768px and wider, a list-only inbox reserves footer space for the button with at least 8px of bottom clearance. It layers above the side rails (`z-40`) and below dialogs (`z-50`) and notices (`z-[70]`). On desktop the panel is a card above the launcher (26rem by 40rem by default, `shadow-deep`) and the page behind stays usable. Its left edge, top edge and top-left corner resize it down to 20rem by 24rem, and the window caps it without rewriting the saved size (#1075); below 768px it fills the screen and the launcher hides until it closes. Escape closes it and returns focus to the launcher. It is hidden on sign-in and guest pages, and from members while no master agent is set.
 
 Page headers show location, title, a short description when useful, then the main action and secondary actions. Empty states offer the next usable action: create a project, create a room, choose a room, add an agent, or upload a file. Forms reveal exceptional settings only when needed. Existing server fields and saved values must remain reachable.
 
 ## 6. Responsive behaviour
 
-Check at 375px, 768px, 1024px and 1440px. No action may disappear beyond the horizontal viewport, overlap another action, or require hover on touch devices. A control should have a target of at least 44×44px where space allows. Tables and dense metadata may scroll within their own region; full page horizontal overflow is a defect. Chat input and dialog actions must remain usable with the mobile keyboard.
+Check at 375px, 768px, 1024px, 1440px and 1920px. No action may disappear beyond the horizontal viewport, overlap another action, or require hover on touch devices. A control should have a target of at least 44×44px where space allows. Tables and dense metadata may scroll within their own region; full page horizontal overflow is a defect. Chat input and dialog actions must remain usable with the mobile keyboard.
 
 For the workspace, check both pointer types even at desktop width. The `--target-touch` token is the floor for shared controls under the touch rule. Expose the full selected name outside a truncated node so it is available on touch.
 
@@ -131,11 +137,11 @@ Fixed interface copy lives in `src/i18n/catalogs/`. The locale provider persists
 
 ## 8. Verification
 
-After a UI change, run the frontend build and relevant component and browser tests. Inspect the affected route at the four reference widths in both themes and languages. Check the actual pointer target on crowded headers and menus, keyboard focus order, dialog scrolling, empty states and the full login to room flow.
+After a UI change, run the frontend build and relevant component and browser tests. Inspect the affected route at the five reference widths in both themes and languages. Check the actual pointer target on crowded headers and menus, keyboard focus order, dialog scrolling, empty states and the full login to room flow.
 
 ### Workspace preview and review skill
 
-From `packages/cluster/frontend`, run `npm run dev` and open `/design-preview.html` on the local Vite server. This standalone page renders real primitives with sample data and has no application route or persistence. The default view is the graph. Test the Korean workspace journey through member search, settings, chat and approval history. Open `#components` for language and theme switches, field density, node selection and status specimens. Run `npm run test:design` with Playwright Chromium installed to check computed dimensions, overflow and approval text contrast at all four widths, in both languages and themes with mouse and touch. Check the actual impacted routes separately. After changing exported primitives, run `bash .design-sync/build-assets.sh` from the repository root to refresh local sync assets.
+From `packages/cluster/frontend`, run `npm run dev` and open `/design-preview.html` on the local Vite server. This standalone page renders real primitives with sample data and has no application route or persistence. The default view is the graph. Test the Korean workspace journey through member search, settings, chat and approval history. Open `#components` for language and theme switches, field density, node selection and status specimens. Run `npm run test:design` with Playwright Chromium installed to check computed dimensions, overflow and approval text contrast at all five widths, in both languages and themes with mouse and touch. Check the actual impacted routes separately. After changing exported primitives, run `bash .design-sync/build-assets.sh` from the repository root to refresh local sync assets.
 
 For a repeatable review, ask Codex to follow [the Anygarden UI review skill](docs/design/anygarden-ui-review/SKILL.md) for a specific change. To enable repository-local discovery on a new checkout, run these commands from the repository root if the target is unused.
 
@@ -152,11 +158,13 @@ Machines is an administrator's execution-environment page. Registration leads to
 
 CreateAgentDialog owns the initial identity, engine/model, permission and room draft. The selected machine is passed to the server and validated before placement; older API clients may omit it for automatic placement. Description is distinct from optional AGENTS.md instructions. Successful creation leads to agent settings; a partially configured credential never silently creates a duplicate agent on retry.
 
-Use the admin-only `/agents/:agentId/settings` route for all settings entry points, including creation. In-app entry opens a modal over the mounted route. At 1024px and above, bound it to 944×700px with a 200px section list and a full-screen toggle. Smaller screens use the full viewport with a labelled native select above the content. Keep identity and the remote machine badge visible. Close explicitly or with Escape or browser Back. Return focus to the opener and preserve the underlying selection, scroll and unsent message. Direct links and reloads render the standalone page with a return button. Keep the originating location in memory only. Keep visited sections mounted. Separate permissions from basic information, model access from instructions, and deletion from day-to-day actions. Delete only from Manage agent after confirmation.
+Use the admin-only `/agents/:agentId/settings` route for all settings entry points, including creation. In-app entry opens a modal over the mounted route. At 1024px and above, bound it to 944×700px with a 200px section list and a full-screen toggle. Smaller screens use the full viewport with a labelled native select above the content. Keep identity and the remote machine badge visible. Close explicitly or with Escape or browser Back. Return focus to the opener and preserve the underlying selection, scroll and unsent message. Direct links and reloads render the standalone page with a return button. Keep the originating location in memory only. Keep visited sections mounted. Separate permissions from basic information, model access from instructions, and deletion from day-to-day actions. Delete only from Advanced after confirmation.
 
 Preserve pending instruction and file edits by agent for the current signed-in administrator in memory. Warn before unloading with unsaved edits. Clear drafts when saved, discarded, deleted, signed out or after a change of access. Compare edits with the server copy before saving. Explain conflicts separately from offline machines.
 
-Offer direct navigation to overview, connection, permissions, instructions, links, memory, workspace, responsibilities, tasks, activity and management. Keep entry points tied to the selected agent and restore the originating selection, filters and focus on return. After creation, edit membership in the room. Agent-side room links open accessible rooms. Workspace access follows the existing room/global/local approval model and references registered workspace IDs rather than host paths. Empty states, failure states and retries must remain explicit.
+Use seven destinations in this order. General owns identity and links to the selected agent on the map. Runtime groups health, machine, model connection and limits. Permissions groups access, context sharing and master designation. Indicate any lasting permission changes before designation and partial success if assignment fails. Workspace keeps instructions, skills and files in one tree with explicit saves. Memory and Routines have their own views. Keep sensitive management actions in Advanced.
+
+Offer assigned tasks and activity as administrator dialogs from the shared detail panel. Link the failed response to its activity record. Manage relationships from Map and Members. Keep entry points tied to the selected agent and restore the originating selection, filters and focus on return. After creation, edit membership in the room. Agent-side room links open accessible rooms. Workspace access follows the existing room/global/local approval model and references registered workspace IDs rather than host paths. Empty states, failure states and retries must remain explicit.
 
 
 ## 10. Agent relationships
@@ -165,7 +173,7 @@ The agent overview (`/agents/links`) is the home screen once there are two or mo
 
 The workspace preview includes an `AgentNodeCard` for design studies. The agent map keeps circular nodes at every zoom level.
 
-The map uses a circle carrying its engine's logo, with the name under it (up to two lines, 124px wide). Count distinct agents the agent can ask directly. The diameter in pixels is `round(40 + 32 × (1 − exp(−count / 9)))`. Keep the centre and text size stable when the count changes. Hover or selection opens a card above the circle with the full name, engine, what it is answering and in which room, and every alert line, each opening its room or item. An unavailable agent has a dashed outline, a greyed logo and no badges. Selection also reads through a semibold name, not only colour or motion.
+The map uses a circle carrying its engine's logo, with the name under it (up to two lines, 124px wide). At overview zoom, scale the 12px label inversely in tenths up to 2.5× and use a single truncated line inside the same 124 × 40px reservation. Keep full names in the selection details. Group canvas actions above a low-contrast grid. Count distinct agents the agent can ask directly. The diameter in pixels is `round(40 + 32 × (1 − exp(−count / 9)))`. Keep the centre and text size stable when the count changes. Hover or selection opens a card above the circle with the full name, engine, what it is answering and in which room, and every alert line, each opening its room or item. An unavailable agent has a dashed outline, a greyed logo and no badges. Selection also reads through a semibold name, not only colour or motion.
 
 In the left-to-right layout, a link leaves the asker's right port and enters the answerer's left one. A return link takes a separate lane below. In the radial layout, centre each connected group on the agent with the most outgoing links. Draw links between the nearest points on the circles, separating reciprocal links with opposing curves. Show direction on active, highlighted, hovered and keyboard-focused links. Resting links are still, thin `--color-foreground-subtle` curves; the selected agent's reachable paths turn `--color-foreground`. Only a question running now flows (animated dashes, source to target) in `--color-brand-text`, with three answering dots at its midpoint; a question between room members with no link is drawn dashed while it runs. Under reduced motion the dashes stop and the running line stays a thicker solid. Edges keep a 28px hit area and remain focusable; keyboard focus thickens the stroke. Links are created by dragging from the small right port, which has a 24px grab area (44px on touch), and a drop anywhere on another circle counts; the Add link dialog is the keyboard and touch alternative. The agent uses each peer's public description and the current task to choose help.
 
@@ -173,6 +181,6 @@ Rings around a circle are a deliberate use of teal: they mark the agent's own ac
 
 With nothing selected the map uses the full width. Compact counters show outstanding decisions, answering agents and rooms with news. Selecting a link opens its direction and management actions.
 
-Map and Members share `AgentDetails`. Show identity, live status and description first, followed by chat actions, the latest run, execution environment, outgoing and incoming relationships and accessible project rooms. Display the count and the other agent's current status in each direction. Opening a related agent changes the selection. Removing a link requires confirmation. The map also shows the reachable count and Members provides a shortcut to the map. Keep the desktop panel resizable with a default width of 320px. Below `lg`, move the selected node's room and alert actions into the bottom sheet so the floating card cannot overlap the map toolbar.
+Map and Members share `AgentDetails`. Show identity, live status and description first, followed by chat actions, assigned tasks and activity, the latest run, runtime shortcuts, outgoing and incoming relationships and accessible project rooms. Engine, model and machine open Runtime. Permission and workspace rows open their respective sections. Display the count and the other agent's current status in each direction. Opening a related agent changes the selection. Removing a link requires confirmation. The map also shows the reachable count and Members provides a shortcut to the map. Keep the desktop panel resizable with a default width of 320px. Below `lg`, move the selected node's room and alert actions into the bottom sheet so the floating card cannot overlap the map toolbar.
 
 Open a single accessible conversation directly. When several exist, Open chat reveals a chooser. Only an explicit New conversation action creates a room. Settings, new conversations, model, machine, permissions and run history are administrator actions or data. Share the selected agent's run query between the map footer and the panel. Opening the latest run selects that record. View runs filters the list by agent. Follow the same permissions and return behaviour from both tabs.

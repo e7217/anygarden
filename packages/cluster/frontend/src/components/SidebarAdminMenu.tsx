@@ -13,16 +13,40 @@ interface SidebarAdminMenuProps {
   onGo: (path: string) => void
 }
 
-const links: { labelKey: MessageKey; path: string; icon: typeof Server; children?: boolean; experimental?: boolean }[] = [
-  { labelKey: 'navigation.machines', path: '/admin/machines', icon: Server },
-  { labelKey: 'navigation.users', path: '/admin/users', icon: Users },
-  { labelKey: 'navigation.skills', path: '/admin/skills', icon: BookOpen },
-  { labelKey: 'navigation.mcpServers', path: '/admin/mcp-templates', icon: Plug },
-  { labelKey: 'navigation.usage', path: '/admin/usage', icon: Waypoints, children: true },
-  { labelKey: 'navigation.budgets', path: '/admin/budgets', icon: Gauge },
-  { labelKey: 'navigation.federation', path: '/admin/federation', icon: Network, children: true, experimental: true },
-  { labelKey: 'navigation.topology', path: '/topology', icon: Share2, experimental: true },
+interface Destination {
+  labelKey: MessageKey
+  path: string
+  icon: typeof Server
+  children?: boolean
+  experimental?: boolean
+}
+
+const groups: { title: MessageKey; links: Destination[] }[] = [
+  { title: 'navigation.org', links: [
+    { labelKey: 'navigation.users', path: '/admin/users', icon: Users },
+  ] },
+  { title: 'navigation.infra', links: [
+    { labelKey: 'navigation.machines', path: '/admin/machines', icon: Server },
+    { labelKey: 'navigation.federation', path: '/admin/federation', icon: Network, children: true, experimental: true },
+    { labelKey: 'navigation.topology', path: '/topology', icon: Share2, experimental: true },
+  ] },
+  { title: 'navigation.extensions', links: [
+    { labelKey: 'navigation.skills', path: '/admin/skills', icon: BookOpen },
+    { labelKey: 'navigation.mcpServers', path: '/admin/mcp-templates', icon: Plug },
+  ] },
+  { title: 'navigation.costs', links: [
+    { labelKey: 'navigation.usage', path: '/admin/usage', icon: Waypoints, children: true },
+    { labelKey: 'navigation.budgets', path: '/admin/budgets', icon: Gauge },
+  ] },
 ]
+
+export function isAdminDestination(path: string) {
+  return groups.some(group => group.links.some(link => isCurrent(path, link)))
+}
+
+function isCurrent(path: string, link: Destination) {
+  return path === link.path || (link.children && path.startsWith(link.path + '/'))
+}
 
 function ExperimentalNavBadge() {
   const { t } = useLocale()
@@ -43,11 +67,11 @@ export default function SidebarAdminMenu({ pathname, updateAvailable, pairingWai
   const menuId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const firstLinkRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return
-    firstLinkRef.current?.focus()
+    menuRef.current?.querySelector('button')?.focus()
 
     const onOutside = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
@@ -86,31 +110,43 @@ export default function SidebarAdminMenu({ pathname, updateAvailable, pairingWai
       {open && (
         // Align past the Logout button (44px touch / 32px desktop) and 4px gap so the menu stays inside the sidebar.
         <div
+          ref={menuRef}
           id={menuId}
           role="group"
           data-drawer-popup
           aria-label={t('navigation.adminNavigation')}
-          className="absolute bottom-full -right-[calc(var(--control-icon-size)+0.25rem)] z-50 mb-1 max-h-[calc(100dvh-5rem)] w-60 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-1 shadow-deep"
+          className="absolute bottom-full -right-[calc(var(--control-icon-size)+0.25rem)] z-50 mb-1 max-h-[calc(100dvh-5rem)] w-60 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-alt)] p-2 shadow-deep"
         >
-          {links.map((link, index) => {
+          <AdminDestinations pathname={pathname} updateAvailable={updateAvailable} pairingWaiting={pairingWaiting} onGo={path => {
+            setOpen(false)
+            onGo(path)
+          }} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function AdminDestinations({ pathname, updateAvailable, pairingWaiting = 0, onGo }: SidebarAdminMenuProps) {
+  const { t } = useLocale()
+  return (
+    <div className="space-y-3">
+      {groups.map(({ title, links }) => (
+        <section key={title} aria-label={t(title)}>
+          <h3 className="px-2 py-1 text-badge font-medium text-[var(--color-foreground-muted)]">{t(title)}</h3>
+          {links.map(link => {
             const Icon = link.icon
-            const active = link.children
-              ? pathname === link.path || pathname.startsWith(`${link.path}/`)
-              : pathname === link.path
+            const active = isCurrent(pathname, link)
             return (
               <button
                 key={link.path}
-                ref={index === 0 ? firstLinkRef : undefined}
                 type="button"
                 aria-label={link.experimental ? `${t(link.labelKey)}, ${t('navigation.experimentalFeature')}` : undefined}
                 aria-current={active ? 'page' : undefined}
-                onClick={() => {
-                  setOpen(false)
-                  onGo(link.path)
-                }}
+                onClick={() => onGo(link.path)}
                 className={`flex min-h-[var(--control-height)] w-full items-center rounded-[var(--radius-sm)] px-2 text-left text-caption font-medium transition-colors ${
                   active
-                    ? 'bg-[var(--color-surface-elevated)] shadow-whisper text-[var(--color-foreground)]'
+                    ? 'bg-[var(--color-surface-selected)] font-semibold text-[var(--color-brand-text)]'
                     : 'text-[var(--color-foreground-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground)]'
                 }`}
               >
@@ -134,8 +170,8 @@ export default function SidebarAdminMenu({ pathname, updateAvailable, pairingWai
               </button>
             )
           })}
-        </div>
-      )}
+        </section>
+      ))}
     </div>
   )
 }

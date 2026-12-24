@@ -34,7 +34,7 @@ export function UsageSection() {
     : 0
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-5 sm:px-6 sm:py-6">
+    <div className="admin-page">
       <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <h1 className="text-heading text-[var(--color-foreground)]">
@@ -68,8 +68,8 @@ export function UsageSection() {
         </div>
       )}
 
-      {/* Summary cards */}
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Usage summary */}
+      <div className="mb-6 grid gap-4 rounded-[var(--radius-md)] bg-[var(--color-surface-alt)] p-4 sm:grid-cols-3">
         <SummaryCard
           value={formatCount(usage?.total_requests ?? 0)}
           label={t('admin.usage.requests')}
@@ -116,8 +116,8 @@ function SummaryCard({
   value, label, hint,
 }: { value: string; label: string; hint?: string }) {
   return (
-    <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4 shadow-whisper">
-      <p className="text-lead font-bold tracking-tight text-[var(--color-foreground)]">
+    <div className="min-w-0">
+      <p className="text-lead tabular-nums text-[var(--color-foreground)]">
         {value}
       </p>
       <p className="mt-0.5 text-badge font-normal text-[var(--color-foreground-muted)]">
@@ -136,7 +136,7 @@ function ModelBars({ buckets }: { buckets: UsageBucket[] }) {
   const { t } = useLocale()
   const max = Math.max(...buckets.map(b => b.request_count), 1)
   return (
-    <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4 shadow-whisper">
+    <div className="min-w-0">
       <div className="flex flex-col gap-3">
         {buckets.map(b => {
           const pct = Math.max((b.request_count / max) * 100, 1.5)
@@ -152,7 +152,7 @@ function ModelBars({ buckets }: { buckets: UsageBucket[] }) {
               </div>
               <div className="relative h-2 overflow-hidden rounded-[var(--radius-sm)] bg-[var(--color-surface-alt)]">
                 <div
-                  className="h-full rounded-[var(--radius-sm)] bg-[var(--color-accent)]"
+                  className="h-full rounded-[var(--radius-sm)] bg-[var(--color-brand)]"
                   style={{ width: `${pct}%` }}
                 />
               </div>
@@ -196,7 +196,7 @@ function AgentList({ buckets }: { buckets: UsageBucket[] }) {
 
 function EmptyBlock({ label }: { label: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-[var(--radius-md)] border border-dashed border-[var(--color-border)] px-4 py-6">
+    <div className="flex items-center gap-3 rounded-[var(--radius-md)] bg-[var(--color-surface-alt)] px-4 py-4">
       <BarChart3 className="h-5 w-5 text-[var(--color-foreground-subtle)]" />
       <p className="text-caption font-normal text-[var(--color-foreground-muted)]">{label}</p>
     </div>

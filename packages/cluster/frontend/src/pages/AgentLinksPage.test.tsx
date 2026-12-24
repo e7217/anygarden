@@ -321,3 +321,49 @@ describe('AgentLinksPage', () => {
     expect(screen.getByRole('complementary', { name: 'Details' }).style.getPropertyValue('--overview-panel-w')).toBe('336px')
   })
 })
+
+describe('Shared rail connection controls', () => {
+  async function selectSource(postStatus = 201) {
+    const outgoing = link('l1', 'coder', 'sec')
+    fetchMock.mockImplementation(async (path, init) => {
+      if (init?.method === 'POST') return json(postStatus === 201 ? link('l3', 'coder', 'qa') : { detail: 'duplicate' }, postStatus)
+      if (init?.method === 'DELETE') return new Response(null, { status: 204 })
+      return path === '/api/v1/agent-links' ? json({ agents, links: [outgoing, link('l2', 'qa', 'coder')] }) : json({}, 404)
+    })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'select Coder' }))
+  }
+
+  it('[COL-14] adds links with only a target picker and prevents self and duplicate choices', async () => {
+    await selectSource()
+    await screen.findByRole('button', { name: 'Security' })
+    expect(screen.queryByTestId('agent-settings-tab-links')).not.toBeInTheDocument()
+    fireEvent.click(within(screen.getByTestId('agent-reach-details')).getByRole('button', { name: 'Add link' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    const target = dialog.getByLabelText('Agent it can ask')
+    expect(within(target).getByRole('option', { name: 'Security' })).toBeDisabled()
+    expect(within(target).getByRole('option', { name: 'Coder' })).toBeDisabled()
+    fireEvent.change(target, { target: { value: 'qa' } })
+    expect(dialog.queryByRole('textbox')).not.toBeInTheDocument()
+    fireEvent.click(dialog.getByRole('button', { name: 'Add link' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ from_agent_id: 'coder', to_agent_id: 'qa' })
+  })
+  it('keeps a failed creation open with an actionable duplicate message', async () => {
+    await selectSource(409)
+    await screen.findByRole('button', { name: 'Security' })
+    fireEvent.click(within(screen.getByTestId('agent-reach-details')).getByRole('button', { name: 'Add link' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    fireEvent.change(dialog.getByLabelText('Agent it can ask'), { target: { value: 'qa' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Add link' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent('already linked')
+  })
+  it('[COL-14] deletes the outgoing link after confirmation', async () => {
+    await selectSource()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete link to Security' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Delete link to Security' })).not.toBeInTheDocument())
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/agent-links/l1', { method: 'DELETE' })
+  })
+})

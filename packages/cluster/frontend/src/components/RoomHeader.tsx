@@ -171,7 +171,7 @@ export default function RoomHeader({
       {/* #897 — one row: title on the left, everything else on the
           right. Status only appears when it needs attention, so it no
           longer needs a second row on narrow columns. */}
-      <div className="grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 px-2 py-1.5 md:px-4">
+      <div className="grid min-h-[var(--agent-header-height)] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 px-2 py-1.5 md:px-4">
       <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2">
         {onOpenSidebar && (
           <Button

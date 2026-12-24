@@ -236,7 +236,7 @@ describe('Sidebar — footer admin menu (#699)', () => {
     expect(screen.queryByRole('button', { name: 'Budgets' })).not.toBeInTheDocument()
   })
 
-  it('shows all seven links only after opening the admin settings menu', () => {
+  it('groups all eight links only after opening the admin settings menu', () => {
     authMockState.isAdmin = true
     renderSidebar()
     const trigger = screen.getByRole('button', { name: 'Admin settings' })
@@ -262,7 +262,8 @@ describe('Sidebar — footer admin menu (#699)', () => {
       name: 'Topology, experimental feature',
     })).toBeInTheDocument()
     expect(screen.getAllByText('Experimental')).toHaveLength(2)
-    expect(screen.getByRole('button', { name: 'Machines' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Users' })).toHaveFocus()
+    expect(screen.getByRole('region', { name: 'Infrastructure' })).toHaveTextContent('Machines')
   })
 
   it('navigates using the existing sidebar action and closes the mobile drawer', () => {
@@ -273,7 +274,10 @@ describe('Sidebar — footer admin menu (#699)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Skills' }))
     expect(screen.getByTestId('current-path')).toHaveTextContent('/admin/skills')
     expect(onClose).toHaveBeenCalledOnce()
-    expect(screen.queryByRole('button', { name: 'Skills' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Skills' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByRole('group', { name: 'Admin navigation' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Admin settings' }))
+    expect(screen.getByTestId('sidebar-sections')).toBeVisible()
   })
 
   it('closes on outside pointer down and Escape, restoring focus after Escape', () => {
@@ -293,8 +297,7 @@ describe('Sidebar — footer admin menu (#699)', () => {
     authMockState.isAdmin = true
     updateMockState.available = true
     renderSidebar('/admin/usage/details')
-    const trigger = screen.getByRole('button', { name: 'Admin settings, update available' })
-    fireEvent.click(trigger)
+    expect(screen.getByRole('button', { name: 'Admin settings' })).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByRole('button', { name: 'Usage' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('button', { name: /Machines/ })).toHaveTextContent('update')
   })

@@ -18,7 +18,7 @@ try {
       if (lang === 'en') await page.getByRole('button', { name: 'English' }).click()
       for (const dark of [false, true]) {
         if ((await theme.getAttribute('aria-pressed')) !== String(dark)) await theme.click()
-        for (const width of [375, 768, 1024, 1440]) {
+        for (const width of [375, 768, 1024, 1440, 1920]) {
           await page.setViewportSize({ width, height: 900 })
           const context = [width, lang, dark ? 'dark' : 'light', hasTouch ? 'touch' : 'mouse'].join(' / ')
           const actual = await page.evaluate(() => {
@@ -69,7 +69,7 @@ try {
                     : ['16px', '24px', '16px', '14px', width < 768 ? '16px' : '14px', '12px'],
             context,
           )
-          const minima = compact ? [56, 48, 36, 24] : [68, 56, 44, 24]
+          const minima = compact ? [52, 48, 36, 24] : [68, 56, 44, 24]
           assert.ok(actual.rows.every((height, i) => height >= minima[i]), context + ' rows ' + actual.rows)
           assert.equal(actual.rows[3], 24, context)
           assert.equal(actual.contrast.length, 3, context)
@@ -89,7 +89,7 @@ try {
     assert.equal(await page.locator('.agent-member-row').count(), 1)
     await page.close()
   }
-  console.log('Workspace preview passed 32 viewport, language, theme and pointer combinations.')
+  console.log('Workspace preview passed 40 viewport, language, theme and pointer combinations.')
   const page = await browser.newPage({ locale: 'ko-KR', reducedMotion: 'reduce' })
   page.setDefaultTimeout(5000)
   const errors = []
@@ -129,7 +129,7 @@ try {
   assert.equal(await page.getByRole('searchbox').inputValue(), '개발자')
   await button('설정').click()
   assert.equal(await page.getByLabel('이름', { exact: true }).inputValue(), '개발자 초안')
-  for (const width of [375, 390, 768, 1024, 1440]) {
+  for (const width of [375, 390, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 844 })
     for (const view of ['members', 'graph', 'runs', 'settings', 'chat']) {
       await open(view)

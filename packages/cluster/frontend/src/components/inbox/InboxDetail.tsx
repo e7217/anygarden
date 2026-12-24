@@ -98,9 +98,9 @@ export function InboxDetail({ row, inbox, draft, onDraft, onClose }: Props) {
           <InboxStatus row={row} />
         </div>
         <h2 className="mt-3 text-lead">{title}</h2>
-        <section className="my-4 space-y-3 border-y border-[var(--color-border)] py-4">
+        <section className="my-5 space-y-2">
           <h3 className="text-caption font-semibold">{t('inbox.info')}</h3>
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-2.5 [&>dt]:text-[var(--color-foreground-muted)]">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-[var(--agent-metadata-gap)] [&>dt]:text-[var(--color-foreground-muted)]">
             <dt>{t('inbox.project')}</dt>
             <dd>{item.project_name}</dd>
             <dt>{t('inbox.room')}</dt>

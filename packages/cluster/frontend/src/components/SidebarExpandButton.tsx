@@ -12,7 +12,7 @@ export default function SidebarExpandButton() {
       data-testid="sidebar-collapsed-rail"
       className="hidden w-[calc(var(--control-icon-size)+1.5rem)] shrink-0 border-r border-[var(--color-border)] bg-[var(--color-surface-alt)] md:block"
     >
-      <div className="flex h-14 items-center pl-3">
+      <div className="flex h-[var(--agent-header-height)] items-center pl-3">
       <button
         type="button"
         onClick={toggleCollapsed}

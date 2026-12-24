@@ -1,3 +1,4 @@
+import BrandMark from '@/components/BrandMark'
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { apiFetch } from '@/lib/api'
@@ -72,9 +73,9 @@ export default function LoginForm() {
   }
 
   return (
-    <div className="w-full max-w-sm rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-card sm:p-8">
+    <div className="w-full max-w-sm rounded-[var(--radius-lg)] bg-[var(--color-surface)] p-6 shadow-deep sm:p-8">
       <div className="mb-6 text-center">
-        <h1 className="text-title mb-1 text-[var(--color-foreground)]">Anygarden</h1>
+        <h1 className="mb-2 flex items-center justify-center gap-2.5 text-heading text-[var(--color-foreground)]"><BrandMark />Anygarden</h1>
         <p className="text-caption text-[var(--color-foreground-muted)]">{t('auth.tagline')}</p>
       </div>
 
@@ -94,8 +95,8 @@ export default function LoginForm() {
         )}
 
         <TabsContent value="login">
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div className="space-y-2">
+          <form onSubmit={handleLogin} className="form-stack pt-2">
+            <div className="form-field">
               <Label htmlFor="login-email">{t('auth.email')}</Label>
               <Input
                 id="login-email"
@@ -106,7 +107,7 @@ export default function LoginForm() {
                 required
               />
             </div>
-            <div className="space-y-2">
+            <div className="form-field">
               <Label htmlFor="login-password">{t('auth.password')}</Label>
               <Input
                 id="login-password"
@@ -127,8 +128,8 @@ export default function LoginForm() {
         </TabsContent>
 
         <TabsContent value="register">
-          <form onSubmit={handleRegister} className="space-y-4">
-            <div className="space-y-2">
+          <form onSubmit={handleRegister} className="form-stack pt-2">
+            <div className="form-field">
               <Label htmlFor="reg-email">{t('auth.email')}</Label>
               <Input
                 id="reg-email"
@@ -139,7 +140,7 @@ export default function LoginForm() {
                 required
               />
             </div>
-            <div className="space-y-2">
+            <div className="form-field">
               <Label htmlFor="reg-password">{t('auth.password')}</Label>
               <Input
                 id="reg-password"

@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -83,16 +84,12 @@ function PerAgentTokenPanel({
   })()
 
   return (
-    <div
-      className="space-y-2 border-t border-[var(--color-border)] pt-4"
-      data-testid="room-edit-token-panel"
-    >
-      <div className="flex items-baseline justify-between">
-        <Label>{t('rooms.tokenUsage')}</Label>
-        <span className="text-caption font-medium text-[var(--color-foreground-muted)]">
-          {t('rooms.tokenEstimate')}
-        </span>
-      </div>
+    <details className="group space-y-2" data-testid="room-edit-token-panel">
+      <summary className="flex min-h-[var(--control-height)] cursor-pointer list-none items-center gap-1.5 text-caption font-medium [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-4 group-open:rotate-90" aria-hidden />
+        {t('rooms.tokenUsage')}
+      </summary>
+      <p className="text-badge text-[var(--color-foreground-muted)]">{t('rooms.tokenEstimate')}</p>
       {rows.length === 0 ? (
         <p className="text-caption font-medium text-[var(--color-foreground-muted)]">
           {t('rooms.noRecentTokens')}
@@ -128,7 +125,7 @@ function PerAgentTokenPanel({
           </table>
         </div>
       )}
-    </div>
+    </details>
   )
 }
 
@@ -243,13 +240,13 @@ export default function RoomEditDialog({ roomId, open, onOpenChange, onSaved }: 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md max-h-[min(90dvh,52rem)] overflow-y-auto">
+      <DialogContent className="workspace-ui flex max-h-[min(94dvh,52rem)] max-w-lg flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle>{t('rooms.edit')}</DialogTitle>
-          <DialogDescription>{t('rooms.editDescription')}</DialogDescription>
+          <DialogDescription className="sr-only">{t('rooms.editDescription')}</DialogDescription>
         </DialogHeader>
 
-        <div className="form-stack">
+        <div className="form-stack -mx-1 min-h-0 overflow-y-auto overscroll-contain px-1 py-1">
           <div className="form-field">
             <Label htmlFor="room-edit-name">{t('rooms.name')}</Label>
             <Input
@@ -265,7 +262,7 @@ export default function RoomEditDialog({ roomId, open, onOpenChange, onSaved }: 
               id="room-edit-desc"
               className="min-h-0 resize-none"
               placeholder={t('rooms.descriptionPlaceholder')}
-              rows={3}
+              rows={2}
               value={description}
               onChange={e => setDescription(e.target.value)}
             />
@@ -283,7 +280,7 @@ export default function RoomEditDialog({ roomId, open, onOpenChange, onSaved }: 
               <div className="form-field">
                 <label
                   htmlFor="room-edit-context-window"
-                  className="flex cursor-pointer items-start gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 py-2.5"
+                  className="flex min-h-[var(--target-touch)] cursor-pointer items-start gap-3"
                 >
                   <input
                     id="room-edit-context-window"
@@ -291,13 +288,13 @@ export default function RoomEditDialog({ roomId, open, onOpenChange, onSaved }: 
                     type="checkbox"
                     checked={contextWindowEnabled}
                     onChange={e => setContextWindowEnabled(e.target.checked)}
-                    className="mt-0.5"
+                    className="mt-0.5 size-4 shrink-0 accent-[var(--color-brand)]"
                   />
                   <span className="flex-1 space-y-0.5">
                     <span className="block text-caption font-medium text-[var(--color-foreground)]">
                       {t('rooms.context')}
                     </span>
-                    <span className="block text-caption font-medium text-[var(--color-foreground-muted)]">
+                    <span className="block text-badge text-[var(--color-foreground-muted)]">
                       {t('rooms.contextDescription')}
                     </span>
                   </span>
@@ -316,7 +313,7 @@ export default function RoomEditDialog({ roomId, open, onOpenChange, onSaved }: 
         </div>
 
         {error && (
-          <div className="rounded-[var(--radius-md)] border border-[color:color-mix(in_srgb,var(--color-warning)_30%,transparent)] bg-[color:color-mix(in_srgb,var(--color-warning)_10%,transparent)] px-3 py-2 text-caption text-[var(--color-warning)]">
+          <div role="alert" className="max-h-24 overflow-auto text-caption text-[var(--color-danger)] [overflow-wrap:anywhere]">
             {error}
           </div>
         )}
@@ -324,7 +321,7 @@ export default function RoomEditDialog({ roomId, open, onOpenChange, onSaved }: 
         {successFlash && (
           <div
             role="status"
-            className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3 py-2 text-caption text-[var(--color-foreground)]"
+            className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-alt)] px-3 py-2 text-caption text-[var(--color-foreground)]"
           >
             {successFlash}
           </div>
