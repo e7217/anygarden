@@ -1,10 +1,14 @@
-"""Permission-scoped, stable read projection of project work and human requests."""
+"""Permission-scoped, stable read projection of work and human requests.
+
+Project executions are projected here; tasks, questions and approval
+requests that live in a room come from :mod:`.room_inbox`.
+"""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import and_, select
+from sqlalchemy import and_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -24,6 +28,7 @@ from anygarden.db.models import (
 )
 from anygarden.messages.mentions import render_titles
 from anygarden.project_executions.authorization import disposition
+from anygarden.project_executions.room_inbox import room_items
 from anygarden.rooms.authorization import (
     Capability,
     accessible_room_ids,
@@ -56,7 +61,50 @@ async def _name_mentions(db: AsyncSession, items: list[dict], room_ids: frozense
         holder[key] = title
 
 
+# What the viewer can do about an item, as opposed to only read.
+MINE = frozenset({"answer", "decide", "retry"})
+
+
 async def list_inbox(db: AsyncSession, *, identity: Identity, targets: dict) -> dict:
+    """Everything in the viewer's inbox: project work and room work."""
+    items, projects = await _collect(db, identity=identity, targets=targets)
+    # Identity is the source row/task, never delivery count or event timestamp.
+    unique = {item["id"]: item for item in items}
+    ordered = sorted(unique.values(), key=lambda item: (item["needs_action"], item["updated_at"], item["id"]), reverse=True)
+    return {"items": ordered, "projects": sorted(
+        ({"id": key, "name": name} for key, name in projects.items()),
+        key=lambda project: (project["name"], project["id"]))}
+
+
+async def count_inbox(db: AsyncSession, *, identity: Identity, targets: dict) -> int:
+    """How many items the viewer can answer, decide or retry.
+
+    It walks the same rows as :func:`list_inbox`, minus what cannot wait on
+    anyone (ended executions, results, plain tasks), so the number always
+    matches the list.
+    """
+    items, _ = await _collect(db, identity=identity, targets=targets, open_only=True)
+    return len({
+        item["id"] for item in items
+        if item["needs_action"] and item["is_current"] and item["current_action"] in MINE
+    })
+
+
+async def _collect(
+    db: AsyncSession, *, identity: Identity, targets: dict, open_only: bool = False,
+) -> tuple[list[dict], dict[str, str]]:
+    items, projects, room_ids = await _execution_items(db, identity=identity, targets=targets, open_only=open_only)
+    more, named = await room_items(db, identity=identity, open_only=open_only)
+    if not open_only:
+        seated = frozenset(item["task_room_id"] for item in more)
+        await _name_mentions(db, items, room_ids)
+        await _name_mentions(db, more, room_ids | seated)
+    return [*items, *more], {**projects, **named}
+
+
+async def _execution_items(
+    db: AsyncSession, *, identity: Identity, targets: dict, open_only: bool,
+) -> tuple[list[dict], dict[str, str], frozenset[str]]:
     """Project from current rows; redelivery cannot append another notification.
 
     Operating-room TASK_READ authorizes its execution ledger, including child
@@ -76,18 +124,25 @@ async def list_inbox(db: AsyncSession, *, identity: Identity, targets: dict) -> 
     from anygarden.project_executions.requests import request_payload
     from anygarden.project_executions.service import ACTIVE_EXECUTION_STATES
 
+    if open_only and await db.scalar(
+        select(ProjectExecution.id).where(ProjectExecution.status.in_(ACTIVE_EXECUTION_STATES)).limit(1)
+    ) is None:
+        # Nothing to count. The count is polled from every screen, and
+        # resolving an admin's rooms records an audit event each time.
+        return [], {}, frozenset()
     room_ids = await accessible_room_ids(db, identity=identity, scope="project.inbox")
     if not room_ids:
-        return {"items": [], "projects": []}
+        return [], {}, room_ids
     executions = (await db.execute(
         select(ProjectExecution, Project, Room)
         .join(Project, Project.id == ProjectExecution.project_id)
         .join(Room, and_(Room.id == ProjectExecution.operating_room_id, Room.project_id == Project.id))
-        .where(Room.id.in_(room_ids))
+        .where(Room.id.in_(room_ids),
+               ProjectExecution.status.in_(ACTIVE_EXECUTION_STATES) if open_only else true())
     )).all()
     by_execution = {execution.id: (execution, project, room) for execution, project, room in executions}
     if not by_execution:
-        return {"items": [], "projects": []}
+        return [], {}, room_ids
     mutations = (await db.scalars(select(ExecutionMutation)
         .where(ExecutionMutation.execution_id.in_(by_execution))
         .order_by(ExecutionMutation.requested_at.desc(), ExecutionMutation.id))).all()
@@ -138,13 +193,13 @@ async def list_inbox(db: AsyncSession, *, identity: Identity, targets: dict) -> 
             Task.id == TaskResult.task_id, Task.execution_id == TaskResult.execution_id,
             Task.result_version == TaskResult.version, Task.input_revision == TaskResult.input_revision,
         )).where(Task.id.in_(tasks))
-    )).all() if tasks else []
+    )).all() if tasks and not open_only else []
     result_by_task = {result.task_id: result for result in results}
     events = (await db.scalars(
         select(ProjectExecutionEvent)
         .where(ProjectExecutionEvent.execution_id.in_(by_execution))
         .order_by(ProjectExecutionEvent.created_at.desc(), ProjectExecutionEvent.id.desc())
-    )).all()
+    )).all() if not open_only else []
     event_by_task = {}
     artifact_ids = set()
     for event in events:
@@ -159,15 +214,24 @@ async def list_inbox(db: AsyncSession, *, identity: Identity, targets: dict) -> 
         .where(RoomArtifact.id.in_(artifact_ids))
     )).all() if artifact_ids else []
     artifacts = {artifact.id: (artifact, room) for artifact, room in artifact_rows}
+
+    async def seat_name(participant_id: str | None, room: Room) -> str | None:
+        if participant_id is None or open_only:
+            return None
+        seat = await db.get(Participant, participant_id)
+        return await _participant_display_name(db, seat if seat and seat.room_id == room.id else None)
+
     items = []
     for task, room in task_rows:
         if task.is_silent:
             continue
         execution, _, _ = by_execution[task.execution_id]
+        if open_only and (task.status == "done" or task.input_revision != execution.input_revision):
+            # Never a retry for anyone, and reading its attempts is not free.
+            continue
         result = result_by_task.get(task.id)
         event = event_by_task.get(task.id)
-        participant = await db.get(Participant, task.assignee_participant_id) if task.assignee_participant_id else None
-        actor = await _participant_display_name(db, participant if participant and participant.room_id == task.room_id else None)
+        actor = await seat_name(task.assignee_participant_id, room)
         files = []
         references = sorted(result.artifacts if result else [], key=lambda reference: isinstance(reference, dict) and reference.get("room_id") != execution.operating_room_id)
         seen_files = set()
@@ -215,6 +279,7 @@ async def list_inbox(db: AsyncSession, *, identity: Identity, targets: dict) -> 
 
     requests = (await db.scalars(select(ExecutionRequest).where(
         ExecutionRequest.execution_id.in_(by_execution),
+        ExecutionRequest.status == "pending" if open_only else true(),
     ))).all()
     now = datetime.now(UTC)
     for row in requests:
@@ -230,8 +295,7 @@ async def list_inbox(db: AsyncSession, *, identity: Identity, targets: dict) -> 
                    and task.assignee_participant_id == row.requester_participant_id and room.archived_at is None
                    and (execution.deadline_at is None or execution.deadline_at > now))
         payload = request_payload(row)
-        participant = await db.get(Participant, row.requester_participant_id) if row.requester_participant_id else None
-        payload.update({"assignee_display_name": await _participant_display_name(db, participant if participant and participant.room_id == room.id else None),
+        payload.update({"assignee_display_name": await seat_name(row.requester_participant_id, room),
                         "execution_operation_action": operation_by_execution.get(execution.id),
                         "execution_source_message_id": row.source_message_id, "is_current": current,
                         "can_answer": row.status == "pending" and current and task.status == "blocked" and may_act(execution),
@@ -253,7 +317,8 @@ async def list_inbox(db: AsyncSession, *, identity: Identity, targets: dict) -> 
         .join(source_room, and_(source_room.id == source_task.room_id, source_room.project_id == ProjectExecution.project_id))
         .join(RoomArtifact, and_(RoomArtifact.id == ExecutionApproval.artifact_id, RoomArtifact.room_id == ExecutionApproval.artifact_room_id))
         .join(artifact_room, and_(artifact_room.id == RoomArtifact.room_id, artifact_room.project_id == ProjectExecution.project_id))
-        .where(ProjectExecution.id.in_(by_execution))
+        .where(ProjectExecution.id.in_(by_execution),
+               ExecutionApproval.status == "pending" if open_only else true())
     )).all()
     for row in approvals:
         pair = tasks.get(row.task_id)
@@ -277,9 +342,8 @@ async def list_inbox(db: AsyncSession, *, identity: Identity, targets: dict) -> 
             payload["artifact_url"] = f"/api/v1/rooms/{mirror.room_id}/artifacts/{mirror.id}" if mirror else ""
             payload["artifact_accessible"] = mirror is not None
         current = await approval_is_current(db, row, targets=targets)
-        participant = await db.get(Participant, row.requester_participant_id) if row.requester_participant_id else None
         source = tasks.get(row.source_task_id)
-        payload.update({"assignee_display_name": await _participant_display_name(db, participant if participant and participant.room_id == room.id else None),
+        payload.update({"assignee_display_name": await seat_name(row.requester_participant_id, room),
                         "execution_operation_action": operation_by_execution.get(execution.id),
                         "task_room_name": room.name, "source_task_title": source[0].title if source else None,
                         "source_task_room_id": source[1].id if source else None, "source_task_room_name": source[1].name if source else None,
@@ -293,9 +357,4 @@ async def list_inbox(db: AsyncSession, *, identity: Identity, targets: dict) -> 
                      "current_action": "decide" if payload["can_decide"] else "read",
                      "created_at": _iso(row.created_at), "updated_at": _iso(row.finished_at or row.executed_at or row.decided_at or row.created_at), "approval": payload})
         items.append(item)
-    await _name_mentions(db, items, room_ids)
-    # Identity is the source row/task, never delivery count or event timestamp.
-    unique = {item["id"]: item for item in items}
-    ordered = sorted(unique.values(), key=lambda item: (item["needs_action"], item["updated_at"], item["id"]), reverse=True)
-    projects = {project.id: {"id": project.id, "name": project.name} for _, project, _ in executions}
-    return {"items": ordered, "projects": sorted(projects.values(), key=lambda project: (project["name"], project["id"]))}
+    return items, {project.id: project.name for _, project, _ in executions}, room_ids

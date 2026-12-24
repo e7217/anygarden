@@ -75,6 +75,8 @@ it('keeps a pending mutation locked across row switches and refreshes lost permi
         }),
     )
     .mockResolvedValueOnce(snapshot([{ ...item, current_action: 'read' }]))
+  const changed = vi.fn()
+  window.addEventListener('anygarden:inbox:changed', changed)
   let first!: Promise<unknown>
   await act(async () => {
     first = result.current.answer('q', 'One')
@@ -89,4 +91,7 @@ it('keeps a pending mutation locked across row switches and refreshes lost permi
   expect(result.current.submitting.size).toBe(0)
   expect(result.current.items[0].current_action).toBe('read')
   expect(result.current.error).toMatch(/403/)
+  // [INB-10] The number beside the inbox is stale too, even though this failed.
+  expect(changed).toHaveBeenCalledTimes(1)
+  window.removeEventListener('anygarden:inbox:changed', changed)
 })

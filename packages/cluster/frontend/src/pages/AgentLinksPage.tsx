@@ -21,7 +21,7 @@ import { useActiveTurns } from '@/hooks/useActiveTurns'
 import { useAgentAlerts } from '@/hooks/useAgentAlerts'
 import { useActivePeerEdges } from '@/hooks/useActivePeerEdges'
 import { useOverviewPanelLayout } from '@/hooks/useOverviewPanelLayout'
-import { inboxAction } from '@/lib/inbox'
+import { inboxAction, inboxTitle } from '@/lib/inbox'
 import { useProjectInbox } from '@/hooks/useProjectInbox'
 import { useRooms } from '@/hooks/useRooms'
 import { useLocale } from '@/i18n/LocaleProvider'
@@ -156,9 +156,10 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
     room: { id, name: roomName(id) ?? t('agentLinks.someRoom') },
     agentIds: agents.filter(agent => activity.get(agent.id)?.roomIds.includes(id)).map(agent => agent.id),
   })), [activeTurns, agents, activity, roomName, t])
-  const needsYou = useMemo(() => (inbox.items ?? []).filter(item => item.needs_action).map(item => ({
-    id: item.id, title: item.task_title, roomName: item.task_room_name, href: item.task_href,
-  })), [inbox.items])
+  const needsYou = useMemo(() => (inbox.items ?? []).filter(inboxAction).map(item => ({
+    id: item.id, title: inboxTitle(item, t), roomName: item.task_room_name,
+    href: item.execution_id ? item.task_href! : `/inbox?item=${encodeURIComponent(item.id)}`,
+  })), [inbox.items, t])
   const roomsWithNews = useMemo(
     () => roomList.filter(room => room.has_updates && !activeTurns.roomIds.has(room.id)).map(room => ({ id: room.id, name: room.name })),
     [roomList, activeTurns],
@@ -414,7 +415,6 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
 
   return (
     <PageShell
-      inboxCount={inbox.items?.filter(inboxAction).length}
       title={t('agentLinks.title')}
       scroll={false}
       agentStore={store}

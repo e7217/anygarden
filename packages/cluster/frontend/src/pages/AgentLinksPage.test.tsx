@@ -266,15 +266,21 @@ describe('AgentLinksPage', () => {
   it('[COL-19] puts what needs the person first and links to the inbox', async () => {
     serve({
       graph: { agents, links: [] },
-      inbox: [{ id: 'i1', needs_action: true, task_title: 'Approve the release', task_room_name: 'release', task_href: '/rooms/r1?task=t1' }],
+      inbox: [
+        { id: 'question:i1', type: 'question', execution_id: 'e1', needs_action: true, current_action: 'answer', task_title: 'Approve the release', task_room_name: 'release', task_href: '/rooms/r1?task=t1', question: { status: 'pending', can_answer: true } },
+        { id: 'approval:w1', type: 'approval', execution_id: null, needs_action: true, current_action: 'decide', task_title: 'Morning report', task_room_name: 'ops', task_href: null, action_request: { action: 'create_routine', subject: 'Morning report' } },
+        // Waiting on somebody else: the sidebar does not count it either.
+        { id: 'approval:w2', type: 'approval', execution_id: null, needs_action: true, current_action: 'read', task_title: 'Scout', task_room_name: 'ops', task_href: null, action_request: { action: 'hire_agent', subject: 'Scout' } },
+      ],
     })
     renderPage()
-    const chip = await screen.findByRole('button', { name: 'Needs you 1' })
+    const chip = await screen.findByRole('button', { name: 'Needs you 2' })
     expect(screen.getByTestId('agent-overview-chips').firstElementChild).toBe(chip)
     fireEvent.click(chip)
     expect(chip).toHaveAttribute('aria-expanded', 'true')
     const list = within(screen.getByRole('region', { name: 'Needs you' }))
     expect(list.getByRole('link', { name: /Approve the release/ })).toHaveAttribute('href', '/rooms/r1?task=t1')
+    expect(list.getByRole('link', { name: /Create routine: Morning report/ })).toHaveAttribute('href', '/inbox?item=approval%3Aw1')
     expect(list.getByRole('link', { name: 'Open inbox' })).toHaveAttribute('href', '/inbox')
     fireEvent.mouseDown(document.body)
     expect(chip).toHaveAttribute('aria-expanded', 'false')

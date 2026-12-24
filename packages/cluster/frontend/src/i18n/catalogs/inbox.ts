@@ -40,6 +40,9 @@ export const inboxEn = {
   'inbox.artifacts': 'Result files',
   'inbox.fileUnavailable': 'This file is unavailable with your current room access.',
   'inbox.openOperatingRoom': 'Open operating room',
+  'inbox.openInRoom': 'Open in room',
+  'inbox.replyInRoom': 'Reply in room',
+  'inbox.answered': 'Answer',
   'inbox.empty': 'No matching inbox items.',
   'inbox.unavailable': 'This item is unavailable or you no longer have access.',
 } as const
@@ -86,6 +89,9 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   'inbox.artifacts': '결과 파일',
   'inbox.fileUnavailable': '현재 방 접근 권한으로 이 파일을 열 수 없습니다.',
   'inbox.openOperatingRoom': '운영실 열기',
+  'inbox.openInRoom': '방에서 열기',
+  'inbox.replyInRoom': '방에서 답하기',
+  'inbox.answered': '답변',
   'inbox.empty': '표시할 인박스 항목이 없습니다.',
   'inbox.unavailable': '해당 항목을 찾을 수 없거나 접근 권한이 없습니다.',
 }

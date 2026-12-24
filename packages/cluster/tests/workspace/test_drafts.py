@@ -170,6 +170,10 @@ async def test_goal_needs_the_evaluator_right_and_runs_edited_values_once(ws) ->
     # The lead agent is on no machine: only an admin may set its evaluator.
     seen = await ws["client"].get(f"/api/v1/workspace-actions/{request_id}", headers=ws["owner_headers"])
     assert seen.json()["can_decide"] is False
+    # Refusing it needs no such right, and it still waits on this person.
+    assert seen.json()["can_reject"] is True and seen.json()["subject"] == GOAL["title"]
+    count = await ws["client"].get("/api/v1/inbox/count", headers=ws["owner_headers"])
+    assert count.json() == {"count": 1}
     refused = await ws["client"].post(f"/api/v1/workspace-actions/{request_id}/approve", headers=ws["owner_headers"])
     assert refused.status_code == 403 and refused.json()["detail"]["code"] == "EVALUATOR_FORBIDDEN"
 

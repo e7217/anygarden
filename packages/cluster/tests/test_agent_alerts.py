@@ -15,9 +15,13 @@ from itertools import count
 import pytest
 from starlette.testclient import TestClient
 
+from anygarden.auth.dependencies import Identity
 from anygarden.db.models import Agent, AgentTurn, Message, Participant, Room, Task
+from anygarden.db.task_input_request_models import TaskInputRequest
 from anygarden.db.workspace_action_models import WorkspaceActionRequest
+from anygarden.messages.service import append_message
 from anygarden.orchestration.agent_alerts import agent_alerts
+from anygarden.project_executions.inbox import list_inbox
 from tests.test_mcp_ask_peer import _seed_sender_and_peer
 from tests.test_ws_handler import ws_env as ws_env
 
@@ -132,18 +136,48 @@ class TestWaiting:
         sf, room, user = ws_env["session_factory"], ws_env["room"], ws_env["user"]
         agent_id, pid = await _agent_in(sf, room.id)
         async with sf() as db:
-            db.add(WorkspaceActionRequest(
-                agent_id=agent_id, agent_participant_id=pid, room_id=room.id, action="create_room",
-                params={}, summary="새 방 만들기", status="pending", expires_at=NOW + timedelta(hours=1),
-            ))
-            db.add(WorkspaceActionRequest(
-                agent_id=agent_id, agent_participant_id=pid, room_id=room.id, action="create_room",
-                params={}, summary="지난 요청", status="pending", expires_at=NOW - timedelta(minutes=1),
-            ))
+            for title, expires in (("아침 보고", NOW + timedelta(hours=1)), ("지난 요청", NOW - timedelta(minutes=1))):
+                db.add(WorkspaceActionRequest(
+                    agent_id=agent_id, agent_participant_id=pid, room_id=room.id, action="create_routine",
+                    params={"title": title, "agent_id": agent_id}, status="pending", expires_at=expires,
+                    summary=f'Create a routine {{"agent_id": "{agent_id}"}}',
+                ))
             await db.commit()
 
         waiting = (await _alerts(sf, {room.id}, user.id))[agent_id]["waiting"]
-        assert [(w["kind"], w["title"]) for w in waiting] == [("workspace_action", "새 방 만들기")]
+        # A name and what it does, not the agent-facing summary with its ids.
+        assert [(w["kind"], w["action"], w["title"]) for w in waiting] == [
+            ("workspace_action", "create_routine", "아침 보고"),
+        ]
+
+    @pytest.mark.asyncio
+    @pytest.mark.req("COL-20")
+    async def test_room_items_of_the_inbox_are_counted_once(self, ws_env) -> None:
+        sf, room, user = ws_env["session_factory"], ws_env["room"], ws_env["user"]
+        agent_id, pid = await _agent_in(sf, room.id)
+        async with sf() as db:
+            source = await append_message(db, room.id, ws_env["participant"].id, "정리해줘", {})
+            task = Task(room_id=room.id, title="정리", status="blocked", assignee_participant_id=pid,
+                        source_message_id=source.id)
+            db.add(task)
+            await db.flush()
+            db.add(TaskInputRequest(
+                task_id=task.id, room_id=room.id, question_key="q", question="어느 것?",
+                requester_agent_id=agent_id, requester_participant_id=pid,
+            ))
+            db.add(WorkspaceActionRequest(
+                agent_id=agent_id, agent_participant_id=pid, room_id=room.id, action="archive_room",
+                requested_by_user_id=user.id, params={"room_id": room.id}, summary="x", status="pending",
+                expires_at=datetime.now(UTC) + timedelta(hours=1),
+            ))
+            await db.commit()
+            identity = Identity(kind="user", id=user.id)
+            inbox = (await list_inbox(db, identity=identity, targets={}))["items"]
+        assert sorted(item["type"] for item in inbox) == ["approval", "question", "task"]
+
+        alerts = (await _alerts(sf, {room.id}, user.id, inbox))[agent_id]
+        assert [w["kind"] for w in alerts["waiting"]] == ["workspace_action", "question"]
+        assert alerts["waiting_count"] == 2
 
     @pytest.mark.asyncio
     @pytest.mark.req("COL-20")
@@ -159,10 +193,14 @@ class TestWaiting:
              "task_room_id": room.id, "task_href": "/z", "question": {"requester_agent_id": agent_id}},
             {"id": "t-1", "type": "task", "needs_action": True, "task_title": "복구",
              "task_room_id": room.id, "task_href": "/w"},
+            # A room task's own page does not show its question, so this opens the question.
+            {"id": "question:q-3", "type": "question", "needs_action": True, "task_title": "방 질문",
+             "task_room_id": room.id, "task_href": "/v", "room_question": {"requester_agent_id": agent_id}},
         ]
         waiting = (await _alerts(sf, {room.id}, user.id, inbox))[agent_id]["waiting"]
         assert [(w["kind"], w["id"], w["href"]) for w in waiting] == [
             ("approval", "ap-1", "/x"), ("question", "q-1", "/y"),
+            ("question", "question:q-3", "/inbox?item=question%3Aq-3"),
         ]
 
 

@@ -279,11 +279,21 @@ async def test_an_ask_action_waits_and_runs_once_when_approved(ws) -> None:
 
     seen = await ws["client"].get(f"/api/v1/workspace-actions/{request_id}", headers=ws["owner_headers"])
     assert seen.status_code == 200 and seen.json()["can_decide"] is True
+    assert seen.json()["names"] == {ws["agent"]: "ops-bot", ws["room"]: "ops"}
+    listed = await ws["client"].get("/api/v1/inbox", headers=ws["owner_headers"])
+    waiting = [item for item in listed.json()["items"] if item["needs_action"]]
+    assert [(i["id"], i["action_request"]["subject"]) for i in waiting] == [
+        (f"approval:{request_id}", "Morning report"),
+    ]
+    outsider = await ws["client"].get("/api/v1/inbox/count", headers=ws["outsider_headers"])
+    assert outsider.json() == {"count": 0}
 
     approved = await ws["client"].post(f"/api/v1/workspace-actions/{request_id}/approve",
                                        headers=ws["owner_headers"])
     assert approved.status_code == 200, approved.text
     assert approved.json()["status"] == "executed"
+    count = await ws["client"].get("/api/v1/inbox/count", headers=ws["owner_headers"])
+    assert count.json() == {"count": 0}
     async with ws["factory"]() as db:
         goal = await db.scalar(select(Goal))
         assert goal.owner_id == ws["owner"] and goal.title == "Morning report"
@@ -719,3 +729,28 @@ async def test_a_named_time_zone_is_kept_and_an_unknown_one_stays_utc(ws) -> Non
         **_routine(ws), "title": "Hourly", "trigger_type": "interval", "trigger_config": {"interval_seconds": 3600},
     })
     assert await _proposed_config(ws, every_hour) == {"interval_seconds": 3600}
+
+
+@pytest.mark.req("WSP-04")
+@pytest.mark.asyncio
+async def test_approving_an_archive_finishes_and_keeps_the_room_name(ws) -> None:
+    """The archive time used to break the stored outcome: HTTP 500, "running" forever."""
+
+    async with ws["factory"]() as db:
+        old = Room(name="last release")
+        db.add(old)
+        await db.flush()
+        db.add(Participant(room_id=old.id, user_id=ws["owner"], role="owner"))
+        await db.commit()
+        room_id = old.id
+    request_id = (await _action(ws, "archive_room", {"room_id": room_id}))["structuredContent"]["request_id"]
+    path = f"/api/v1/workspace-actions/{request_id}"
+
+    approved = await ws["client"].post(f"{path}/approve", headers=ws["owner_headers"])
+
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "executed"
+    async with ws["factory"]() as db:
+        assert (await db.get(Room, room_id)).archived_at is not None
+    card = (await ws["client"].get(path, headers=ws["owner_headers"])).json()
+    assert card["subject"] == "#last release"
