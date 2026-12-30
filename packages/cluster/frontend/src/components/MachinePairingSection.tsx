@@ -72,9 +72,6 @@ export default function MachinePairingSection() {
           </span>
         </button>
       </div>
-      <p className="mt-1 text-badge leading-relaxed text-[var(--color-foreground-muted)]">
-        {t('admin.machinePairing.purpose')}
-      </p>
 
       {settings?.enabled && (
         settings.advertising ? (

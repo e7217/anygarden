@@ -87,10 +87,7 @@ export default function MachineLinksSection() {
           {t('admin.machineLinks.join.open')}
         </Button>
       </div>
-      <p className="mt-1 text-badge leading-relaxed text-[var(--color-foreground-muted)]">{t('admin.machineLinks.purpose')}</p>
-      {links.length === 0 ? (
-        <p className="mt-2 text-caption text-[var(--color-foreground-subtle)]">{t('admin.machineLinks.none')}</p>
-      ) : (
+      {links.length > 0 && (
         <ul className="mt-2 space-y-2">
           {links.map(link => (
             <li key={link.machine_id} className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-3 py-2">

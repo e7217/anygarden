@@ -16,7 +16,7 @@ import {
 import {
   Plus, Trash2, RefreshCw,
   PauseCircle, Server, Bot, Square, Play,
-  Loader2, ArrowUpCircle, Cable, Package,
+  Loader2, ArrowUpCircle, Cable, Network, Package,
 } from 'lucide-react'
 import { requestAgentAction } from '@/lib/agentActions'
 import { isThisComputer } from '@/lib/machines'
@@ -321,12 +321,10 @@ export default function AdminMachines() {
             <span>{t('admin.machines.registerMachine')}</span>
           </Button>
         </div>
-        <p className="px-4 pt-3 text-caption leading-relaxed text-[var(--color-foreground-muted)]">
-          {t('admin.machines.purpose')}{' '}
-          {t('admin.machines.partnerHintBefore')}
-          <Link to="/admin/federation" className="font-medium text-[var(--color-brand-text)] underline underline-offset-2">{t('navigation.federation')}</Link>
-          {t('admin.machines.partnerHintAfter')}
-        </p>
+        <Link to="/admin/federation" className="mx-4 mt-3 inline-flex min-h-[var(--control-sm-height)] items-center gap-1.5 text-caption font-medium text-[var(--color-brand-text)] hover:underline">
+          <Network className="size-4" aria-hidden="true" />
+          {t('navigation.federation')}
+        </Link>
         {machinesStatus === 'error' && <div className="px-4 pt-3 text-caption text-[var(--color-destructive)]" role="alert">
           <p>{t('admin.machines.loadFailed')}</p>
           <Button variant="ghost" size="sm" onClick={() => { void fetchMachines().catch(() => {}) }}><RefreshCw />{t('common.refresh')}</Button>
@@ -534,12 +532,14 @@ export default function AdminMachines() {
               </Badge>
             </div>
 
-            <div className="flex flex-col items-stretch justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4 sm:flex-row sm:items-center">
-              <p className="min-w-0 flex-1 text-caption text-[var(--color-foreground-muted)]">
-                {selectedMachine.status === 'offline' ? t('admin.machines.offlineDescription') : t('admin.machines.connectionReady')}
-              </p>
-              <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => openConnectionGuide(selectedMachine.id)}><Cable />{t('admin.machines.connectionGuide')}</Button>
-            </div>
+            {selectedMachine.status === 'offline' ? (
+              <div className="flex flex-col items-stretch justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4 sm:flex-row sm:items-center">
+                <p className="min-w-0 flex-1 text-caption text-[var(--color-foreground-muted)]">{t('admin.machines.offlineDescription')}</p>
+                <Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => openConnectionGuide(selectedMachine.id)}><Cable />{t('admin.machines.connectionGuide')}</Button>
+              </div>
+            ) : (
+              <Button variant="outline" size="sm" onClick={() => openConnectionGuide(selectedMachine.id)}><Cable />{t('admin.machines.connectionGuide')}</Button>
+            )}
 
             {detailStatus === 'loading' && <p role="status" className="flex items-center gap-2 text-caption text-[var(--color-foreground-muted)]"><Loader2 className="h-4 w-4 animate-spin" />{t('admin.machines.detailLoading')}</p>}
             {detailStatus === 'error' && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-[var(--radius-md)] border border-[var(--color-destructive)] p-3 text-caption">

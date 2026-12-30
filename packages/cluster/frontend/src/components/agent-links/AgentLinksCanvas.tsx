@@ -40,6 +40,8 @@ interface Props {
   focusAgent?: { id: string; seq: number } | null
   /** #1067 — the overview's counts at the top left, opposite the tools. */
   summary?: ReactNode
+  /** Status under the tools, clear of them however many rows they wrap to. */
+  notices?: ReactNode
   /** Page actions around the layout buttons: secondary ones first, the primary one last. */
   leadingActions?: ReactNode
   actions?: ReactNode
@@ -176,7 +178,7 @@ const fitViewOptions = (toolbar: HTMLElement | null) => ({
 const nodeTypes: NodeTypes = { agent: LinkAgentNode }
 const edgeTypes: EdgeTypes = { link: LinkEdge, radial: RadialEdge }
 
-function CanvasInner({ radial, toggleLayout, restoreFocus, agents, links, userId, selection, onSelect, onConnect, activity, activeEdges, roomName, onOpenRoom, alerts, onOpenHref, onOpenSettings, focusAgent, summary, leadingActions, actions }: Props & { radial: boolean; toggleLayout: () => void; restoreFocus: boolean }) {
+function CanvasInner({ radial, toggleLayout, restoreFocus, agents, links, userId, selection, onSelect, onConnect, activity, activeEdges, roomName, onOpenRoom, alerts, onOpenHref, onOpenSettings, focusAgent, summary, notices, leadingActions, actions }: Props & { radial: boolean; toggleLayout: () => void; restoreFocus: boolean }) {
   const { t } = useLocale()
   const rf = useReactFlow()
   const counts = useMemo(() => outgoingCounts(agents, links), [agents, links])
@@ -390,6 +392,8 @@ function CanvasInner({ radial, toggleLayout, restoreFocus, agents, links, userId
         <Button variant="ghost" size="icon" onClick={() => void rf.fitView({ ...fitOptions(), duration: viewportDuration() })} aria-label={t('agentLinks.fitView')} title={t('agentLinks.fitView')}><Maximize2 /></Button>
         {actions}
       </div>
+      {/* Non-blocking: the agents stay draggable underneath. */}
+      {notices && <div className="basis-full">{notices}</div>}
     </div>
   </div>
 }

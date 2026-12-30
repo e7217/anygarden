@@ -17,7 +17,7 @@ import MasterDesignation from './MasterDesignation'
 const OTHER = { id: 'b', name: 'Other', engine: 'codex', avatar_kind: null, avatar_value: null }
 const SELF = { ...OTHER, id: 'a', name: 'Guide' }
 
-function renderPanel(agent = { id: 'a', workspace_tools: false, permission_level: null as string | null }) {
+function renderPanel(agent: { id: string; name: string; workspace_tools: boolean; permission_level: string | null } = { id: 'a', name: 'Guide', workspace_tools: false, permission_level: null }) {
   const updateAgent = vi.fn().mockResolvedValue({})
   render(<dl><MasterDesignation agent={agent} updateAgent={updateAgent} /></dl>)
   return updateAgent
@@ -30,13 +30,31 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 describe('[AGT-13] MasterDesignation', () => {
-  it('applies the recommended tool settings before designating', async () => {
+  const open = async () => fireEvent.click(await screen.findByTestId('overview-master-set'))
+
+  it('changes nothing until it is confirmed, with the focus on Cancel', async () => {
+    fetchMasterChat.mockResolvedValue({ agent: null, room_id: null, can_designate: true })
+    const updateAgent = renderPanel()
+    await open()
+    const dialog = await screen.findByRole('dialog', { name: 'Make Guide the master?' })
+    expect(dialog).toHaveTextContent('Every signed-in user')
+    expect(dialog).toHaveTextContent('every file and command')
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    await waitFor(() => expect(cancel).toHaveFocus())
+    fireEvent.click(cancel)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByTestId('overview-master-set')).toHaveFocus()
+    expect(updateAgent).not.toHaveBeenCalled()
+    expect(designateMaster).not.toHaveBeenCalled()
+  })
+
+  it('raises the permissions before designating', async () => {
     fetchMasterChat.mockResolvedValue({ agent: OTHER, room_id: null, can_designate: true })
     designateMaster.mockResolvedValue({ agent: SELF, room_id: null, can_designate: true })
     const updateAgent = renderPanel()
-    const button = await screen.findByTestId('overview-master-set')
-    expect(button).toHaveTextContent('Other')
-    fireEvent.click(button)
+    expect(await screen.findByTestId('overview-master-set')).toHaveTextContent('Other')
+    await open()
+    fireEvent.click(await screen.findByTestId('overview-master-raise'))
 
     await waitFor(() => expect(designateMaster).toHaveBeenCalledWith('a'))
     expect(updateAgent).toHaveBeenCalledWith('a', {
@@ -44,24 +62,47 @@ describe('[AGT-13] MasterDesignation', () => {
       permission_level: 'trusted', permission_level_set: true,
     })
     expect(updateAgent.mock.invocationCallOrder[0]).toBeLessThan(designateMaster.mock.invocationCallOrder[0])
-    expect(await screen.findByTestId('overview-master-clear')).toBeInTheDocument()
+    const clear = await screen.findByTestId('overview-master-clear')
+    await waitFor(() => expect(clear).toHaveFocus())
   })
 
-  it('leaves the tools alone when the box is cleared', async () => {
+  it('leaves the permissions alone when asked to', async () => {
     fetchMasterChat.mockResolvedValue({ agent: null, room_id: null, can_designate: true })
     designateMaster.mockResolvedValue({ agent: SELF, room_id: null, can_designate: true })
     const updateAgent = renderPanel()
-    fireEvent.click(await screen.findByTestId('overview-master-recommended'))
-    fireEvent.click(screen.getByTestId('overview-master-set'))
+    await open()
+    fireEvent.click(await screen.findByTestId('overview-master-keep'))
     await waitFor(() => expect(designateMaster).toHaveBeenCalledWith('a'))
     expect(updateAgent).not.toHaveBeenCalled()
   })
 
-  it('does not designate when the tool settings fail', async () => {
+  it('still confirms for an agent that already has both permissions', async () => {
+    fetchMasterChat.mockResolvedValue({ agent: null, room_id: null, can_designate: true })
+    designateMaster.mockResolvedValue({ agent: SELF, room_id: null, can_designate: true })
+    const updateAgent = renderPanel({ id: 'a', name: 'Guide', workspace_tools: true, permission_level: 'trusted' })
+    await open()
+    expect(await screen.findByRole('dialog')).toHaveTextContent('can already use every file')
+    expect(screen.queryByTestId('overview-master-raise')).not.toBeInTheDocument()
+    expect(designateMaster).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Set' }))
+    await waitFor(() => expect(designateMaster).toHaveBeenCalledWith('a'))
+    expect(updateAgent).not.toHaveBeenCalled()
+  })
+
+  it('names only the tools when the computer access is already there', async () => {
+    fetchMasterChat.mockResolvedValue({ agent: null, room_id: null, can_designate: true })
+    renderPanel({ id: 'a', name: 'Guide', workspace_tools: false, permission_level: 'trusted' })
+    await open()
+    expect(await screen.findByTestId('overview-master-raise')).toHaveTextContent('Turn on tools and set')
+    expect(screen.getByRole('dialog')).toHaveTextContent('Workspace tools let it change rooms')
+  })
+
+  it('does not designate when the permissions fail', async () => {
     fetchMasterChat.mockResolvedValue({ agent: null, room_id: null, can_designate: true })
     const updateAgent = renderPanel()
     updateAgent.mockRejectedValueOnce(new Error('403'))
-    fireEvent.click(await screen.findByTestId('overview-master-set'))
+    await open()
+    fireEvent.click(await screen.findByTestId('overview-master-raise'))
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(designateMaster).not.toHaveBeenCalled()
   })
@@ -70,12 +111,8 @@ describe('[AGT-13] MasterDesignation', () => {
     fetchMasterChat.mockResolvedValue({ agent: null, room_id: null, can_designate: true })
     designateMaster.mockRejectedValueOnce(new Error('offline'))
     renderPanel()
-    const toggle = await screen.findByTestId('overview-master-recommended')
-    expect(screen.getByText(/will not undo/)).toBeVisible()
-    fireEvent.click(toggle)
-    expect(screen.queryByText(/will not undo/)).not.toBeInTheDocument()
-    fireEvent.click(toggle)
-    fireEvent.click(screen.getByTestId('overview-master-set'))
+    await open()
+    fireEvent.click(await screen.findByTestId('overview-master-raise'))
     expect(await screen.findByRole('alert')).toHaveTextContent('Permissions changed')
   })
 
@@ -91,7 +128,7 @@ describe('[AGT-13] MasterDesignation', () => {
   it('clears the master', async () => {
     fetchMasterChat.mockResolvedValue({ agent: SELF, room_id: null, can_designate: true })
     designateMaster.mockResolvedValue({ agent: null, room_id: null, can_designate: true })
-    renderPanel({ id: 'a', workspace_tools: true, permission_level: 'trusted' })
+    renderPanel({ id: 'a', name: 'Guide', workspace_tools: true, permission_level: 'trusted' })
     fireEvent.click(await screen.findByTestId('overview-master-clear'))
     await waitFor(() => expect(designateMaster).toHaveBeenCalledWith(null))
     expect(await screen.findByTestId('overview-master-set')).toBeInTheDocument()

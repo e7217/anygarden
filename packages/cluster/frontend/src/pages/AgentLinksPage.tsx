@@ -1,5 +1,5 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AlertTriangle, ArrowLeftRight, PanelRightClose, PanelRightOpen, Plus, RefreshCcw, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeftRight, PanelRightClose, PanelRightOpen, Plus, RefreshCcw, Spline, Trash2 } from 'lucide-react'
 import PageShell from '@/components/PageShell'
 import { DetailsPanel, PANEL_ID, WorkspaceTabs } from '@/components/agent-links/WorkspaceNavigation'
 import { RecentRuns, useRecentRuns } from '@/components/agent-links/RecentRuns'
@@ -342,6 +342,33 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
                 selection={selection}
                 onSelect={setSelection}
                 onConnect={(fromId, toId) => void connect(fromId, toId)}
+                notices={(links.length === 0 || cycles.length > 0 || saving > 0) && (
+                  <div className="flex flex-col items-center gap-2">
+                    {saving > 0 && <p role="status" className="rounded-[var(--radius-pill)] bg-[var(--color-surface-elevated)] px-3 py-1 text-caption font-medium text-[var(--color-foreground-muted)] shadow-whisper">{t('agentLinks.saving')}</p>}
+                    {cycles.length > 0 && (
+                      <div role="status" data-testid="agent-links-cycles" className="pointer-events-auto flex max-w-md gap-2 rounded-[var(--radius-md)] border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-3 py-2 shadow-card">
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warning)]" aria-hidden="true" />
+                        <div className="min-w-0 text-caption font-medium text-[var(--color-foreground)]">
+                          <p className="font-semibold">{t('agentLinks.cycleTitle')}</p>
+                          <ul className="mt-1 space-y-0.5">
+                            {cycles.map(cycle => (
+                              <li key={cycle.join('>')} className="break-words">
+                                {[...cycle, cycle[0]].map(nameOf).join(' → ')}
+                              </li>
+                            ))}
+                          </ul>
+                          <p className="mt-1 text-[var(--color-foreground-muted)]">{t('agentLinks.cycleBody')}</p>
+                        </div>
+                      </div>
+                    )}
+                    {links.length === 0 && (
+                      <p className="flex max-w-md items-center gap-2 rounded-[var(--radius-pill)] bg-[var(--color-surface-elevated)] px-3 py-1.5 text-caption font-medium text-[var(--color-foreground-muted)] shadow-whisper" data-testid="agent-links-empty">
+                        <Spline className="size-4 shrink-0" aria-hidden="true" />
+                        {t('agentLinks.emptyBody')}
+                      </p>
+                    )}
+                  </div>
+                )}
                 activity={activity}
                 activeEdges={activeEdges}
                 roomName={roomName}
@@ -377,34 +404,6 @@ function Workspace({ user, store }: { user: Viewer; store?: AgentStore }) {
                 }
               />
             </CanvasBoundary>
-            {(links.length === 0 || cycles.length > 0 || saving > 0) && (
-              // Non-blocking: the agents stay draggable underneath. Starts below the toolbar.
-              <div className="pointer-events-none absolute inset-x-3 top-14 z-10 flex flex-col items-center gap-2">
-                {saving > 0 && <p role="status" className="rounded-[var(--radius-pill)] bg-[var(--color-surface-elevated)] px-3 py-1 text-caption font-medium text-[var(--color-foreground-muted)] shadow-whisper">{t('agentLinks.saving')}</p>}
-                {cycles.length > 0 && (
-                  <div role="status" data-testid="agent-links-cycles" className="pointer-events-auto flex max-w-md gap-2 rounded-[var(--radius-md)] border border-[var(--color-warning)] bg-[var(--color-warning-soft)] px-3 py-2 shadow-card">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-warning)]" aria-hidden="true" />
-                    <div className="min-w-0 text-caption font-medium text-[var(--color-foreground)]">
-                      <p className="font-semibold">{t('agentLinks.cycleTitle')}</p>
-                      <ul className="mt-1 space-y-0.5">
-                        {cycles.map(cycle => (
-                          <li key={cycle.join('>')} className="break-words">
-                            {[...cycle, cycle[0]].map(nameOf).join(' → ')}
-                          </li>
-                        ))}
-                      </ul>
-                      <p className="mt-1 text-[var(--color-foreground-muted)]">{t('agentLinks.cycleBody')}</p>
-                    </div>
-                  </div>
-                )}
-                {links.length === 0 && (
-                  <div className="pointer-events-auto max-w-md rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4 shadow-card" data-testid="agent-links-empty">
-                    <h2 className="text-body font-semibold text-[var(--color-foreground)]">{t('agentLinks.emptyTitle')}</h2>
-                    <p className="mt-1 text-caption font-medium text-[var(--color-foreground-muted)]">{t('agentLinks.emptyBody')}</p>
-                  </div>
-                )}
-              </div>
-            )}
           </section>
           {store && <RecentRuns agentId={detail?.agent.id} runs={runs} />}
         </div>

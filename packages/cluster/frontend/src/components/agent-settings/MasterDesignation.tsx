@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { TriangleAlert, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { designateMaster, fetchMasterChat, MASTER_CHAT_CHANGED_EVENT, type MasterAgent } from '@/lib/masterChat'
 
 interface Props {
-  agent: { id: string; workspace_tools?: boolean; permission_level?: string | null }
+  agent: { id: string; name: string; workspace_tools?: boolean; permission_level?: string | null }
   /** The overview's own PATCH, so tool changes keep their audit log. */
   updateAgent: (
     id: string,
@@ -17,13 +19,18 @@ interface Props {
   ) => Promise<unknown>
 }
 
-/** Make this agent the master chat, or stop it being one (#1073, AGT-13). */
+/**
+ * Make this agent the master chat, or stop it being one (#1073, AGT-13).
+ * What it opens up is said once, in the confirmation, where it is decided.
+ */
 export default function MasterDesignation({ agent, updateAgent }: Props) {
   const { t } = useLocale()
   const [master, setMaster] = useState<MasterAgent | null | undefined>(undefined)
   const [reload, setReload] = useState(0)
   const [unavailable, setUnavailable] = useState(false)
-  const [recommended, setRecommended] = useState(true)
+  const [confirming, setConfirming] = useState(false)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  const actionRef = useRef<HTMLButtonElement>(null)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
   const [permissionsApplied, setPermissionsApplied] = useState(false)
@@ -59,7 +66,8 @@ export default function MasterDesignation({ agent, updateAgent }: Props) {
   )
 
   const isMaster = master?.id === agent.id
-  const needsTools = !(agent.workspace_tools ?? false) || agent.permission_level !== 'trusted'
+  const needsAccess = agent.permission_level !== 'trusted'
+  const needsTools = !(agent.workspace_tools ?? false)
 
   const run = async (action: () => Promise<unknown>) => {
     setSaving(true)
@@ -71,11 +79,12 @@ export default function MasterDesignation({ agent, updateAgent }: Props) {
       setFailed(true)
     }
     setSaving(false)
+    setConfirming(false)
   }
 
-  const designate = () =>
+  const designate = (raise: boolean) =>
     run(async () => {
-      if (recommended && needsTools) {
+      if (raise) {
         await updateAgent(agent.id, {
           workspace_tools: true,
           workspace_tools_set: true,
@@ -94,67 +103,84 @@ export default function MasterDesignation({ agent, updateAgent }: Props) {
       ? t('masterChat.designation.other', { name: master.name })
       : t('masterChat.designation.none')
 
-  const needsConsent = master !== undefined && !isMaster && needsTools
-  const action =
-    master !== undefined &&
-    (isMaster ? (
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => void clear()}
-        disabled={saving}
-        data-testid="overview-master-clear"
-      >
-        {t('masterChat.designation.clear')}
-      </Button>
-    ) : (
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => void designate()}
-        disabled={saving}
-        data-testid="overview-master-set"
-      >
-        {master ? t('masterChat.designation.replace', { name: master.name }) : t('masterChat.designation.set')}
-      </Button>
-    ))
+  const raises = needsAccess || needsTools
   return (
     <>
       <dt className="self-start pt-1">{t('admin.overview.state')}</dt>
       <dd className="space-y-1" data-testid="overview-master-chat">
         <div className="flex flex-wrap items-center gap-2">
           <p>{master === undefined ? '…' : status}</p>
-          {!needsConsent && action}
+          {master !== undefined && (
+            <Button
+              ref={actionRef}
+              variant="outline"
+              size="sm"
+              onClick={() => (isMaster ? void clear() : setConfirming(true))}
+              disabled={saving}
+              data-testid={isMaster ? 'overview-master-clear' : 'overview-master-set'}
+            >
+              {isMaster
+                ? t('masterChat.designation.clear')
+                : master
+                  ? t('masterChat.designation.replace', { name: master.name })
+                  : t('masterChat.designation.set')}
+            </Button>
+          )}
         </div>
-        <p className="text-badge text-[var(--color-foreground-muted)]">{t('masterChat.designation.hint')}</p>
-        {needsConsent && (
-          <div className="grid justify-items-start gap-1">
-            <label className="flex min-h-[var(--control-sm-height)] cursor-pointer items-center gap-2">
-              <input
-                id={`${agent.id}-master-recommended`}
-                type="checkbox"
-                checked={recommended}
-                onChange={(e) => setRecommended(e.target.checked)}
-                disabled={saving}
-                data-testid="overview-master-recommended"
-                className="size-4 shrink-0 accent-[var(--color-brand)]"
-              />
-              {t('masterChat.designation.recommended')}
-            </label>
-            {recommended && (
-              <p className="mb-1 text-badge font-medium text-[var(--color-warning)]">
-                {t('agentSetup.elevation')}
-              </p>
-            )}
-            {action}
-          </div>
-        )}
         {failed && (
           <p role="alert" className="text-caption text-[var(--color-danger)]">
             {t(permissionsApplied ? 'agentSetup.masterPartial' : 'masterChat.designation.failed')}
           </p>
         )}
       </dd>
+      <Dialog open={confirming} onOpenChange={(open) => { if (!saving) setConfirming(open) }}>
+        <DialogContent
+          className="max-w-md"
+          data-testid="overview-master-confirm"
+          onOpenAutoFocus={(event) => { event.preventDefault(); cancelRef.current?.focus() }}
+          onCloseAutoFocus={(event) => { event.preventDefault(); actionRef.current?.focus() }}
+        >
+          <DialogHeader>
+            <DialogTitle>{t('masterChat.designation.confirmTitle', { name: agent.name })}</DialogTitle>
+            <DialogDescription asChild>
+              <ul className="space-y-2 break-keep">
+                <li className="flex gap-2">
+                  <Users className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  {t('masterChat.designation.anyone')}
+                </li>
+                <li className="flex gap-2">
+                  <TriangleAlert className="mt-0.5 size-4 shrink-0 text-[var(--color-warning)]" aria-hidden="true" />
+                  {t(needsAccess ? 'masterChat.designation.raiseAccess' : 'masterChat.designation.hasAccess')}
+                </li>
+                {needsTools && !needsAccess && (
+                  <li className="flex gap-2">
+                    <TriangleAlert className="mt-0.5 size-4 shrink-0 text-[var(--color-warning)]" aria-hidden="true" />
+                    {t('masterChat.designation.raiseTools')}
+                  </li>
+                )}
+              </ul>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex-wrap">
+            <Button ref={cancelRef} variant="outline" disabled={saving} onClick={() => setConfirming(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant={raises ? 'outline' : 'default'}
+              disabled={saving}
+              onClick={() => void designate(false)}
+              data-testid="overview-master-keep"
+            >
+              {t(raises ? 'masterChat.designation.keep' : 'masterChat.designation.confirm')}
+            </Button>
+            {raises && (
+              <Button disabled={saving} onClick={() => void designate(true)} data-testid="overview-master-raise">
+                {t(needsAccess ? 'masterChat.designation.raise' : 'masterChat.designation.enableTools')}
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

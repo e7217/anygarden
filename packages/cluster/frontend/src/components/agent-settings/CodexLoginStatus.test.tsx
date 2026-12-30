@@ -25,7 +25,10 @@ it.each([
   render(<CodexLoginStatus machineId="m1" machineName="home-server" />)
   const box = await screen.findByTestId('codex-login-status')
   expect(box).toHaveTextContent(title)
-  expect(box).toHaveTextContent('home-server')
+  // Only a sign-in to finish or a bill to expect is explained.
+  const signedIn = auth === 'chatgpt' || auth === 'other'
+  if (signedIn) expect(box.querySelector('p')).toBeNull()
+  else expect(box).toHaveTextContent(auth === 'api_key' ? 'Billed to the OpenAI API' : 'home-server')
   expect(mocks.apiFetch).toHaveBeenCalledWith('/api/v1/machines/m1/engines')
 })
 

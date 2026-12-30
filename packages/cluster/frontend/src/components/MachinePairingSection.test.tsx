@@ -82,7 +82,7 @@ describe('MachinePairingSection', () => {
   it('turns pairing on with the switch', async () => {
     state.settings = { ...state.settings, enabled: false }
     render(<MachinePairingSection />)
-    const toggle = await screen.findByRole('switch', { name: 'Machines on this network' })
+    const toggle = await screen.findByRole('switch', { name: 'Let this network join' })
     await waitFor(() => expect(toggle).not.toBeDisabled())
     expect(toggle).toHaveAttribute('aria-checked', 'false')
     fireEvent.click(toggle)
