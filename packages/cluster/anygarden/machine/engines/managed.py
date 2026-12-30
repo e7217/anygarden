@@ -36,7 +36,7 @@ import structlog
 log = structlog.get_logger()
 
 PI_PACKAGE = "@earendil-works/pi-coding-agent"
-PI_PINNED_VERSION = "0.85.1"
+PI_PINNED_VERSION = "1.12.0"
 
 ROOT_ENV = "ANYGARDEN_MANAGED_ENGINES_DIR"
 PROVISION_ENV = "ANYGARDEN_MANAGED_PI"

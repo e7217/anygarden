@@ -1,7 +1,7 @@
 """Exercise the PiRuntime adapter without a provider (task #64).
 
 The fake pi executable never touches the network: it replays the JSON event
-stream shapes observed from pi 0.85.1. These regressions pin the offline
+stream shapes observed from pi 1.12.0. These regressions pin the offline
 discipline required after the 2026-09-17 incident: no ambient environment
 inheritance, no argv prompt/keys, PI_* directories pinned into runtime_home.
 """
@@ -48,7 +48,7 @@ def invocation(tmp_path):
             1,
             1,
             engine="pi-cli",
-            engine_version="0.85.1",
+            engine_version="1.12.0",
         ),
         "success",
         workspace,
@@ -68,7 +68,7 @@ def executable(tmp_path):
 import json, os, signal, subprocess, sys, time
 from pathlib import Path
 if sys.argv[1:] == ["--version"]:
-    print("pi " + os.environ.get("FAKE_VERSION", "0.85.1"))
+    print("pi " + os.environ.get("FAKE_VERSION", "1.12.0"))
     sys.exit(0)
 prompt = sys.stdin.read()
 with Path("calls.jsonl").open("a") as log:
@@ -100,10 +100,19 @@ if prompt == "safe-stall":
     event({"type": "session", "id": "s1"})
     event({"type": "agent_start"})
     event({"type": "turn_start"})
+    # Pi 1.x reports the system prompt and tool declarations as a message.
+    for kind in ("message_start", "message_end"):
+        event({"type": kind, "message": {"role": "system", "content": "prompt", "sections": {"model": "m"}, "toolsAdded": [{"name": "bash", "description": "d", "parameters": {}}]}})
     event({"type": "message_start", "message": {"role": "user", "content": [{"type": "text", "text": "hi"}]}})
     event({"type": "message_end", "message": {"role": "user", "content": [{"type": "text", "text": "hi"}]}})
     event({"type": "message_start", "message": {"role": "assistant", "content": []}})
-    event({"type": "message_update", "message": {"role": "assistant", "content": [{"type": "thinking", "thinking": "hmm"}, {"type": "text", "text": "Work"}]}})
+    # On the wire an update is delta-only: it has no ``message`` snapshot.
+    for update in ("thinking_start", "thinking_delta", "thinking_end", "text_start", "text_delta"):
+        event({"type": "message_update", "usage": {}, "assistantMessageEvent": {"type": update, "contentIndex": 0, "delta": "x"}})
+    time.sleep(60)
+if prompt == "toolcall-update-stall":
+    # The model started to write a tool call.
+    event({"type": "message_update", "usage": {}, "assistantMessageEvent": {"type": "toolcall_start", "contentIndex": 0, "id": "t1", "toolName": "bash"}})
     time.sleep(60)
 def finish():
     usage = {"input": 3, "output": 1, "totalTokens": 4}
@@ -115,7 +124,7 @@ def finish():
 if prompt == "chatty":
     # #892 — keeps reporting progress for longer than the idle limit.
     for _ in range(12):
-        event({"type": "message_update", "message": {"role": "assistant", "content": []}, "assistantMessageEvent": {"type": "text_delta", "delta": "x"}})
+        event({"type": "message_update", "usage": {}, "assistantMessageEvent": {"type": "text_delta", "delta": "x"}})
         time.sleep(0.1)
     finish()
 if prompt == "tool-silent":
@@ -162,7 +171,7 @@ if prompt == "big-tool-call":
     event({"type": "tool_execution_start", "toolCallId": "t", "toolName": "write", "args": {"content": "DO-NOT-PUBLISH" * 400000}})
     event({"type": "tool_execution_end", "toolCallId": "t", "toolName": "write", "result": "ok", "isError": False})
 if prompt in {"multi-step", "ends-on-tool"}:
-    # Event shapes from pi-agent-core 0.85.1 (types.d.ts), raw values replaced.
+    # Event shapes from pi-agent-core 1.12.0 (types.d.ts), raw values replaced.
     def assistant(content, stop):
         msg = {"role": "assistant", "content": content, "stopReason": stop}
         event({"type": "message_start", "message": {"role": "assistant", "content": []}})
@@ -170,8 +179,8 @@ if prompt in {"multi-step", "ends-on-tool"}:
     def tool(name, is_error=False):
         event({"type": "tool_execution_start", "toolCallId": "t", "toolName": name, "args": {"command": "DO-NOT-PUBLISH"}})
         event({"type": "tool_execution_end", "toolCallId": "t", "toolName": name, "result": "DO-NOT-PUBLISH", "isError": is_error})
-    event({"type": "message_update", "message": {"role": "assistant", "content": []}, "assistantMessageEvent": {"type": "thinking_start", "contentIndex": 0}})
-    event({"type": "message_update", "message": {"role": "assistant", "content": []}, "assistantMessageEvent": {"type": "thinking_end", "contentIndex": 0, "content": "DO-NOT-PUBLISH"}})
+    event({"type": "message_update", "usage": {}, "assistantMessageEvent": {"type": "thinking_start", "contentIndex": 0}})
+    event({"type": "message_update", "usage": {}, "assistantMessageEvent": {"type": "thinking_end", "contentIndex": 0, "content": "DO-NOT-PUBLISH"}})
     assistant([{"type": "thinking", "thinking": "DO-NOT-PUBLISH"}, {"type": "text", "text": "I will list the files."}, {"type": "toolCall", "id": "t", "name": "ls", "arguments": {}}], "toolUse")
     tool("ls")
     assistant([{"type": "text", "text": "Now editing."}, {"type": "toolCall", "id": "t", "name": "edit", "arguments": {}}], "toolUse")
@@ -461,7 +470,7 @@ async def test_cancel_stops_hanging_process_tree(tmp_path, invocation, executabl
 async def test_version_mismatch_is_unsupported(tmp_path, invocation, executable):
     executable.chmod(0o755)
     text = executable.read_text()
-    executable.write_text(text.replace('"0.85.1"', '"0.99.9"'))
+    executable.write_text(text.replace('"1.12.0"', '"0.99.9"'))
     m = manager(tmp_path, executable)
     try:
         await m.start(invocation)
@@ -499,7 +508,7 @@ async def test_usage_sums_across_multiple_assistant_messages(tmp_path):
         + r"""
 import json, sys
 if sys.argv[1:] == ["--version"]:
-    print("pi 0.85.1")
+    print("pi 1.12.0")
     sys.exit(0)
 sys.stdin.read()
 def emit(v):
@@ -515,7 +524,7 @@ emit({"type": "agent_settled"})
         "execution-1",
         SessionScope(
             "node-a", "agent-1", "node-a", "room", None,
-            "managed-workspace", 1, 1, engine="pi-cli", engine_version="0.85.1",
+            "managed-workspace", 1, 1, engine="pi-cli", engine_version="1.12.0",
         ),
         "multi",
         workspace,
@@ -538,7 +547,7 @@ async def test_version_mismatch_reports_observed_and_expected(
     tmp_path, invocation, executable
 ):
     text = executable.read_text()
-    executable.write_text(text.replace('"0.85.1"', '"0.87.1"'))
+    executable.write_text(text.replace('"1.12.0"', '"0.87.1"'))
     runtime = PiRuntime(executable)
     m = LocalExecutionManager(tmp_path / "receipts", runtime, authorize=lambda _: True)
     try:
@@ -549,7 +558,7 @@ async def test_version_mismatch_reports_observed_and_expected(
         await m.close()
     assert runtime.observed_version == "0.87.1"
     assert runtime.unsupported_detail() == (
-        "pi-cli 0.87.1 is not supported; this build requires 0.85.1"
+        "pi-cli 0.87.1 is not supported; this build requires 1.12.0"
     )
 
 
@@ -557,7 +566,7 @@ def test_unsupported_detail_without_observed_version(tmp_path):
     runtime = PiRuntime(tmp_path / "missing-pi")
     assert runtime.observed_version is None
     assert runtime.unsupported_detail() == (
-        "could not read the installed pi-cli version; this build requires 0.85.1"
+        "could not read the installed pi-cli version; this build requires 1.12.0"
     )
 
 
@@ -575,6 +584,7 @@ def test_unsupported_detail_without_observed_version(tmp_path):
         # timeout transient; any unrecognised event type may be an effect.
         ("safe-stall", "TIMEOUT_STOPPED", True),
         ("unknown-stall", "TIMEOUT_AFTER_SIDE_EFFECT", False),
+        ("toolcall-update-stall", "TIMEOUT_AFTER_SIDE_EFFECT", False),
     ],
 )
 async def test_timeout_is_transient_only_before_any_tool(
@@ -622,6 +632,19 @@ async def test_stalled_open_tool_waits_for_stop(tmp_path, invocation, executable
         assert (receipt.outcome, receipt.process_state) == ("cancelled", "stopped")
     finally:
         await m.close()
+
+
+@pytest.mark.parametrize("permission", ["restricted", "standard"])
+def test_pi_built_in_mcp_is_off_in_rooms_and_federation(
+    tmp_path, invocation, executable, permission
+):
+    """#1102 — Pi 1.x starts the servers of ``<agent dir>/mcp.json`` itself, and
+    ``--tools`` keeps their tools, so a restricted agent could get more."""
+    from anygarden.agent.runtime.execution.room import RoomPiRuntime
+
+    invocation = replace(invocation, permission_level=permission)
+    for runtime in (PiRuntime(executable), RoomPiRuntime(executable)):
+        assert "--no-mcp" in runtime.command(invocation, None, tmp_path / "out")
 
 
 @pytest.mark.req("EXE-10")

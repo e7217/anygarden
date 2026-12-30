@@ -109,7 +109,7 @@ and attempts execution regardless of the reported version:
 
 | Engine | Supported versions | Package |
 |---|---|---|
-| `pi-cli` | `0.85.1` | `@earendil-works/pi-coding-agent` |
+| `pi-cli` | `1.12.0` | `@earendil-works/pi-coding-agent` |
 | `codex-cli` | No version gate; latest CLI is attempted | `@openai/codex` |
 
 The source of truth is `SUPPORTED_VERSIONS` in
@@ -147,13 +147,17 @@ daemon owns a private, version-pinned install:
   "managed Pi install is missing". There is no silent `PATH` fallback. Setting
   `ANYGARDEN_PI_EXECUTABLE` in the daemon environment overrides the managed path.
 - **Air-gapped nodes.** Pre-seed the prefix, for example
-  `npm install --prefix ~/.anygarden/engines/pi-cli/0.85.1 <local tarball or registry package>`,
+  `npm install --prefix ~/.anygarden/engines/pi-cli/1.12.0 <local tarball or registry package>`,
   or point `ANYGARDEN_MANAGED_ENGINES_DIR` at a pre-populated root.
 
 Operators can upgrade their own global `pi` freely. Moving agents to a new Pi
 release is a code change: bump `PI_PINNED_VERSION` (machine) and `ENGINE_VERSION`
 (agent) together, which a test enforces. The new version installs into its own
 directory next to the old one.
+
+Pi's own MCP support (1.x) stays off: agents run with `--no-mcp`, so servers in
+the agent's `.pi/agent/mcp.json` are not started. Pi agents reach anygarden's
+tools through the bundled extension instead.
 
 For Pi, supporting a new release remains a pinned-version code change. For
 Codex, test new releases against the JSON event stream, isolation flags and

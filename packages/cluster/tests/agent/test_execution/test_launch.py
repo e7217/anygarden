@@ -50,7 +50,7 @@ def invocation(tmp_path):
             1,
             7,
             engine="pi-cli",
-            engine_version="0.85.1",
+            engine_version="1.12.0",
         ),
         "hello",
         tmp_path,

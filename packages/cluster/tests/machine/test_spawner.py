@@ -1255,7 +1255,7 @@ class TestManagedPiExecutable:
 
         exe = managed.managed_prefix() / "node_modules" / ".bin" / "pi"
         exe.parent.mkdir(parents=True)
-        exe.write_text("#!/bin/sh\necho 0.85.1\n")
+        exe.write_text("#!/bin/sh\necho 1.12.0\n")
         exe.chmod(0o755)
         env = await self._spawn_env(spawner)
         assert env["ANYGARDEN_PI_EXECUTABLE"] == str(exe)

@@ -68,7 +68,7 @@ ENGINE_LIFECYCLES: dict[str, EngineLifecycle] = {
         engine="pi-cli",
         detect=DetectSpec(mode="managed", binary="pi"),
         channel=NpmManagedPrefix(managed.PI_PINNED_VERSION, managed.managed_prefix),
-        # Verified from the installed Pi 0.85.1 package manifest.
+        # Verified from the installed Pi 1.12.0 package manifest.
         package=managed.PI_PACKAGE,
     ),
     "codex-cli": EngineLifecycle(
