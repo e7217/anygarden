@@ -51,23 +51,30 @@ _SIDE_EFFECTS: ContextVar[dict | None] = ContextVar("pi_side_effects", default=N
 # #892 — the turn's idle clock; every stdout line from the CLI is activity.
 _TURN_CLOCK: ContextVar[TurnClock | None] = ContextVar("pi_turn_clock", default=None)
 # Fail closed (EXE-10): a timeout is transient only if *every* event of the
-# turn is one of these known side-effect-free Pi 0.85.1 event types. Any other
+# turn is one of these known side-effect-free Pi 1.12.0 event types. Any other
 # type -- tool_execution_*, or one a newer Pi adds -- may stand for work with
 # effects, so it makes the timeout non-transient.
 # The Pi version these lists were reviewed against. A test (EXE-10) fails
 # when the pinned engine (ENGINE_VERSION / the machine's managed pin) moves
 # off it: re-check the new Pi's event types and message shapes, update the
 # lists below, then bump this constant.
-PI_SAFE_EVENTS_REVIEWED_FOR = "0.85.1"
+PI_SAFE_EVENTS_REVIEWED_FOR = "1.12.0"
 _SAFE_EVENTS = frozenset({
     "session", "agent_start", "agent_end", "agent_settled",
     "turn_start", "turn_end",
 })
-_MESSAGE_EVENTS = frozenset({"message_start", "message_update", "message_end"})
+_MESSAGE_EVENTS = frozenset({"message_start", "message_end"})
 # A message is side-effect free only from these roles with these blocks;
 # a ``toolCall`` block, a ``toolResult`` message or anything unknown is not.
-_SAFE_MESSAGE_ROLES = frozenset({"user", "assistant"})
+# Pi 1.x starts a session with a ``system`` message (prompt and tool list).
+_SAFE_MESSAGE_ROLES = frozenset({"system", "user", "assistant"})
 _SAFE_CONTENT_BLOCKS = frozenset({"text", "thinking"})
+# ``message_update`` is delta-only on the wire: it names its block type and
+# carries no ``message``. A ``toolcall_*`` update is not safe.
+_SAFE_UPDATES = frozenset({
+    "text_start", "text_delta", "text_end",
+    "thinking_start", "thinking_delta", "thinking_end",
+})
 
 
 # #880 — Pi's built-in tools by the kind of work they do. The tool name never
@@ -93,6 +100,9 @@ def _may_have_side_effect(kind: object, event: dict) -> bool:
     """Whether this event is not provably side-effect free."""
     if kind in _SAFE_EVENTS:
         return False
+    if kind == "message_update":
+        update = event.get("assistantMessageEvent")
+        return not isinstance(update, dict) or update.get("type") not in _SAFE_UPDATES
     if kind not in _MESSAGE_EVENTS:
         return True
     message = event.get("message")
@@ -110,7 +120,7 @@ def _may_have_side_effect(kind: object, event: dict) -> bool:
 
 MAX_TEXT = 1_048_576
 ENGINE = "pi-cli"
-ENGINE_VERSION = "0.85.1"
+ENGINE_VERSION = "1.12.0"
 # Exact versions the adapter was verified against (event stream, isolation
 # flags, models.json schema, PI_* env names). Never prefix-match.
 SUPPORTED_VERSIONS = (ENGINE_VERSION,)
@@ -159,6 +169,10 @@ class PiRuntime:
             "--no-prompt-templates",
             "--no-context-files",
             "--no-themes",
+            # Pi 1.x connects to the servers in ``mcp.json`` on its own, and
+            # ``--tools`` keeps their tools. Rooms drop ``--no-extensions``,
+            # so MCP is turned off by name (#1102).
+            "--no-mcp",
             "--provider",
             invocation.provider,
         ]
@@ -299,9 +313,9 @@ class PiRuntime:
         try:
             stdout, _ = await asyncio.wait_for(proc.communicate(), 5)
             # The CLI prints the package.json version of PI_PACKAGE_DIR —
-            # observed bare (``0.85.1``), sometimes with a ``pi `` prefix.
+            # observed bare (``1.12.0``), sometimes with a ``pi `` prefix.
             # Parse to a version tuple and compare EXACTLY: a substring
-            # containment check would admit unsupported ``0.85.10``.
+            # containment check would admit unsupported ``11.12.0``.
             out = stdout.decode(errors="replace").strip().removeprefix("pi ").strip()
             self.observed_version = out[:64] or None
             try:

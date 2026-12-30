@@ -269,3 +269,33 @@ describe('skipped activity (#720)', () => {
     expect(turnDotClass(turn)).toBe('bg-[var(--color-foreground-muted)]')
   })
 })
+
+
+describe('[ENG-18] activity of an idle agent', () => {
+  it('does not show a request another agent already closed as a turn in flight', () => {
+    const { turns, system } = splitLogs([
+      row({ id: 'a', event_type: 'stale_completion', request_id: 'theirs' }),
+      row({ id: 'b', event_type: 'message_received', request_id: 'mine' }),
+      row({ id: 'c', event_type: 'handler_finished', request_id: 'mine', details: { outcome: 'ok' } }),
+    ])
+    expect(turns.map(turn => turn.requestId)).toEqual(['mine'])
+    expect(system.map(event => event.id)).toEqual(['a'])
+  })
+
+  it('keeps a turn that also has a stale completion', () => {
+    const { turns } = splitLogs([
+      row({ id: 'a', event_type: 'message_received', request_id: 'mine' }),
+      row({ id: 'b', event_type: 'stale_completion', request_id: 'mine' }),
+    ])
+    expect(turns).toHaveLength(1)
+  })
+
+  it('ends a turn at its failure notice, with the reason it carries', () => {
+    const turn = splitLogs([
+      row({ id: 'a', event_type: 'message_received', request_id: 'mine' }),
+      row({ id: 'b', event_type: 'response_failed', request_id: 'mine', details: { outcome: 'timeout' } }),
+    ]).turns[0]
+    expect(turnLabel(turn)).toBe('timeout')
+    expect(turn.outcome).toBe('silent')
+  })
+})

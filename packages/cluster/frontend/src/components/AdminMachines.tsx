@@ -19,6 +19,8 @@ import {
   Loader2, ArrowUpCircle, Cable, Package,
 } from 'lucide-react'
 import { requestAgentAction } from '@/lib/agentActions'
+import { isThisComputer } from '@/lib/machines'
+import { useOpenCreatedAgent } from '@/hooks/useOpenCreatedAgent'
 import MachineConnectionDialog from '@/components/MachineConnectionDialog'
 import CreateAgentDialog from '@/components/CreateAgentDialog'
 import EngineSetupHint from '@/components/agent-settings/EngineSetupHint'
@@ -127,7 +129,8 @@ export default function AdminMachines() {
     pendingIds,
     updateAgent, availableEngines,
   } = useAgents()
-  const { projects, rooms: roomsByProject, fetchAgentDMs, status: roomsStatus, refetch: refetchRooms } = useRooms()
+  const openCreatedAgent = useOpenCreatedAgent()
+  const { projects, rooms: roomsByProject, status: roomsStatus, refetch: refetchRooms } = useRooms()
 
   // ``selectedId`` can be either a real machine id or the sentinel
   // ``UNPLACED`` meaning "show agents that aren't placed on any
@@ -942,19 +945,21 @@ export default function AdminMachines() {
         onOpenChange={setCreateAgentOpen}
         machineId={selectedMachine?.id ?? ''}
         machineName={selectedMachine?.name ?? ''}
+        thisComputer={isThisComputer(selectedMachine ?? undefined)}
+        enginesLoading={detailStatus === 'loading'}
+        enginesFailed={detailStatus === 'error'}
         engines={sortedMachineEngines}
         availableEngines={availableEngines}
         projects={projects}
         roomsByProject={roomsByProject}
         roomsStatus={roomsStatus}
         onRetryRooms={refetchRooms}
-        onEnginesDetected={() => { if (selectedId && selectedId !== UNPLACED) void fetchDetail(selectedId) }}
+        onReloadEngines={() => { if (selectedId && selectedId !== UNPLACED) void fetchDetail(selectedId) }}
         createAgent={createAgent}
         fetchEngineCatalog={fetchEngineCatalog}
-        onCreated={created => {
+        onCreated={(created, outcome) => {
           if (selectedId && selectedId !== UNPLACED) void fetchDetail(selectedId)
-          fetchAgentDMs()
-          requestAgentAction(created.id, 'settings')
+          void openCreatedAgent(created, outcome)
         }}
       />
     </div>

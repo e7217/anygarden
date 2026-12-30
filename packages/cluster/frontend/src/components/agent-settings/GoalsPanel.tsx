@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useAgentGoals } from '@/hooks/useAgentGoals'
 import GoalForm from '@/components/goal-form/GoalForm'
 import type { Goal } from '@/lib/goals'
+import { cronText } from '@/lib/schedule'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { useFeedback } from '@/components/feedback/FeedbackProvider'
 
@@ -134,10 +135,7 @@ function AgentGoalsPanel({ agentId, agentName = '', onNavigateAway }: GoalsPanel
               {g.title}
             </p>
             <p className="text-badge font-normal text-[var(--color-foreground-subtle)]">
-              {statusText} · {g.trigger_type === 'cron' ? t('admin.goals.trigger.cron') : g.trigger_type === 'interval' ? t('admin.goals.trigger.interval') : g.trigger_type}
-              {g.trigger_type === 'cron' && (
-                <> · {(g.trigger_config as { cron?: string }).cron}</>
-              )}
+              {statusText} · {g.trigger_type === 'cron' ? cronText(t, g.trigger_config) : g.trigger_type === 'interval' ? t('admin.goals.trigger.interval') : g.trigger_type}
               {g.trigger_type === 'interval' && (
                 <>
                   {' '}

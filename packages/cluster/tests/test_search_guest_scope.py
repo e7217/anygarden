@@ -109,3 +109,43 @@ async def test_search_is_scoped_to_rooms_the_caller_can_access(
         assert await rooms_found("member") == {ids["guest_room"], ids["private_room"]}
         assert await rooms_found("guest") == {ids["guest_room"]}
         assert await rooms_found("outsider") == set()
+
+
+@pytest.mark.req("MSG-13")
+async def test_a_result_says_which_room_it_is_in_and_who_wrote_it(
+    engine, config: AnygardenSettings
+) -> None:
+    sessions = build_session_factory(engine)
+    async with sessions() as db:
+        member = User(email="member@anygarden.io", password_hash="x")
+        project = Project(name="p")
+        db.add_all([member, project])
+        await db.flush()
+        room = Room(project_id=project.id, name="release-room")
+        db.add(room)
+        await db.flush()
+        author = Participant(room_id=room.id, user_id=member.id, role="owner")
+        db.add(author)
+        await db.flush()
+        db.add_all([
+            Message(room_id=room.id, participant_id=author.id, content=f"{NEEDLE} written", seq=1),
+            # The author left the room and its participant row went with them.
+            Message(room_id=room.id, participant_id=None, content=f"{NEEDLE} orphan", seq=2),
+        ])
+        await db.commit()
+        token = create_user_token(
+            member.id, "member@anygarden.io", False, secret=config.jwt_secret
+        )
+
+    app = create_app(config)
+    app.state.engine = engine
+    app.state.session_factory = sessions
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        resp = await client.get(
+            "/api/v1/search", params={"q": NEEDLE}, headers={"Authorization": f"Bearer {token}"}
+        )
+    assert resp.status_code == 200, resp.text
+    assert {(hit["seq"], hit["room_name"], hit["author_name"]) for hit in resp.json()} == {
+        (1, "release-room", "member"),
+        (2, "release-room", None),
+    }

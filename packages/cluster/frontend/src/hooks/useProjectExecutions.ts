@@ -48,7 +48,11 @@ export interface ExecutionOperation {
 }
 export interface ProjectExecution {
   id: string; operating_room_id: string; source_message_id: string | null
-  objective: string; status: string; input_revision: number; state_revision: number
+  /** As written, mention tokens included; the change form edits this one. */
+  objective: string
+  /** The same text to show, with names for mention tokens. */
+  display_objective?: string
+  status: string; input_revision: number; state_revision: number
   completion_criteria: string[]; can_manage: boolean
   current_constraints?: string; current_input_files?: ExecutionInputFile[]
   latest_operation?: ExecutionOperation | null; stop_summary?: StopSummary | null
@@ -57,7 +61,7 @@ export interface ProjectExecution {
 }
 export interface ExecutionDetail {
   execution: ProjectExecution
-  input_revisions: { revision: number; objective: string; user_constraints: string; completion_criteria: string[]; input_files: ExecutionInputFile[]; reason?: string | null; created_at: string }[]
+  input_revisions: { revision: number; objective: string; display_objective?: string; user_constraints: string; completion_criteria: string[]; input_files: ExecutionInputFile[]; reason?: string | null; created_at: string }[]
   tasks: { id: string; title: string; input_revision: number; status: string; disposition?: ExecutionDisposition }[]
   results: { id: string; task_id: string; input_revision: number; version: number; is_current?: boolean; disposition?: ExecutionDisposition }[]
   approvals?: ExecutionApproval[]

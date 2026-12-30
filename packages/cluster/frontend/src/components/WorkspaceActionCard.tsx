@@ -13,11 +13,13 @@ import { DraftEditDialog, DraftSummary } from '@/components/drafts/DraftParts'
 import { Button } from '@/components/ui/button'
 import { useLocale } from '@/i18n/LocaleProvider'
 import type { MessageKey } from '@/i18n/messages'
+import { notifyInboxChanged } from '@/hooks/useInboxCount'
 import type { Participant } from '@/lib/participants'
 import {
   EDITABLE_ACTIONS,
   decideWorkspaceAction,
   getWorkspaceAction,
+  workspaceActionTitle,
   type WorkspaceAction,
   type WorkspaceActionRequestMeta,
   type WorkspaceActionResultMeta,
@@ -46,10 +48,14 @@ function StatusLabel({ status }: { status: WorkspaceActionStatus }) {
   )
 }
 
-export default function WorkspaceActionCard({ meta, fallbackText, participants = {} }: {
+export default function WorkspaceActionCard({ meta, fallbackText, participants = {}, panel = false, onDecided }: {
   meta: WorkspaceActionRequestMeta
   fallbackText: string
   participants?: Record<string, Participant>
+  /** Inside a detail panel that already shows the title and status. Editing
+   *  needs the room's participants, so it stays in the room. */
+  panel?: boolean
+  onDecided?: () => void
 }) {
   const { t } = useLocale()
   const [request, setRequest] = useState<WorkspaceAction | null>(null)
@@ -75,14 +81,24 @@ export default function WorkspaceActionCard({ meta, fallbackText, participants =
     return () => window.removeEventListener(DECIDED_EVENT, onDecided)
   }, [load, meta.request_id])
 
+  // The decision's reply has no names; keep the ones already loaded.
+  const settle = (decided: WorkspaceAction) => {
+    setRequest(previous => ({ ...previous, ...decided }))
+    notifyInboxChanged()
+    onDecided?.()
+  }
+
   const decide = async (decision: 'approve' | 'reject') => {
     setBusy(true)
     setError(null)
     try {
-      setRequest(await decideWorkspaceAction(meta.request_id, decision))
+      settle(await decideWorkspaceAction(meta.request_id, decision))
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
       void load()
+      // Usually someone else decided it, or it expired.
+      notifyInboxChanged()
+      onDecided?.()
     }
     setBusy(false)
   }
@@ -90,33 +106,42 @@ export default function WorkspaceActionCard({ meta, fallbackText, participants =
   // stays in the form so the person can fix it.
   const approveEdited = async (params: Record<string, unknown>) => {
     const decided = await decideWorkspaceAction(meta.request_id, 'approve', params)
-    setRequest(decided)
+    settle(decided)
     if (decided.status === 'failed' && decided.error) throw new Error(decided.error)
   }
   const editable = !!request && EDITABLE_ACTIONS.has(request.action)
+  const canApprove = request?.status === 'pending' && request.can_decide
+  const canReject = request?.status === 'pending' && (request.can_reject ?? request.can_decide)
+  const title = request && request.subject !== undefined
+    ? workspaceActionTitle(t, request.action, request.subject)
+    : request?.summary ?? fallbackText
+  // The title says all there is to these two; their values are only ids.
+  const named = !!request?.subject && ['archive_room', 'remove_room_member'].includes(request.action)
 
   return (
     <div
       data-testid="workspace-action-card"
-      className="flex w-full max-w-xl flex-col gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-caption shadow-whisper"
+      className={`flex w-full flex-col gap-2 text-caption ${panel ? '' : 'max-w-xl rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 shadow-whisper'}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-caption font-semibold text-[var(--color-foreground)]">
-          <ShieldQuestion className="h-4 w-4 text-[var(--color-brand-text)]" aria-hidden />
-          {t('chat.workspaceAction.title')}
-        </span>
-        {request && <StatusLabel status={request.status} />}
-      </div>
+      {!panel && (
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-caption font-semibold text-[var(--color-foreground)]">
+            <ShieldQuestion className="h-4 w-4 text-[var(--color-brand-text)]" aria-hidden />
+            {t('chat.workspaceAction.title')}
+          </span>
+          {request && <StatusLabel status={request.status} />}
+        </div>
+      )}
       {editable && request ? (
-        <DraftSummary action={request.action} params={request.params} participants={participants} roomId={request.room_id} />
-      ) : (
+        <DraftSummary action={request.action} params={request.params} participants={participants} names={request.names} roomId={request.room_id} />
+      ) : !panel && (
         <p className="whitespace-pre-wrap break-words text-[var(--color-foreground)]">
-          {request?.summary ?? fallbackText}
+          {title}
         </p>
       )}
       {request && (
         // The summary is a preview; approval runs these exact values.
-        <details open={request.status === 'pending' && !editable} className="text-caption font-medium">
+        <details open={request.status === 'pending' && !editable && !named} className="text-caption font-medium">
           <summary className="cursor-pointer text-[var(--color-foreground-muted)]">{t('chat.workspaceAction.details')}</summary>
           <pre data-testid="workspace-action-params" className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-sm)] bg-[var(--color-surface-alt)] p-2 text-[var(--color-foreground)]">
             {JSON.stringify(request.params, null, 2)}
@@ -126,14 +151,19 @@ export default function WorkspaceActionCard({ meta, fallbackText, participants =
       {request?.status === 'pending' && request.admin_only && (
         <p className="text-caption font-medium text-[var(--color-foreground-muted)]">{t('chat.workspaceAction.adminOnly')}</p>
       )}
+      {canReject && !canApprove && !request?.admin_only && (
+        <p className="text-caption font-medium text-[var(--color-foreground-muted)]">{t('chat.workspaceAction.rejectOnly')}</p>
+      )}
       {request?.error && <p className="text-caption font-medium text-[var(--color-danger)]">{request.error}</p>}
       {error && <p role="alert" className="text-caption font-medium text-[var(--color-danger)]">{error}</p>}
-      {request?.status === 'pending' && request.can_decide && (
-        <div className="flex gap-2">
-          <Button type="button" size="sm" disabled={busy} onClick={() => void decide('approve')}>
-            {t(editable ? 'chat.draft.create' : 'chat.workspaceAction.approve')}
-          </Button>
-          {editable && (
+      {canReject && (
+        <div className="flex flex-wrap gap-2">
+          {canApprove && (
+            <Button type="button" size="sm" disabled={busy} onClick={() => void decide('approve')}>
+              {t(editable ? 'chat.draft.create' : 'chat.workspaceAction.approve')}
+            </Button>
+          )}
+          {canApprove && editable && !panel && (
             <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setEditing(true)}>
               {t('chat.draft.editInForm')}
             </Button>
@@ -143,7 +173,7 @@ export default function WorkspaceActionCard({ meta, fallbackText, participants =
           </Button>
         </div>
       )}
-      {editable && request && (
+      {editable && request && !panel && (
         <DraftEditDialog
           action={request.action}
           params={request.params}

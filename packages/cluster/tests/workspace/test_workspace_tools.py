@@ -25,7 +25,7 @@ from anygarden.db.models import (
     Task,
     User,
 )
-from anygarden.db.workspace_action_models import WorkspaceActionRequest
+from anygarden.db.workspace_action_models import DraftRequest, WorkspaceActionRequest
 from anygarden.messages.service import append_message
 from anygarden.turns.service import create_turn
 
@@ -279,11 +279,21 @@ async def test_an_ask_action_waits_and_runs_once_when_approved(ws) -> None:
 
     seen = await ws["client"].get(f"/api/v1/workspace-actions/{request_id}", headers=ws["owner_headers"])
     assert seen.status_code == 200 and seen.json()["can_decide"] is True
+    assert seen.json()["names"] == {ws["agent"]: "ops-bot", ws["room"]: "ops"}
+    listed = await ws["client"].get("/api/v1/inbox", headers=ws["owner_headers"])
+    waiting = [item for item in listed.json()["items"] if item["needs_action"]]
+    assert [(i["id"], i["action_request"]["subject"]) for i in waiting] == [
+        (f"approval:{request_id}", "Morning report"),
+    ]
+    outsider = await ws["client"].get("/api/v1/inbox/count", headers=ws["outsider_headers"])
+    assert outsider.json() == {"count": 0}
 
     approved = await ws["client"].post(f"/api/v1/workspace-actions/{request_id}/approve",
                                        headers=ws["owner_headers"])
     assert approved.status_code == 200, approved.text
     assert approved.json()["status"] == "executed"
+    count = await ws["client"].get("/api/v1/inbox/count", headers=ws["owner_headers"])
+    assert count.json() == {"count": 0}
     async with ws["factory"]() as db:
         goal = await db.scalar(select(Goal))
         assert goal.owner_id == ws["owner"] and goal.title == "Morning report"
@@ -644,3 +654,103 @@ async def test_a_hired_agent_reports_the_rooms_it_joined(ws) -> None:
     )
     assert approved.json()["status"] == "executed", approved.json()
     assert approved.json()["result"]["rooms"] == [{"id": ws["room"], "name": "ops"}]
+
+
+# -- the time zone of a routine -----------------------------------------------------
+
+
+async def _proposed_config(ws, asked) -> dict:
+    assert not asked["isError"], asked
+    async with ws["factory"]() as db:
+        row = await db.get(WorkspaceActionRequest, asked["structuredContent"]["request_id"])
+        return row.params["trigger_config"]
+
+
+def _own_routine(ws, title: str, timezone: str | None) -> Goal:
+    config = {"cron": "0 7 * * *"} | ({"timezone": timezone} if timezone else {})
+    return Goal(assignee_agent_id=ws["peer"], owner_id=ws["owner"], title=title, spec="s",
+                trigger_type="cron", trigger_config=config, report_room_id=ws["room"])
+
+
+@pytest.mark.req("EXE-26")
+@pytest.mark.asyncio
+async def test_a_proposed_routine_runs_in_the_persons_time_zone(ws) -> None:
+    async with ws["factory"]() as db:
+        db.add_all([_own_routine(ws, "mine", "Asia/Seoul"), _own_routine(ws, "old", None)])
+        await db.commit()
+    asked = await _action(ws, "create_routine", _routine(ws))
+    assert await _proposed_config(ws, asked) == {"cron": "0 9 * * *", "timezone": "Asia/Seoul"}
+    assert asked["structuredContent"]["timezone"] == "Asia/Seoul"
+
+
+@pytest.mark.req("EXE-26")
+@pytest.mark.asyncio
+async def test_one_routine_for_another_place_does_not_change_the_persons_time_zone(ws) -> None:
+    async with ws["factory"]() as db:
+        for day, (title, zone) in enumerate(
+            [("a", "Asia/Seoul"), ("b", "Asia/Seoul"), ("New York desk", "America/New_York")], start=1
+        ):
+            routine = _own_routine(ws, title, zone)
+            routine.created_at = datetime(2026, 12, day, tzinfo=UTC)
+            db.add(routine)
+        await db.commit()
+    asked = await _action(ws, "create_routine", _routine(ws))
+    assert (await _proposed_config(ws, asked))["timezone"] == "Asia/Seoul"
+
+
+@pytest.mark.req("EXE-26")
+@pytest.mark.asyncio
+async def test_the_time_zone_of_a_draft_request_comes_first(ws) -> None:
+    async with ws["factory"]() as db:
+        db.add_all([
+            _own_routine(ws, "mine", "Asia/Seoul"),
+            DraftRequest(kind="routine", room_id=ws["room"], requested_by_user_id=ws["owner"],
+                         drafter_agent_id=ws["peer"], description="d", timezone="Europe/Paris", status="proposed"),
+        ])
+        await db.commit()
+    asked = await _action(ws, "create_routine", _routine(ws))
+    assert (await _proposed_config(ws, asked))["timezone"] == "Europe/Paris"
+
+
+@pytest.mark.req("EXE-26")
+@pytest.mark.asyncio
+async def test_a_named_time_zone_is_kept_and_an_unknown_one_stays_utc(ws) -> None:
+    unknown = await _action(ws, "create_routine", _routine(ws))
+    assert await _proposed_config(ws, unknown) == {"cron": "0 9 * * *"}
+    assert unknown["structuredContent"]["timezone"] == "UTC"
+
+    async with ws["factory"]() as db:
+        db.add(_own_routine(ws, "mine", "Asia/Seoul"))
+        await db.commit()
+    config = {"cron": "0 9 * * *", "timezone": "America/New_York"}
+    named = await _action(ws, "create_routine", {**_routine(ws), "title": "NY", "trigger_config": config})
+    assert await _proposed_config(ws, named) == config
+    every_hour = await _action(ws, "create_routine", {
+        **_routine(ws), "title": "Hourly", "trigger_type": "interval", "trigger_config": {"interval_seconds": 3600},
+    })
+    assert await _proposed_config(ws, every_hour) == {"interval_seconds": 3600}
+
+
+@pytest.mark.req("WSP-04")
+@pytest.mark.asyncio
+async def test_approving_an_archive_finishes_and_keeps_the_room_name(ws) -> None:
+    """The archive time used to break the stored outcome: HTTP 500, "running" forever."""
+
+    async with ws["factory"]() as db:
+        old = Room(name="last release")
+        db.add(old)
+        await db.flush()
+        db.add(Participant(room_id=old.id, user_id=ws["owner"], role="owner"))
+        await db.commit()
+        room_id = old.id
+    request_id = (await _action(ws, "archive_room", {"room_id": room_id}))["structuredContent"]["request_id"]
+    path = f"/api/v1/workspace-actions/{request_id}"
+
+    approved = await ws["client"].post(f"{path}/approve", headers=ws["owner_headers"])
+
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == "executed"
+    async with ws["factory"]() as db:
+        assert (await db.get(Room, room_id)).archived_at is not None
+    card = (await ws["client"].get(path, headers=ws["owner_headers"])).json()
+    assert card["subject"] == "#last release"

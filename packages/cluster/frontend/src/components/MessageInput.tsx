@@ -17,6 +17,12 @@ import {
   type SharedFileReference,
 } from '@/lib/fileReferences'
 
+/** Text to put in the composer without sending it; a new ``key`` asks again. */
+export interface ComposerPrefill {
+  text: string
+  key: number
+}
+
 interface MessageInputProps {
   onSend: (content: string, metadata?: Record<string, unknown>) => void
   onTyping: (isTyping: boolean) => void
@@ -49,6 +55,7 @@ interface MessageInputProps {
   onSlashForm?: (request: SlashFormRequest) => string | null
   /** #947/#948 — a room-specific line for a command's suggestion (who drafts it). */
   slashDescription?: (name: SlashCommandName) => string | null
+  prefill?: ComposerPrefill
 }
 
 /** Id of the synthetic ``@everyone`` option; it inserts a literal keyword
@@ -145,7 +152,7 @@ interface TrackedFileReference {
 export default function MessageInput({
   onSend, onTyping, disabled,
   mentionUsers = [], mentionRooms = [],
-  roomId, placeholder, autoFocus, draftKey, showMentionHint = false, onSlashForm, slashDescription,
+  roomId, placeholder, autoFocus, draftKey, showMentionHint = false, onSlashForm, slashDescription, prefill,
 }: MessageInputProps) {
   const { t } = useLocale()
   const [value, setValue] = useState(() => readDraft(draftKey))
@@ -172,10 +179,28 @@ export default function MessageInput({
     setValue(readDraft(draftKey))
   }, [draftKey])
 
+  // A request made before this composer mounted was for another room. The
+  // last example gives way to the next one; the person's own text stays.
+  const handledPrefill = useRef(prefill)
   useEffect(() => {
-    if (!autoFocus) return
+    const previous = handledPrefill.current
+    if (!prefill || prefill.key === previous?.key) return
+    handledPrefill.current = prefill
+    setValue(current => !current.trim() || current === previous?.text ? prefill.text : `${current.trimEnd()}\n${prefill.text}`)
+    const input = textareaRef.current
+    input?.focus()
+    requestAnimationFrame(() => input?.setSelectionRange(input.value.length, input.value.length))
+  }, [prefill])
+
+  // A composer that is still connecting is disabled and cannot take focus, so
+  // wait for it; then once only, or a reconnect would steal the caret.
+  const autoFocused = useRef(false)
+  useEffect(() => {
+    if (!autoFocus) { autoFocused.current = false; return }
+    if (disabled || autoFocused.current) return
+    autoFocused.current = true
     textareaRef.current?.focus()
-  }, [autoFocus])
+  }, [autoFocus, disabled])
   const fileInputRef = useRef<HTMLInputElement>(null)
   // The ``+`` button opens a small drop-up of composer actions; file
   // attachment is its only entry today.

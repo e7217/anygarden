@@ -47,6 +47,8 @@ test('machine selection and creation never reuse another machine’s delayed det
   release()
   await expect(page.getByText('A assistant', { exact: true })).toHaveCount(0)
   await create.click()
+  await expect(page.getByTestId('create-agent-summary')).toContainText('Codex')
+  await page.getByRole('dialog').getByRole('button', { name: /^(Change|변경)$/ }).click()
   await expect(page.locator('#create-agent-engine')).toHaveValue('codex-cli')
   await expect(page.locator('#create-agent-engine option[value="pi-cli"]')).toHaveCount(0)
 })

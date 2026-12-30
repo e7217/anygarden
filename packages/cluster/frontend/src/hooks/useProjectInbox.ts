@@ -1,26 +1,45 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiFetch } from '@/lib/api'
+import { notifyInboxChanged } from '@/hooks/useInboxCount'
 import type { ExecutionRequest } from '@/hooks/useExecutionRequests'
 import type { ApprovalDecision, ExecutionApproval } from '@/hooks/useExecutionApprovals'
 import type { ExecutionDisposition, ExecutionOperationAction } from '@/hooks/useProjectExecutions'
 import type { TaskRecovery } from '@/hooks/useRoomTasks'
 
+/** A question an agent asked about a room task; a thread reply answers it. */
+export interface RoomQuestion {
+  question: string
+  answer: string | null
+  requester_agent_id: string | null
+  assignee_display_name: string | null
+}
+
+/** A workspace change an agent asked a person to approve (#938). */
+export interface InboxActionRequest {
+  id: string
+  action: string
+  subject: string | null
+  assignee_display_name: string | null
+}
+
 export interface InboxItem {
   id: string
   type: 'task' | 'question' | 'approval'
-  project_id: string
-  project_name: string
-  execution_id: string
+  /** Direct chats belong to no project. */
+  project_id: string | null
+  project_name: string | null
+  /** ``null`` for work that lives in a room, not in a project execution. */
+  execution_id: string | null
   execution_operation_action?: ExecutionOperationAction | null
   execution_error?: string | null
-  operating_room_id: string
-  operating_room_name: string
-  task_id: string
+  operating_room_id: string | null
+  operating_room_name: string | null
+  task_id: string | null
   task_title: string
   task_room_id: string
   task_room_name: string
   source_message_id: string | null
-  task_href: string
+  task_href: string | null
   source_href: string | null
   status: string
   needs_action: boolean
@@ -34,6 +53,8 @@ export interface InboxItem {
   disposition?: ExecutionDisposition
   question?: ExecutionRequest
   approval?: ExecutionApproval
+  room_question?: RoomQuestion
+  action_request?: InboxActionRequest
   task?: {
     id: string
     title: string
@@ -127,7 +148,10 @@ export function useProjectInbox(userId: string | null) {
       if (!isCurrent()) return { record: null, error: null }
       if (!response.ok) {
         const error = await responseError(response)
-        if ([401, 403, 404, 409, 410].includes(response.status)) await refresh()
+        if ([401, 403, 404, 409, 410].includes(response.status)) {
+          notifyInboxChanged()
+          await refresh()
+        }
         throw new Error(error)
       }
       const record = await response.json() as T
@@ -139,6 +163,7 @@ export function useProjectInbox(userId: string | null) {
           ...item, [kind]: record, status: record.status, needs_action: false, current_action: 'read',
         } : item),
       } : { items: [], projects: [] } }))
+      notifyInboxChanged()
       await refresh()
       return isCurrent() ? { record, error: null } : { record: null, error: null }
     } catch (error) {

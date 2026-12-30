@@ -21,6 +21,7 @@ from anygarden.db.models import (
     TaskResult,
 )
 from anygarden.dependencies import get_admin_identity, get_current_identity, get_db
+from anygarden.messages.mentions import render_titles
 from anygarden.rooms.authorization import (
     Capability,
     accessible_room_ids,
@@ -62,7 +63,10 @@ async def _approval_to_out(
     payload["task_room_name"] = room.name if room else None
     source_task = await db.get(Task, row.source_task_id)
     source_room = await db.get(Room, source_task.room_id) if source_task else None
-    payload["source_task_title"] = source_task.title if source_task else None
+    payload["task_title"], payload["source_task_title"] = await render_titles(
+        db, [payload["task_title"], source_task.title if source_task else None],
+        visible_room_ids={row.task_room_id},
+    )
     payload["source_task_room_id"] = source_room.id if source_room else None
     payload["source_task_room_name"] = source_room.name if source_room else None
     current = await approval_is_current(db, row, targets=targets)

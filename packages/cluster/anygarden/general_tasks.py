@@ -23,6 +23,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from anygarden.db.models import AgentTurn, Message, Participant, Room, Task
 from anygarden.db.task_input_request_models import TaskInputRequest
+from anygarden.messages.mentions import (
+    EMPTY_TITLE,
+    clip_title,
+    strip_leading_mentions,
+)
 from anygarden.messages.service import append_message, inject_task_assignment_message
 from anygarden.task_service import TaskMutationConflict, claim_task_cas
 
@@ -74,10 +79,13 @@ def is_system_source(message: Message) -> bool:
 
 
 def _title(content: str) -> str:
-    line = next((part.strip() for part in content.splitlines() if part.strip()), "")
-    if len(line) > TITLE_LIMIT:
-        line = line[: TITLE_LIMIT - 1].rstrip() + "…"
-    return line or "요청 작업"
+    """The request's first line without its addressee.
+
+    A mention further in stays a token: it is named when the title is read.
+    """
+    text = strip_leading_mentions(content)
+    line = next((part.strip() for part in text.splitlines() if part.strip()), "")
+    return clip_title(line, TITLE_LIMIT) or EMPTY_TITLE
 
 
 def _text(value: object, name: str, limit: int) -> str:

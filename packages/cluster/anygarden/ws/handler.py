@@ -1720,7 +1720,7 @@ async def ws_room(websocket: WebSocket, room_id: str) -> None:
                         # closes. The caller is woken with the peers'
                         # answers and writes the final answer then.
                         if (
-                            completion_decision.outcome == "accept"
+                            completion_decision.accepted
                             and completion_decision.turn is not None
                             and completion_decision.attempt is not None
                         ):
@@ -1753,7 +1753,9 @@ async def ws_room(websocket: WebSocket, room_id: str) -> None:
                             )
                             from anygarden.turns.service import finish_deferred
 
-                            if await absorb_caller_reply(
+                            # A turn that already failed stays failed: its
+                            # notice is posted, not kept as a draft.
+                            if completion_decision.turn.state != "failed" and await absorb_caller_reply(
                                 db,
                                 request_id=completion_decision.turn.request_id,
                                 content=frame_in.content,
@@ -1859,7 +1861,7 @@ async def ws_room(websocket: WebSocket, room_id: str) -> None:
                         )
                     if (
                         completion_decision is not None
-                        and completion_decision.outcome == "accept"
+                        and completion_decision.accepted
                         and completion_decision.turn is not None
                         and completion_decision.attempt is not None
                     ):
@@ -1870,6 +1872,7 @@ async def ws_room(websocket: WebSocket, room_id: str) -> None:
                             turn=completion_decision.turn,
                             attempt=completion_decision.attempt,
                             message_id=msg.id,
+                            failure=completion_decision.reply_outcome,
                         )
                     elif (
                         completion_decision is not None
@@ -1928,7 +1931,7 @@ async def ws_room(websocket: WebSocket, room_id: str) -> None:
                                 echoed_rid = raw
                         if not (
                             completion_decision is not None
-                            and completion_decision.outcome == "accept"
+                            and completion_decision.accepted
                         ):
                             db.add(ActivityLog(
                                 agent_id=identity.id,
@@ -2175,7 +2178,7 @@ async def ws_room(websocket: WebSocket, room_id: str) -> None:
                     identity is not None
                     and identity.kind == "agent"
                     and completion_decision is not None
-                    and completion_decision.outcome == "accept"
+                    and completion_decision.accepted
                 ):
                     lifecycle = getattr(websocket.app.state, "agent_lifecycle", None)
                     if lifecycle is not None:

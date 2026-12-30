@@ -127,6 +127,8 @@ async def call_workspace_tool(request: Request, *, agent_id: str, name: str, arg
                 result = await run_action(db, request, requester.identity, action, params, agent_id=agent_id)
                 return _ok({"status": "done", "action": action, "result": result})
 
+            if action == "create_routine":
+                params = await _with_timezone(db, requester, params)
             await _check_proposal(db, request, requester.identity, agent_id, action, params)
             row, message = await approvals.open_request(
                 db, requester=requester, agent_id=agent_id, action=action,
@@ -145,9 +147,23 @@ async def call_workspace_tool(request: Request, *, agent_id: str, name: str, arg
             }
             if message is None:
                 payload["already_waiting"] = True
+            if action == "create_routine" and params.trigger_type == "cron":
+                payload["timezone"] = params.trigger_config.get("timezone", "UTC")
             return _ok(payload)
     except ActionFailed as exc:
         return _error(exc.code, exc.detail)
+
+
+async def _with_timezone(db, requester, params):
+    """Fill the person's time zone in, so the card shows it before they approve."""
+    from anygarden.workspace.timezones import known_timezone
+
+    if params.trigger_type != "cron" or "timezone" in params.trigger_config:
+        return params
+    timezone = await known_timezone(db, requester.user_id)
+    if timezone is None:
+        return params
+    return params.model_copy(update={"trigger_config": {**params.trigger_config, "timezone": timezone}})
 
 
 async def _check_proposal(db, request: Request, identity, agent_id: str, action: str, params) -> None:

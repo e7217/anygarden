@@ -1,5 +1,10 @@
 import type { InboxItem } from '@/hooks/useProjectInbox'
+import type { useLocale } from '@/i18n/LocaleProvider'
+import type { MessageKey } from '@/i18n/messages'
 import { taskPresentation } from '@/lib/taskPresentation'
+import { workspaceActionTitle, type WorkspaceActionStatus } from '@/lib/workspaceActions'
+
+type Translate = ReturnType<typeof useLocale>['t']
 
 function itemPresentation(item: InboxItem) {
   if (item.type === 'task')
@@ -9,6 +14,12 @@ function itemPresentation(item: InboxItem) {
       is_current: item.task?.is_current ?? item.is_current,
       execution_operation_action: item.execution_operation_action,
     })
+  if (item.action_request)
+    return {
+      status: item.status,
+      label: `chat.workspaceAction.${item.status as WorkspaceActionStatus}` as MessageKey,
+      history: !['pending', 'executing'].includes(item.status),
+    }
   const disposition =
     item.type === 'question'
       ? (item.question?.disposition ?? item.disposition)
@@ -49,6 +60,9 @@ export type InboxType = (typeof inboxTypes)[number]
 
 export function inboxAction(item: InboxItem) {
   if (!item.needs_action || item.is_current === false || (item.disposition && item.disposition !== 'current')) return
+  // Work in a room: the server applies the same rules to its count.
+  if (item.room_question) return item.current_action === 'answer' ? 'answer' : undefined
+  if (item.action_request) return item.current_action === 'decide' ? 'decide' : undefined
   const record = item.task ?? item.approval ?? item.question
   if (!record || record.is_current === false || (record.disposition && record.disposition !== 'current')) return
   if (item.type === 'task') {
@@ -77,7 +91,13 @@ export function inboxAction(item: InboxItem) {
     return 'decide'
 }
 
-export function inboxRow(item: InboxItem) {
+export function inboxTitle(item: InboxItem, t: Translate) {
+  return item.action_request
+    ? workspaceActionTitle(t, item.action_request.action, item.action_request.subject)
+    : item.task?.title ?? item.task_title
+}
+
+export function inboxRow(item: InboxItem, t: Translate) {
   const presentation = itemPresentation(item)
   const inactive = item.approval?.status === 'pending' && (item.approval.revoked || item.approval.permit_revoked)
   const action = inboxAction(item)
@@ -94,9 +114,9 @@ export function inboxRow(item: InboxItem) {
     group,
     presentation,
     inactive,
-    title: item.task?.title ?? item.task_title,
+    title: inboxTitle(item, t),
     assignee:
-      item.task?.assignee_display_name ?? item.approval?.assignee_display_name ?? item.question?.assignee_display_name,
+      (item.task ?? item.approval ?? item.question ?? item.room_question ?? item.action_request)?.assignee_display_name,
     updated: new Date(item.updated_at),
   }
 }

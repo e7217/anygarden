@@ -1,5 +1,6 @@
 import type { MessageKey } from '@/i18n/messages'
 import type { useLocale } from '@/i18n/LocaleProvider'
+import { workspaceActionTitle } from '@/lib/workspaceActions'
 import { topAlert, type AgentActivity, type AgentAlertKind, type AgentAlerts } from '@/lib/agentLinks'
 
 interface AlertLine { key: string; kind: AgentAlertKind | 'queued'; text: string; roomId?: string | null; href?: string | null }
@@ -23,7 +24,7 @@ function alertLinesFor(alerts: AgentAlerts, room: (id: string) => string, t: Tra
   }
   for (const id of alerts.failed_rooms.slice(0, CARD_ROOMS)) lines.push({ key: `failed:${id}`, kind: 'issue', text: t('agentLinks.alert.failedRoom', { room: room(id) }), roomId: id })
   more('failed', 'issue', Math.min(CARD_ROOMS, alerts.failed_rooms.length), alerts.failed_rooms.length)
-  for (const item of alerts.waiting) lines.push({ key: `wait:${item.id}`, kind: 'waiting', text: t('agentLinks.alert.waitingItem', { title: item.title }), roomId: item.room_id, href: item.href })
+  for (const item of alerts.waiting) lines.push({ key: `wait:${item.id}`, kind: 'waiting', text: t('agentLinks.alert.waitingItem', { title: item.action ? workspaceActionTitle(t, item.action, item.title) : item.title }), roomId: item.room_id, href: item.href })
   more('wait', 'waiting', alerts.waiting.length, alerts.waiting_count)
   for (const id of alerts.unread_rooms.slice(0, CARD_ROOMS)) lines.push({ key: `unread:${id}`, kind: 'unread', text: t('agentLinks.alert.unreadRoom', { room: room(id) }), roomId: id })
   more('unread', 'unread', Math.min(CARD_ROOMS, alerts.unread_rooms.length), alerts.unread_rooms.length)

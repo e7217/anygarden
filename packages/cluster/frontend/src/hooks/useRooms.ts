@@ -94,7 +94,8 @@ interface RoomsContextValue {
   status: RoomsStatus;
   fetchProjects: () => Promise<void>;
   fetchRooms: (projectId: string) => Promise<void>;
-  fetchAgentDMs: () => Promise<void>;
+  /** Resolves to the fresh list, or null when it could not be read. */
+  fetchAgentDMs: () => Promise<Room[] | null>;
   /** Run ``fetchProjects`` and then ``fetchRooms`` for every
    *  project in the fresh response. Use this when a dialog opens
    *  that needs the freshest view of the tree (e.g. the Create
@@ -225,11 +226,16 @@ export function RoomsProvider({ children }: { children: ReactNode }) {
   const fetchAgentDMs = useCallback(async () => {
     try {
       const resp = await apiFetch('/api/v1/rooms?is_dm=true');
-      if (resp.ok) setAgentDMs(await resp.json());
-      else if (resp.status === 403 || resp.status === 401) setAgentDMs([]);
+      if (resp.ok) {
+        const fresh = (await resp.json()) as Room[];
+        setAgentDMs(fresh);
+        return fresh;
+      }
+      if (resp.status === 403 || resp.status === 401) setAgentDMs([]);
     } catch (e) {
       console.warn('RoomsProvider.fetchAgentDMs failed (silent)', e);
     }
+    return null;
   }, []);
 
   const refreshSidebarRooms = useCallback(() => {

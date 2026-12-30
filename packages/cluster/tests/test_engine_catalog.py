@@ -57,8 +57,11 @@ class TestCatalog:
         assert is_valid_model("unknown-engine", "gpt-6-sol") is False
 
     def test_rejected_codex_models_are_not_offered(self) -> None:
-        """#692 — the backend refuses these for ChatGPT-account logins."""
+        """#692, #1101 — the backend refuses these for ChatGPT-account logins."""
         for model in (
+            "gpt-5.6-sol",
+            "gpt-5.6-terra",
+            "gpt-5.5",
             "gpt-5.4",
             "gpt-5.4-mini",
             "gpt-5.3-codex",
@@ -76,12 +79,8 @@ class TestCatalog:
 
     def test_is_valid_reasoning_effort_model_level(self) -> None:
         """Per-model reasoning_levels narrow the engine-level list."""
-        # gpt-5.5 stops at xhigh; GPT-5.6 tiers add ``max``, sol/terra ``ultra``.
-        assert is_valid_reasoning_effort("codex-cli", "xhigh", model="gpt-5.5") is True
-        assert is_valid_reasoning_effort("codex-cli", "max", model="gpt-5.5") is False
-        assert is_valid_reasoning_effort("codex-cli", "max", model="gpt-5.6-sol") is True
-        assert is_valid_reasoning_effort("codex-cli", "ultra", model="gpt-5.6-sol") is True
-        assert is_valid_reasoning_effort("codex-cli", "ultra", model="gpt-5.6-terra") is True
+        # GPT-5.6 luna stops at ``max``.
+        assert is_valid_reasoning_effort("codex-cli", "max", model="gpt-5.6-luna") is True
         assert is_valid_reasoning_effort("codex-cli", "ultra", model="gpt-5.6-luna") is False
         # #692 — GPT-6 astra/sol add ``ultra``; luna stops at ``max``.
         assert is_valid_reasoning_effort("codex-cli", "ultra", model="gpt-6-astra") is True
@@ -110,10 +109,7 @@ class TestCatalog:
             "gpt-6.1-terra",
             "gpt-6-sol",
             "gpt-6-luna",
-            "gpt-5.6-sol",
-            "gpt-5.6-terra",
             "gpt-5.6-luna",
-            "gpt-5.5",
         ):
             assert (
                 is_valid_reasoning_effort("codex-cli", "minimal", model=model)
@@ -226,7 +222,7 @@ class TestEngineModelsEndpoint:
         assert data["engine"] == "codex-cli"
         assert data["default_model"] == "gpt-6.2-sol"
         model_ids = [m["id"] for m in data["models"]]
-        assert model_ids[:8] == [
+        assert model_ids == [
             "gpt-6.3-astra",
             "gpt-6.2-sol",
             "gpt-6.2-astra",
@@ -235,12 +231,8 @@ class TestEngineModelsEndpoint:
             "gpt-6-astra",
             "gpt-6-sol",
             "gpt-6-luna",
+            "gpt-5.6-luna",
         ]
-        assert "gpt-5.6-sol" in model_ids
-        assert "gpt-5.6-terra" in model_ids
-        assert "gpt-5.6-luna" in model_ids
-        assert "gpt-5.5" in model_ids
-        assert "gpt-5.4" not in model_ids
         # #506 — codex-cli is the recommended (non-deprecated) engine.
         assert data["deprecated"] is False
         assert data["deprecation_note"] is None
@@ -253,7 +245,7 @@ class TestEngineModelsEndpoint:
             headers={"Authorization": f"Bearer {catalog_env['token']}"},
         )
         assert resp.status_code == 200
-        assert resp.json()["supported_versions"] == ["0.85.1"]
+        assert resp.json()["supported_versions"] == ["1.12.0"]
 
     @pytest.mark.asyncio
     async def test_get_unknown_engine_returns_404(self, catalog_env) -> None:
@@ -287,9 +279,8 @@ class TestEngineModelsEndpoint:
         )
         data = resp.json()
         by_id = {m["id"]: m["reasoning_levels"] for m in data["models"]}
-        assert "xhigh" in by_id["gpt-5.5"]
-        assert "max" not in by_id["gpt-5.5"]
-        assert "max" in by_id["gpt-5.6-sol"]
+        assert "max" in by_id["gpt-5.6-luna"]
+        assert "ultra" not in by_id["gpt-5.6-luna"]
         assert "ultra" in by_id["gpt-6-sol"]
         assert "ultra" in by_id["gpt-6.3-astra"]
         assert "minimal" not in by_id["gpt-6.3-astra"]

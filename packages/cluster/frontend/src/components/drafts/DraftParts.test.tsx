@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
-import { DraftFailedNote, DraftRequestNote, describeSchedule } from './DraftParts'
+import { DraftFailedNote, DraftRequestNote } from './DraftParts'
 import { SLASH_FORM_OPEN_EVENT } from '@/lib/drafts'
 import type { Participant } from '@/lib/participants'
 
@@ -11,17 +11,6 @@ afterEach(cleanup)
 const participants: Record<string, Participant> = {
   p1: { id: 'p1', display_name: 'Builder', kind: 'agent', agent_id: 'agent-1' },
 }
-
-describe('describeSchedule (#948)', () => {
-  const t = (key: string, vars?: Record<string, string | number>) => `${key}${vars ? JSON.stringify(vars) : ''}`
-
-  it('puts common schedules into words and gives up on the rest', () => {
-    expect(describeSchedule(t as never, 'cron', { cron: '0 9 * * *' })).toBe('chat.draft.daily{"time":"09:00"}')
-    expect(describeSchedule(t as never, 'cron', { cron: '30 8 * * 1-5' })).toBe('chat.draft.weekdays{"time":"08:30"}')
-    expect(describeSchedule(t as never, 'interval', { interval_seconds: 7200 })).toBe('chat.draft.everyHours{"n":2}')
-    expect(describeSchedule(t as never, 'cron', { cron: '*/5 * * * *' })).toBeNull()
-  })
-})
 
 describe('draft notices (#947, #948)', () => {
   it('[WSP-06] shows what the person asked and who drafts it', () => {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollArea, scrollToEnd } from '@/components/ui/scroll-area'
 import MessageBubble from '@/components/MessageBubble'
+import ConversationStarter from '@/components/ConversationStarter'
 import RoomQueryBanner from '@/components/RoomQueryBanner'
 import BrailleSpinner from '@/components/BrailleSpinner'
 import TurnCancelControl from '@/components/TurnCancelControl'
@@ -29,6 +30,9 @@ interface ChatAreaProps {
   /** The room's history is still being fetched. With no messages yet,
    *  this shows a loading placeholder instead of the empty-room prompt. */
   loading?: boolean
+  /** An empty 1:1 conversation: the agent's name, for the examples to start with. */
+  starterName?: string
+  onPickStarter?: (text: string) => void
   focusedMessageId?: string | null
   participants: Record<string, Participant>
   myParticipantId: string | null
@@ -86,6 +90,8 @@ function announcementExcerpt(content: string, nameOf: (pid: string) => string): 
 export default function ChatArea({
   messages,
   loading = false,
+  starterName,
+  onPickStarter,
   focusedMessageId,
   participants,
   myParticipantId,
@@ -347,6 +353,10 @@ export default function ChatArea({
 
   if (messages.length === 0 && loading) {
     return <ChatHistorySkeleton label={t('chat.loadingMessages')} />
+  }
+
+  if (messages.length === 0 && starterName && onPickStarter) {
+    return <ConversationStarter name={starterName} onPick={onPickStarter} />
   }
 
   if (messages.length === 0) {

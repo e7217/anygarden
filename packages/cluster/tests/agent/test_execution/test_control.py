@@ -292,7 +292,7 @@ async def test_selected_launch_credentials_in_isolated_strict_runtime(
 import json, os, sys
 from pathlib import Path
 if sys.argv[1:] == ["--version"]:
-    print("pi 0.85.1"); sys.exit(0)
+    print("pi 1.12.0"); sys.exit(0)
 if sys.argv[1] == "auth":
     data=json.loads((Path(os.environ["PI_CODING_AGENT_DIR"])/"auth.json").read_text())
     assert data["selected"]["key"] == "SELECTED-PRIVATE"

@@ -177,7 +177,7 @@ class TestEngineRescanHandler:
         det = DetectionResult(
             engines=[
                 EngineInfo(engine="codex-cli", version="codex 0.1.0", path="/x", auth="none"),
-                EngineInfo(engine="pi-cli", version="0.85.1", path="/y"),
+                EngineInfo(engine="pi-cli", version="1.12.0", path="/y"),
             ]
         )
 
@@ -200,7 +200,7 @@ class TestEngineRescanHandler:
                 "type": "engines_report",
                 "capabilities": [
                     {"engine": "codex-cli", "version": "codex 0.1.0", "path": "/x", "auth": "none"},
-                    {"engine": "pi-cli", "version": "0.85.1", "path": "/y"},
+                    {"engine": "pi-cli", "version": "1.12.0", "path": "/y"},
                 ],
             }
         ]

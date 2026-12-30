@@ -67,6 +67,22 @@
 
 ### Changed
 
+- Pi agents run Pi 1.12.0 (was 0.85.1) (#1102). A fresh 0.85.1 install had 10
+  packages with known vulnerabilities; 1.12.0 has none. A machine that already
+  runs Pi installs the new version next to the old one when its daemon starts.
+  - Each room starts a new Pi session after the update.
+  - The Azure provider is now `azure` (was `azure-openai-responses`), and Pi no
+    longer lists some older models, such as `glm-5.2` and `glm-4.7` for zai.
+    Change these in the agent settings.
+  - Pi's own MCP support stays off, so servers in an agent's
+    `.pi/agent/mcp.json` are not started.
+
+- The codex-cli engine no longer offers `gpt-5.6-sol`, `gpt-5.6-terra` and
+  `gpt-5.5` (#1101). The backend now answers them with "not supported when
+  using Codex with a ChatGPT account". Agents pinned to one of them fail every
+  turn until another model is chosen; the remaining models were checked with
+  live `codex exec` calls on codex 0.180.0.
+
 - Agents opens a radial relationship map and a searchable member directory.
   Chat keeps delegation details in the existing thread. Each agent has a
   settings page with one workspace tree for instructions, skills and work
@@ -92,6 +108,10 @@
   previous behaviour until updated.
 
 ### Fixed
+
+- A Pi turn that times out while the model is still thinking or writing text is
+  retried like other temporary failures (#1102). It was treated as if a tool
+  had already run.
 
 - An agent that edited its instructions twice within one sync tick could
   lose the newer edit: the machine sent a second update on the same base,

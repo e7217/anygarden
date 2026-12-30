@@ -49,6 +49,36 @@ describe('WorkspaceActionCard (#938)', () => {
     expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull()
   })
 
+  it('[WSP-08] lets a person reject what they may not approve', async () => {
+    api.getWorkspaceAction.mockResolvedValue(request({ action: 'create_goal', params: { spec: { title: 'Faster search' } }, can_decide: false, can_reject: true }))
+    render(<WorkspaceActionCard meta={{ ...meta, action: 'create_goal' }} fallbackText="Approval needed" />)
+
+    expect(await screen.findByRole('button', { name: 'Reject' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Create' })).toBeNull()
+    expect(screen.getByText(/You can reject it/)).toBeInTheDocument()
+  })
+
+  it('[INB-09] says what a request does instead of printing its ids', async () => {
+    api.getWorkspaceAction.mockResolvedValue(request({
+      action: 'remove_room_member', params: { room_id: 'room-1', agent_id: 'agent-9' },
+      summary: 'Remove an agent {"agent_id": "agent-9"}', subject: 'Scout · #ops',
+    }))
+    render(<WorkspaceActionCard meta={{ ...meta, action: 'remove_room_member' }} fallbackText="Approval needed" />)
+    expect(await screen.findByText('Remove from room: Scout · #ops')).toBeInTheDocument()
+    expect(screen.getByTestId('workspace-action-params').closest('details')).not.toHaveAttribute('open')
+  })
+
+  it('[INB-10] refreshes the waiting count when someone else already decided', async () => {
+    api.getWorkspaceAction.mockResolvedValueOnce(request()).mockResolvedValue(request({ status: 'executed', can_decide: false }))
+    api.decideWorkspaceAction.mockRejectedValue(new Error('already decided'))
+    const changed = vi.fn()
+    window.addEventListener('anygarden:inbox:changed', changed)
+    render(<WorkspaceActionCard meta={meta} fallbackText="Approval needed" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(changed).toHaveBeenCalledTimes(1))
+    window.removeEventListener('anygarden:inbox:changed', changed)
+  })
+
   it('refreshes when the outcome note for the same request appears', async () => {
     api.getWorkspaceAction.mockResolvedValueOnce(request()).mockResolvedValueOnce(request({ status: 'rejected', can_decide: false }))
     render(<WorkspaceActionCard meta={meta} fallbackText="Approval needed" />)

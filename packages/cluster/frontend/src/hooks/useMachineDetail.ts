@@ -17,6 +17,7 @@ export interface MachineEngineInfo {
   update_available?: boolean
   update_status?: string | null
   latest_checked_at?: string | null
+  auth_status?: string | null
 }
 
 interface MachineDetail {

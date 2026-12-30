@@ -5,7 +5,7 @@ import '@testing-library/jest-dom/vitest'
 import { MemoryRouter } from 'react-router-dom'
 
 const mocks = vi.hoisted(() => ({
-  createAgent: vi.fn().mockResolvedValue({}),
+  createAgent: vi.fn().mockResolvedValue({ id: 'new' }),
   fetchAgentDMs: vi.fn(),
   fetchEngineCatalog: vi.fn().mockResolvedValue({
     engine: 'pi-cli', default_model: '', reasoning_levels: [],
@@ -31,9 +31,8 @@ vi.mock('@/components/EntityAvatar', () => ({ EntityAvatar: () => null }))
 import AdminMachines from './AdminMachines'
 afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.piVersion = '0.85.1' })
 
-const clickNext = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }))
-
 async function selectPiEngine() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Change' }))
   await waitFor(() => expect(document.querySelector('option[value="pi-cli"]')).not.toBeNull())
   fireEvent.change(screen.getByLabelText('Engine'), { target: { value: 'pi-cli' } })
 }
@@ -47,9 +46,8 @@ it('requires an explicit provider and submits custom provider/model from Pi crea
   const provider = await screen.findByLabelText('Provider ID')
   expect(screen.getByText(/save a Pi provider API key before starting/)).toBeInTheDocument()
   fireEvent.change(screen.getByPlaceholderText('Agent name'), { target: { value: 'Local worker' } })
-  clickNext()
-  // The model step cannot be left until the provider and model are valid.
-  const submit = screen.getByRole('button', { name: 'Next' })
+  // Nothing is created until the provider and model are valid.
+  const submit = screen.getByRole('button', { name: 'Create and chat' })
   expect(provider).toHaveValue('')
   expect(submit).toBeDisabled()
   fireEvent.change(provider, { target: { value: '--help' } })
@@ -58,7 +56,6 @@ it('requires an explicit provider and submits custom provider/model from Pi crea
   fireEvent.change(screen.getByLabelText('Model (required)'), { target: { value: 'local-model-v2' } })
   expect(submit).toBeEnabled()
   fireEvent.click(submit)
-  fireEvent.click(screen.getByRole('button', { name: 'Create Agent' }))
   await waitFor(() => expect(mocks.createAgent).toHaveBeenCalledWith({
     name: 'Local worker', engine: 'pi-cli', machine_id: 'm1', request_id: expect.any(String), provider: 'my-local', model: 'local-model-v2', rooms: [],
   }))

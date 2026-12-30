@@ -6,6 +6,7 @@ import GoalForm, {
   type GoalFormAgentOption,
 } from '@/components/goal-form/GoalForm'
 import { routineAgentOptions, type Goal } from '@/lib/goals'
+import { cronText } from '@/lib/schedule'
 import type { Participant } from '@/pages/ChatPage'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { useFeedback } from '@/components/feedback/FeedbackProvider'
@@ -178,9 +179,9 @@ export default function GoalsSection({
                 {agentNameById[g.assignee_agent_id] ??
                   `${t('goals.agent')} ${g.assignee_agent_id.slice(0, 6)}`}
               </p>
-              <p className="truncate text-badge text-[var(--color-foreground-subtle)]">
+              <p className="break-words text-badge text-[var(--color-foreground-subtle)]">
                 {statusLabel(g.status)} ·{' '}
-                {t(g.trigger_type === 'cron' ? 'goals.cron' : g.trigger_type === 'interval' ? 'goals.interval' : 'goals.manual')}
+                {g.trigger_type === 'cron' ? cronText(t, g.trigger_config) : t(g.trigger_type === 'interval' ? 'goals.interval' : 'goals.manual')}
                 {g.trigger_type !== 'manual' && (
                   <> · {t('goals.next', { time: formatNextRun(g.next_run_at) })}</>
                 )}

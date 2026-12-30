@@ -135,6 +135,9 @@ vi.mock('@/hooks/useActiveTurns', async (importOriginal) => ({
   useActiveTurns: () => activeTurnsMockState,
 }))
 
+const inboxCountMockState = vi.hoisted(() => ({ count: 0 }))
+vi.mock('@/hooks/useInboxCount', () => ({ useInboxCount: () => inboxCountMockState.count }))
+
 // #115 — Sidebar now reads collapse state from useSidebarLayout.
 // Mock the module the same way useRooms/useAuth are mocked; each
 // test controls the returned collapsed/toggleCollapsed via the
@@ -227,6 +230,21 @@ function renderSidebar(path = '/', onClose?: () => void) {
     </ThemeProvider>,
   )
 }
+
+describe('Sidebar — inbox count', () => {
+  afterEach(() => { inboxCountMockState.count = 0 })
+
+  it.each(['/', '/inbox', '/admin/machines'])('[INB-10] shows the same number at %s', path => {
+    inboxCountMockState.count = 3
+    renderSidebar(path)
+    expect(screen.getByTestId('sidebar-inbox')).toHaveTextContent('3')
+  })
+
+  it('shows no number when nothing waits', () => {
+    renderSidebar()
+    expect(screen.getByTestId('sidebar-inbox')).toHaveTextContent(/^Inbox$/)
+  })
+})
 
 describe('Sidebar — footer admin menu (#699)', () => {
   it('hides admin navigation from non-admins', () => {
@@ -432,7 +450,30 @@ describe('Sidebar — agent actions requested from chat', () => {
     expect(roomsMockState.createAgentDM).not.toHaveBeenCalled()
   })
 
+  it('looks again before creating: the list may not have loaded yet [AGT-15]', async () => {
+    const loaded = roomsMockState.agentDMs
+    roomsMockState.agentDMs = []
+    roomsMockState.fetchAgentDMs.mockResolvedValueOnce(loaded)
+    renderSidebar()
+    act(() => { requestAgentAction('a1', 'direct-message'); requestAgentAction('a1', 'direct-message') })
+    await waitFor(() => expect(screen.getByTestId('current-path')).toHaveTextContent('/rooms/dm1'))
+    expect(roomsMockState.fetchAgentDMs).toHaveBeenCalledOnce()
+    expect(roomsMockState.createAgentDM).not.toHaveBeenCalled()
+  })
+
+  it('does not create a second conversation when the list cannot be read [AGT-15]', async () => {
+    roomsMockState.agentDMs = []
+    roomsMockState.fetchAgentDMs.mockResolvedValueOnce(null)
+    const alert = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    renderSidebar()
+    act(() => requestAgentAction('a1', 'direct-message'))
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Conversations could not be loaded. Try again.'))
+    alert.mockRestore()
+    expect(roomsMockState.createAgentDM).not.toHaveBeenCalled()
+  })
+
   it('creates a DM when the agent has none', async () => {
+    roomsMockState.fetchAgentDMs.mockResolvedValueOnce(roomsMockState.agentDMs)
     roomsMockState.createAgentDM.mockResolvedValueOnce({ id: 'dm-new' })
     renderSidebar()
     act(() => requestAgentAction('a2', 'direct-message'))

@@ -24,6 +24,7 @@ from anygarden.db.models import (
     User,
 )
 from anygarden.dependencies import get_current_identity, get_db
+from anygarden.messages.mentions import render_titles
 from anygarden.messages.service import (
     fanout_task_event,
     inject_task_assignment_message,
@@ -213,10 +214,17 @@ async def _to_out(
     )
 
     operation = await execution_operation_projection(db, execution) if execution else {}
+    title, parent_title, objective, *blocker_titles = await render_titles(
+        db,
+        [task.title, parent_title, execution.objective if execution else None, *(b["title"] for b in blocked_by)],
+        visible_room_ids={task.room_id},
+    )
+    for blocker, blocker_title in zip(blocked_by, blocker_titles, strict=True):
+        blocker["title"] = blocker_title
     return TaskOut(
         id=task.id,
         room_id=task.room_id,
-        title=task.title,
+        title=title,
         status=task.status,
         assignee_participant_id=task.assignee_participant_id,
         created_by=task.created_by,
@@ -246,7 +254,7 @@ async def _to_out(
         assignee_display_name=await _participant_display_name(db, assignee),
         execution_operating_room_id=execution.operating_room_id if execution else None,
         execution_source_message_id=execution.source_message_id if execution else None,
-        execution_objective=execution.objective if execution else None,
+        execution_objective=objective,
         execution_status=execution.status if execution else None,
         execution_input_revision=execution.input_revision if execution else None,
         is_current=is_current,

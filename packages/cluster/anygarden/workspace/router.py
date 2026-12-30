@@ -13,6 +13,7 @@ from anygarden.db.workspace_action_models import WorkspaceActionRequest
 from anygarden.dependencies import forbid_guest, get_db
 from anygarden.workspace import approvals
 from anygarden.workspace.actions import ActionFailed, require_visible_room
+from anygarden.workspace.subjects import param_names, request_subjects
 
 router = APIRouter(prefix="/api/v1/workspace-actions", tags=["workspace-actions"])
 
@@ -36,7 +37,25 @@ async def get_workspace_action(
     except ActionFailed:
         raise HTTPException(status_code=404, detail="Request not found") from None
     await approvals.expire_if_due(db, row)
-    return {**approvals.view(row), "can_decide": row.status == "pending" and await approvals.may_approve(db, row, identity)}
+    pending = row.status == "pending"
+    visible = {row.room_id}
+    for key in ("room_id", "report_room_id"):
+        room_id = row.params.get(key)
+        if isinstance(room_id, str) and room_id not in visible:
+            try:
+                await require_visible_room(db, request, identity, room_id)
+            except ActionFailed:
+                continue
+            visible.add(room_id)
+    return {
+        **approvals.view(row),
+        # Starting a goal needs more than refusing one, so a person can be
+        # able to reject what they cannot approve.
+        "can_decide": pending and await approvals.may_approve(db, row, identity),
+        "can_reject": pending and approvals.may_decide(row, identity),
+        "subject": (await request_subjects(db, [row], visible_room_ids=visible, viewer_id=identity.id))[row.id],
+        "names": await param_names(db, row.params, visible_room_ids=visible),
+    }
 
 
 class ApproveIn(BaseModel):
@@ -56,7 +75,7 @@ async def approve_workspace_action(
                                       params=body.params if body else None)
     except approvals.DecisionRefused as exc:
         raise _refused(exc) from None
-    return {**approvals.view(row), "can_decide": False}
+    return {**approvals.view(row), "can_decide": False, "can_reject": False}
 
 
 @router.post("/{request_id}/reject")
@@ -68,7 +87,7 @@ async def reject_workspace_action(
                                      request_id=request_id, identity=identity)
     except approvals.DecisionRefused as exc:
         raise _refused(exc) from None
-    return {**approvals.view(row), "can_decide": False}
+    return {**approvals.view(row), "can_decide": False, "can_reject": False}
 
 
 drafts_router = APIRouter(prefix="/api/v1/rooms", tags=["workspace-actions"])

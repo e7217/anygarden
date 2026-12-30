@@ -237,7 +237,7 @@ async def test_both_sides_register_ask_peer_and_drop_unlisted_names(tmp_path):
 @pytest.mark.parametrize("tier", ["standard", "trusted", "restricted"])
 def test_local_tool_loading_and_restricted_remote_boundaries(tmp_path, tier):
     scope = SessionScope(
-        "n", "a", "n", "r", None, "w", 0, 0, engine="pi-cli", engine_version="0.85.1"
+        "n", "a", "n", "r", None, "w", 0, 0, engine="pi-cli", engine_version="1.12.0"
     )
     invocation = RoomInvocation(
         "one",

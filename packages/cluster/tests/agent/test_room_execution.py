@@ -56,7 +56,7 @@ import sys,os,json,time,tomllib,urllib.request
 from pathlib import Path
 args=sys.argv[1:]; pi=os.environ['TEST_ENGINE']=='pi-cli'
 if args==['--version']:
-    print(os.environ.get('TEST_VERSION') or ('0.85.1' if pi else 'codex-cli 0.155.1'));sys.exit(0)
+    print(os.environ.get('TEST_VERSION') or ('1.12.0' if pi else 'codex-cli 0.155.1'));sys.exit(0)
 assert 'ANYGARDEN_TOKEN' not in os.environ
 assert 'AG_ENGINE_ENDPOINT_KEY' not in os.environ
 assert 'AG_ENGINE_ENDPOINT_CONFIG' not in os.environ
@@ -593,7 +593,7 @@ async def test_manager_cancel_finishes_turn_without_cancelling_room_handler(
         (
             "pi-cli",
             "0.87.1",
-            "UNSUPPORTED_RUNTIME: pi-cli 0.87.1 is not supported; this build requires 0.85.1",
+            "UNSUPPORTED_RUNTIME: pi-cli 0.87.1 is not supported; this build requires 1.12.0",
         ),
     ],
 )
