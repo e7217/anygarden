@@ -495,6 +495,24 @@ test.describe('agent links', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   })
 
+  test('[COL-19] on a phone the empty-map hint stays clear of the tools and the agents', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await stubApi(page, [])
+    await stubWebSocket(page)
+    await page.route('**/api/v1/agent-links', route => fulfillJson(route, 200, { agents, links: [] }))
+    await signIn(page)
+    await page.goto('/agents/links')
+    const hint = page.getByTestId('agent-links-empty')
+    await expect(hint).toBeVisible()
+    await expect(page.locator('.react-flow__node').first()).toBeVisible()
+    const box = (await hint.boundingBox())!
+    const tools = (await page.locator('.agent-map-tools').boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(tools.y + tools.height)
+    for (const node of await page.locator('.react-flow__node').all()) {
+      expect((await node.boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height)
+    }
+  })
+
   test('[COL-22] dragging the box moves its agents together and keeps the map still', async ({ page }) => {
     await stubWebSocket(page)
     await stubApi(page, [])

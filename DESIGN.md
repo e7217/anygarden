@@ -135,6 +135,15 @@ Text contrast targets WCAG AA (4.5:1 for normal text); focus indicators remain v
 
 Fixed interface copy lives in `src/i18n/catalogs/`. The locale provider persists `anygarden_locale`, defaults to Korean for Korean browsers and English otherwise, and changes visible copy without a reload. Use locale aware formatting for dates and numbers. Project names, user messages, agent output and arbitrary server details remain as supplied.
 
+### Keep text to a minimum
+
+Much text makes a screen look complicated and harder to use. Use text only when nothing else can do the job.
+
+- Before adding copy, check whether an icon, a status mark, a count, the layout or a better default can say it.
+- Do not explain a default that works. Explain only when people have to act, or when something is risky or cannot be undone, and do it at that moment, such as in the confirmation.
+- Keep what remains short. Buttons and menu items take one to three words, longer only when a decision needs its consequence in the label. Do not repeat a meaning across title, description and button. Moving a long explanation into a tooltip does not count as removing it.
+- Use an icon alone only for familiar actions such as search, close and add, with an accessible name and a tooltip. Pair the icon with a short name when its meaning is not obvious, when the action costs money, or when it starts agent work.
+
 ## 8. Verification
 
 After a UI change, run the frontend build and relevant component and browser tests. Inspect the affected route at the five reference widths in both themes and languages. Check the actual pointer target on crowded headers and menus, keyboard focus order, dialog scrolling, empty states and the full login to room flow.
@@ -166,7 +175,7 @@ Use the admin-only `/agents/:agentId/settings` route for all settings entry poin
 
 Preserve pending instruction and file edits by agent for the current signed-in administrator in memory. Warn before unloading with unsaved edits. Clear drafts when saved, discarded, deleted, signed out or after a change of access. Compare edits with the server copy before saving. Explain conflicts separately from offline machines.
 
-Use seven destinations in this order. General owns identity and links to the selected agent on the map. Runtime groups health, machine, model connection and limits. Permissions groups access, context sharing and master designation. Indicate any lasting permission changes before designation and partial success if assignment fails. Workspace keeps instructions, skills and files in one tree with explicit saves. Memory and Routines have their own views. Keep sensitive management actions in Advanced.
+Use seven destinations in this order. General owns identity and links to the selected agent on the map. Runtime groups health, machine, model connection and limits. Permissions groups access, context sharing and master designation. Making an agent the master always asks first: the dialog says who can talk to it and what it can reach, offers to raise permissions or keep the current ones, and starts on Cancel. Indicate partial success if assignment fails. Workspace keeps instructions, skills and files in one tree with explicit saves. Memory and Routines have their own views. Keep sensitive management actions in Advanced.
 
 Offer assigned tasks and activity as administrator dialogs from the shared detail panel. Link the failed response to its activity record. Manage relationships from Map and Members. Keep entry points tied to the selected agent and restore the originating selection, filters and focus on return. After creation, edit membership in the room. Agent-side room links open accessible rooms. Workspace access follows the existing room/global/local approval model and references registered workspace IDs rather than host paths. Empty states, failure states and retries must remain explicit.
 

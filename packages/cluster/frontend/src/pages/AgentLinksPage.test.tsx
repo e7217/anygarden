@@ -25,11 +25,12 @@ vi.mock('@/components/PageShell', () => ({
   default: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }))
 vi.mock('@/components/agent-links/AgentLinksCanvas', () => ({
-  default: ({ agents, onSelect, onConnect, onOpenSettings, activity, activeEdges, alerts, focusAgent, leadingActions, summary }: {
+  default: ({ agents, onSelect, onConnect, onOpenSettings, activity, activeEdges, alerts, focusAgent, leadingActions, summary, notices }: {
     agents: { id: string; name: string }[]
     onOpenSettings?: (agentId: string) => void
     leadingActions?: ReactNode
     summary?: ReactNode
+    notices?: ReactNode
     onSelect: (selection: { kind: 'agent'; id: string } | null) => void
     onConnect: (from: string, to: string) => void
     activity?: Map<string, { state: string; roomIds: string[] }>
@@ -40,6 +41,7 @@ vi.mock('@/components/agent-links/AgentLinksCanvas', () => ({
     <div data-testid="canvas">
       {summary}
       {leadingActions}
+      {notices}
       {agents.map(agent => (
         <button key={agent.id} type="button" onClick={() => onSelect({ kind: 'agent', id: agent.id })}>
           select {agent.name}
@@ -122,7 +124,7 @@ describe('AgentLinksPage', () => {
   it('explains links when there are none', async () => {
     fetchMock.mockResolvedValue(json({ agents, links: [] }))
     renderPage()
-    expect(await screen.findByTestId('agent-links-empty')).toHaveTextContent('A link lets one agent ask another')
+    expect(await screen.findByTestId('agent-links-empty')).toHaveTextContent('Drag from one agent to another')
     expect(screen.queryByTestId('agent-links-cycles')).not.toBeInTheDocument()
   })
 

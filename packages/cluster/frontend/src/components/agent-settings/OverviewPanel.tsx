@@ -303,7 +303,7 @@ export default function OverviewPanel({
   const handleTurnTimeoutCommit = async () => {
     const trimmed = turnTimeoutDraft.trim()
     const nextVal = trimmed === '' ? null : Number(trimmed)
-    if (nextVal !== null && (!Number.isInteger(nextVal) || nextVal <= 0)) {
+    if (nextVal !== null && (!Number.isInteger(nextVal) || nextVal < 30 || nextVal > 86400)) {
       setTurnTimeoutError(t('admin.overview.timeoutInvalid'))
       return
     }
@@ -471,21 +471,20 @@ export default function OverviewPanel({
               data-testid="overview-description-input"
               className="min-h-14 leading-5"
             />
-            <div className="flex items-start justify-between gap-3 text-badge text-[var(--color-foreground-subtle)]">
-              <span>{t('admin.overview.descriptionVisibility')}</span>
-              <span className="shrink-0" data-testid="overview-description-counter">
+            {descriptionDraft !== '' && (
+              <span className="justify-self-end text-badge text-[var(--color-foreground-subtle)]" data-testid="overview-description-counter">
                 {descriptionDraft.length}/200
               </span>
-            </div>
+            )}
             {/* #644 — every agent now receives the room roster, so this
               line is what teammates' models read when deciding whom to
               ask. An empty one leaves them a bare name to guess from,
               which is a misrouting risk rather than an error — hence
               caution orange (DESIGN.md §2: warning is heads-up, danger
-              is destructive) and no icon, keeping it quieter than the
-              error row below. */}
+              is destructive). */}
             {descriptionDraft.trim() === '' ? (
-              <div className="text-caption text-[var(--color-warning)]" data-testid="overview-description-empty-hint">
+              <div className="flex items-center gap-1.5 text-caption text-[var(--color-warning)]" data-testid="overview-description-empty-hint">
+                <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
                 {t('admin.overview.descriptionEmpty')}
               </div>
             ) : null}
@@ -519,10 +518,11 @@ export default function OverviewPanel({
 
         <dl className="settings-properties mt-3">
           <dt>ID</dt>
-          <dd className="flex items-center gap-2 min-w-0">
+          {/* One line at every width: the ID gives way, the button stays beside it. */}
+          <dd className="flex flex-nowrap items-center gap-2">
             <span
               ref={idRef}
-              className="font-mono text-badge text-[var(--color-foreground)] bg-[var(--color-surface-alt)] rounded-[var(--radius-xs)] border border-[var(--color-border)] px-2 py-1 truncate"
+              className="font-mono text-badge text-[var(--color-foreground)] bg-[var(--color-surface-alt)] rounded-[var(--radius-xs)] border border-[var(--color-border)] px-2 py-1 min-w-0 truncate"
               data-testid="overview-id-text"
             >
               {agent.id}
@@ -542,7 +542,7 @@ export default function OverviewPanel({
               )}
             </Button>
             {copyState === 'ok' ? (
-              <span className="text-badge text-[var(--color-success)]" data-testid="overview-copy-feedback">
+              <span role="status" className="sr-only" data-testid="overview-copy-feedback">
                 {t('admin.overview.copied')}
               </span>
             ) : copyState === 'fallback' ? (
@@ -723,9 +723,7 @@ export default function OverviewPanel({
                   </Button>
                 )}
               </div>
-            ) : (
-              <p className="mt-1 text-badge text-[var(--color-foreground-muted)]">{t('admin.overview.timeoutHelp')}</p>
-            )}
+            ) : null}
           </dd>
         </dl>
       </div>

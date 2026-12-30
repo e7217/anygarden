@@ -9,13 +9,14 @@ export type CodexAuthStatus = 'chatgpt' | 'api_key' | 'other' | 'none' | 'unknow
 
 interface EngineRow { engine: string; auth_status?: string | null; auth_checked_at?: string | null }
 
+// A sign-in that works needs no explanation; billing and to-dos do.
 const COPY = {
-  chatgpt: { title: 'agentSetup.codexLogin.chatgptTitle', body: 'agentSetup.codexLogin.chatgptBody' },
+  chatgpt: { title: 'agentSetup.codexLogin.chatgptTitle' },
   api_key: { title: 'agentSetup.codexLogin.apiKeyTitle', body: 'agentSetup.codexLogin.apiKeyBody' },
-  other: { title: 'agentSetup.codexLogin.otherTitle', body: 'agentSetup.codexLogin.otherBody' },
+  other: { title: 'agentSetup.codexLogin.otherTitle' },
   none: { title: 'agentSetup.codexLogin.noneTitle', body: 'agentSetup.codexLogin.noneBody' },
   unknown: { title: 'agentSetup.codexLogin.unknownTitle', body: 'agentSetup.codexLogin.unknownBody' },
-} as const satisfies Record<CodexAuthStatus, { title: MessageKey; body: MessageKey }>
+} as const satisfies Record<CodexAuthStatus, { title: MessageKey; body?: MessageKey }>
 const KNOWN = Object.keys(COPY) as CodexAuthStatus[]
 const RECHECK_POLL_MS = 1500
 const RECHECK_ATTEMPTS = 8
@@ -78,6 +79,7 @@ export default function CodexLoginStatus({ machineId, machineName, todoOnly = fa
   const status = normalize(row.auth_status)
   const todo = status === 'none' ? 'agentSetup.codexLogin.noneTodo' : status === 'unknown' ? 'agentSetup.codexLogin.unknownTodo' : null
   if (todoOnly && !todo) return null
+  const copy: { title: MessageKey; body?: MessageKey } = COPY[status]
   const machine = machineName || t('agentSetup.codexLogin.thisMachine')
   const Icon = status === 'none' ? AlertTriangle : status === 'unknown' ? HelpCircle : CheckCircle2
   const tone = status === 'none'
@@ -87,13 +89,13 @@ export default function CodexLoginStatus({ machineId, machineName, todoOnly = fa
     <div data-testid="codex-login-status" data-status={status} className="space-y-1 rounded-[var(--radius-md)] bg-[var(--color-surface-alt)] p-3">
       <div className={`flex items-center gap-2 ${todoOnly ? 'flex-wrap justify-end' : ''}`}>
         <Icon className={`h-4 w-4 shrink-0 ${tone}`} aria-hidden="true" />
-        <span className={`flex-1 text-caption font-medium ${todoOnly ? 'min-w-[min(14rem,80%)]' : ''}`}>{todoOnly && todo ? t(todo, { machine }) : t(COPY[status].title)}</span>
+        <span className={`flex-1 text-caption font-medium ${todoOnly ? 'min-w-[min(14rem,80%)]' : ''}`}>{todoOnly && todo ? t(todo, { machine }) : t(copy.title)}</span>
         <Button variant="ghost" size="sm" disabled={checking} onClick={() => void recheck()}>
           <RefreshCw className={`h-3.5 w-3.5 ${checking ? 'motion-safe:animate-spin' : ''}`} aria-hidden="true" />
           {checking ? t('agentSetup.codexLogin.checking') : t('agentSetup.codexLogin.recheck')}
         </Button>
       </div>
-      {!todoOnly && <p className="text-caption text-[var(--color-foreground-muted)]">{t(COPY[status].body, { machine })}</p>}
+      {!todoOnly && copy.body && <p className="text-caption text-[var(--color-foreground-muted)]">{t(copy.body, { machine })}</p>}
       {error && <p role="status" className="text-caption text-[var(--color-foreground-muted)]">{error}</p>}
     </div>
   )
