@@ -77,6 +77,12 @@
   - Pi's own MCP support stays off, so servers in an agent's
     `.pi/agent/mcp.json` are not started.
 
+- The codex-cli engine no longer offers `gpt-5.6-sol`, `gpt-5.6-terra` and
+  `gpt-5.5` (#1101). The backend now answers them with "not supported when
+  using Codex with a ChatGPT account". Agents pinned to one of them fail every
+  turn until another model is chosen; the remaining models were checked with
+  live `codex exec` calls on codex 0.180.0.
+
 - Agents opens a radial relationship map and a searchable member directory.
   Chat keeps delegation details in the existing thread. Each agent has a
   settings page with one workspace tree for instructions, skills and work
