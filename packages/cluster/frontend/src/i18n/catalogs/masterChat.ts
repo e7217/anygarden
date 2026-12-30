@@ -24,6 +24,7 @@ export const masterChatEn = {
   'masterChat.designation.clear': 'Stop being master',
   'masterChat.designation.hint': 'Signed-in users can talk to the master from any page. It acts with the rights of the person writing to it.',
   'masterChat.designation.recommended': 'Also turn on workspace tools and set the permission tier to trusted',
+  'masterChat.designation.unavailable': 'Could not check the current master.',
   'masterChat.designation.failed': 'The master could not be changed.',
 } as const
 
@@ -53,5 +54,6 @@ export const masterChatKo: Record<keyof typeof masterChatEn, string> = {
   'masterChat.designation.clear': '마스터 해제',
   'masterChat.designation.hint': '로그인한 사용자는 어디서든 마스터와 대화할 수 있고, 마스터는 요청자의 권한으로 일합니다.',
   'masterChat.designation.recommended': '워크스페이스 도구 활성화 및 신뢰(trusted) 권한 부여',
+  'masterChat.designation.unavailable': '현재 마스터를 확인할 수 없습니다.',
   'masterChat.designation.failed': '마스터를 바꾸지 못했습니다.',
 }

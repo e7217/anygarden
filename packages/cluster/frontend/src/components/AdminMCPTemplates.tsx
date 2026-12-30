@@ -144,7 +144,7 @@ export default function AdminMCPTemplates() {
   }, [load, t, confirmAction])
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-5 sm:px-6 sm:py-6">
+    <div className="admin-page space-y-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <h1 className="text-heading text-[var(--color-foreground)]">{t('admin.mcp.title')}</h1>
@@ -202,7 +202,7 @@ export default function AdminMCPTemplates() {
       </div>
 
       {visibleTemplates.length === 0 && !loading ? (
-        <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-6 py-10 text-center shadow-[var(--shadow-card)]">
+        <div className="admin-empty">
           <Plug
             className="mx-auto mb-3 h-8 w-8 text-[var(--color-foreground-subtle)]"
             strokeWidth={1.5}

@@ -52,15 +52,15 @@ export function useSettingsNavigation() {
   const background = settings && origin && location.state?.settingsOrigin === origin.key ? origin : null
   useLayoutEffect(() => {
     function onAction(event: Event) {
-      const { agentId, action } = (event as CustomEvent<AgentActionDetail>).detail
+      const { agentId, action, target } = (event as CustomEvent<AgentActionDetail>).detail
       if (action !== 'settings' || !agentId || location.pathname === agentSettingsPath(agentId)) return
       if (matchPath(SETTINGS_ROUTE, location.pathname)) {
-        navigate(agentSettingsPath(agentId), { replace: true, state: location.state })
+        navigate(agentSettingsPath(agentId), { replace: true, state: { ...location.state, settingsTarget: target } })
         return
       }
       setOrigin(location)
       navigate(agentSettingsPath(agentId), {
-        state: { settingsFrom: location.pathname, settingsOrigin: location.key },
+        state: { settingsFrom: location.pathname, settingsOrigin: location.key, settingsTarget: target },
       })
     }
     window.addEventListener(AGENT_ACTION_EVENT, onAction)

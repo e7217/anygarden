@@ -1,0 +1,47 @@
+/* Study only. Inject into the product at 3136735, set data-study on html to A, B or C. */
+[data-study=A] {
+  --radius-sm: 3px;
+  --color-surface-alt: white;
+  --color-border: #d9dfdd;
+}
+[data-study=A] #workspace-sidebar { width: 208px; }
+[data-study=A] .workspace-ui { --workspace-row-height: 40px; --control-height: 32px; }
+[data-study=A] .workspace-table tr:nth-child(even) { background: #f7f8f9; }
+[data-study=A] .agent-links-root { background: white; }
+[data-study=A] .chat-column { max-width: 960px; }
+[data-study=A] [data-testid=agent-reach-details] > section { padding-block: 6px; }
+
+[data-study=B] {
+  --color-surface-alt: #f6f8f9;
+  --color-border: #e1e6e9;
+  --color-foreground: #19252a;
+  --color-foreground-muted: #536169;
+  --color-surface-selected: #ddf1ec;
+  --radius-sm: 7px;
+  --radius: 7px;
+}
+[data-study=B] #workspace-sidebar button[aria-current] { font-weight: 600; }
+[data-study=B] .workspace-table th { border-top: none; }
+[data-study=B] .agent-links-root { background: #fafbfc; }
+[data-study=B] [data-testid=agent-reach-details] > section { border-color: transparent; }
+[data-study=B] .workspace-ui :is(select,input) { background: #f6f8f9; }
+[data-study=B] [data-testid=room-header] { background: #fafbfc; }
+[data-study=B] .chat-column :has(>textarea) { border-radius: 14px; box-shadow: 0 3px 10px #1825220c; }
+
+[data-study=C] #workspace-sidebar {
+  --color-foreground: #fff;
+  --color-foreground-muted: #d2deda;
+  --color-foreground-subtle: #c2d0cc;
+  --color-surface-hover: #344c42;
+  --color-surface-selected: #30544c;
+  --color-brand-text: #8be2c5;
+  --color-border: #365249;
+  --color-surface: #25433b;
+  background: #152f29;
+  color: #fff;
+}
+[data-study=C] .workspace-ui { --workspace-row-height: 60px; }
+[data-study=C] .workspace-table td { border: none; }
+[data-study=C] .chat-column { max-width: 660px; }
+[data-study=C] .agent-links-root { background: #f5f7f3; }
+[data-study=C] .react-flow__background { visibility: hidden; }

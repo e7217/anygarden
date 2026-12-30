@@ -66,6 +66,28 @@ describe('[AGT-13] MasterDesignation', () => {
     expect(designateMaster).not.toHaveBeenCalled()
   })
 
+  it('explains a partial failure when permission changes were already applied', async () => {
+    fetchMasterChat.mockResolvedValue({ agent: null, room_id: null, can_designate: true })
+    designateMaster.mockRejectedValueOnce(new Error('offline'))
+    renderPanel()
+    const toggle = await screen.findByTestId('overview-master-recommended')
+    expect(screen.getByText(/will not undo/)).toBeVisible()
+    fireEvent.click(toggle)
+    expect(screen.queryByText(/will not undo/)).not.toBeInTheDocument()
+    fireEvent.click(toggle)
+    fireEvent.click(screen.getByTestId('overview-master-set'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Permissions changed')
+  })
+
+  it('does not treat an unavailable master as unassigned and recovers on retry', async () => {
+    fetchMasterChat.mockResolvedValueOnce(null).mockResolvedValue({ agent: OTHER, room_id: null, can_designate: true })
+    renderPanel()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not check')
+    expect(screen.queryByTestId('overview-master-set')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByTestId('overview-master-set')).toHaveTextContent('Other')
+  })
+
   it('clears the master', async () => {
     fetchMasterChat.mockResolvedValue({ agent: SELF, room_id: null, can_designate: true })
     designateMaster.mockResolvedValue({ agent: null, room_id: null, can_designate: true })

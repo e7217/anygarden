@@ -8,6 +8,7 @@ import { RightSidebarLayoutProvider } from '@/hooks/useRightSidebarLayout'
 import LoginPage from '@/pages/LoginPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import { useLocale } from '@/i18n/LocaleProvider'
+import { LauncherDockProvider } from '@/components/master-chat/LauncherDock'
 import MasterChatSlot from '@/components/master-chat/MasterChatSlot'
 
 // Chat and guest shells pull in react-markdown, remark-gfm, anser and
@@ -104,11 +105,13 @@ export default function App() {
               left SidebarLayoutProvider; default *closed* so the chat
               canvas wins width until the user opts in. */}
           <RightSidebarLayoutProvider>
-            <AgentWorkspaceProvider>
-              <AppRoutes />
-            </AgentWorkspaceProvider>
-            {/* #1073 — outside <Routes> so moving between pages keeps it. */}
-            <MasterChatSlot />
+            <LauncherDockProvider>
+              <AgentWorkspaceProvider>
+                <AppRoutes />
+              </AgentWorkspaceProvider>
+              {/* #1073 — outside <Routes> so moving between pages keeps it. */}
+              <MasterChatSlot />
+            </LauncherDockProvider>
           </RightSidebarLayoutProvider>
         </SidebarLayoutProvider>
       </RoomsProvider>

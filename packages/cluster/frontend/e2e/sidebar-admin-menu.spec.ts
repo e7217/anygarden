@@ -57,11 +57,11 @@ for (const { name, width, height, mobile } of [
     if (mobile) expect(await menu.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true)
 
     if (!mobile) {
-      await expect(page.getByRole('button', { name: 'Machines' })).toBeFocused()
-      await page.keyboard.press('Tab')
       await expect(page.getByRole('button', { name: 'Users' })).toBeFocused()
-      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Tab')
       await expect(page.getByRole('button', { name: 'Machines' })).toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+      await expect(page.getByRole('button', { name: 'Users' })).toBeFocused()
       await page.keyboard.press('Escape')
       await expect(trigger).toBeFocused()
       await trigger.press('Enter')

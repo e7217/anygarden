@@ -8,7 +8,7 @@ interface Props {
   onToggle: () => void
 }
 
-/** The round button that stays in the bottom-right corner (#1073). */
+/** A single launcher for the mobile page header and floating widget (#1073). */
 const MasterChatLauncher = forwardRef<HTMLButtonElement, Props>(function MasterChatLauncher({ open, agentName, onToggle }, ref) {
   const { t } = useLocale()
   const label = open

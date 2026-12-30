@@ -50,6 +50,8 @@ for (const [width, locale, theme] of [[375, 'ko', 'dark'], [1440, 'en', 'light']
     await setup(page, locale, theme, moves)
     const settings = page.getByTestId('agent-settings-dialog')
     await expect(settings).toHaveCSS('width', width === 375 ? '375px' : '944px')
+    if (width < 1024) await settings.locator('nav select').selectOption('runtime')
+    else await page.getByTestId('agent-settings-tab-runtime').click()
     await expect(page.getByTestId('overview-machine')).toContainText('iac-agent-machine')
     await page.getByTestId('overview-change-machine').click()
     const warning = page.getByTestId('machine-change-warning')

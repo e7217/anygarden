@@ -25,7 +25,7 @@ export function WorkspaceTabs({
     [AGENT_RUNS_PATH, t('runs.title'), History],
   ] as const
   return (
-    <nav aria-label={t('agentLinks.navLabel')} className="flex h-full min-w-0 items-stretch gap-2 sm:gap-5">
+    <nav aria-label={t('agentLinks.navLabel')} className="flex h-full min-w-0 items-stretch gap-1 overflow-x-auto sm:gap-5">
       {items.map(([path, label, Icon]) => {
         if (!admin && path === AGENT_RUNS_PATH) return null
         const current = pathname === path

@@ -1,3 +1,4 @@
+import BrandMark from "@/components/BrandMark"
 // Standalone Vite entry. Hash navigation, local fixtures, no API or user preferences.
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -13,7 +14,6 @@ import {
   Network,
   PanelLeftClose,
   PanelLeftOpen,
-  Sprout,
   Sun,
   Users,
   Workflow,
@@ -51,6 +51,7 @@ function Preview() {
   const [id, pick] = useState(1)
   const [run, track] = useState(1)
   const [detail, reveal] = useState(innerWidth >= 1100 && !location.hash.includes('settings'))
+  const [settingsPage, setSettingsPage] = useState(0)
   const [origin, remember] = useState('members')
   const [members, filterMembers] = useState({ q: '', state: '' })
   const [history, filterRuns] = useState({ q: '', state: '' })
@@ -100,7 +101,7 @@ function Preview() {
     >
       <div className="line branding">
         <a href="#graph">
-          <Sprout />
+          <BrandMark />
           Anygarden
         </a>
         <Button
@@ -198,7 +199,8 @@ function Preview() {
       close={() => reveal(false)}
       openRun={openRun}
       chat={() => (location.hash = id === 1 ? 'chat' : 'chat-' + id)}
-      settings={() => {
+      settings={page => {
+        setSettingsPage(page)
         remember(screen)
         location.hash = 'settings'
       }}
@@ -255,6 +257,7 @@ function Preview() {
               </header>
               {settings ? (
                 <Settings
+                  initialPage={settingsPage}
                   key={id}
                   id={id}
                   draft={drafts[id]}

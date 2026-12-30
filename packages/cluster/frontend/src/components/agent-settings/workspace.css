@@ -27,7 +27,7 @@
   flex-shrink: 0;
   padding: 0 1rem;
 }
-.ws-bar { min-height: 3.5rem; flex-wrap: wrap; }
+.ws-bar { min-height: var(--agent-header-height); flex-wrap: wrap; }
 .ws-preview > .ws-bar, .ws-work-editor > .ws-bar { border-bottom: var(--ws-rule); }
 .ws-icons, .ws-actions { display: flex; flex-shrink: 0; }
 .ws-icons > button, .ws-menu summary { width: var(--control-icon-size); padding: 0; background: transparent; border: none; }
@@ -67,8 +67,8 @@
   background: var(--color-background);
   color: var(--color-foreground-muted);
 }
-.ws-search:focus-within { border-color: var(--color-brand-focus); }
-.ws-search input { flex: 1; min-width: 0; min-height: 2.125rem; outline: none; color: var(--color-foreground); }
+.ws-search:focus-within { border-color: var(--color-brand-focus); box-shadow: var(--shadow-focus); }
+.ws-search input { flex: 1; min-width: 0; min-height: calc(var(--control-height) - 2px); outline: none; color: var(--color-foreground); }
 .ws-entries { position: relative; padding: 0 .5rem .75rem; overflow: auto; min-height: 6rem; flex: 1; }
 .ws-row { display: flex; align-items: center; border-radius: var(--radius-sm); position: relative; }
 .ws-row:hover, .ws-icons button:hover { background: var(--color-surface-hover); }

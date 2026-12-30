@@ -45,6 +45,8 @@ import { apiFetch } from '@/lib/api'
 import { deleteRoom, deleteRoomFailure } from '@/lib/roomDelete'
 import { leaveRoom } from '@/lib/roomMembership'
 import { MessageSquare, Menu, Plus } from 'lucide-react'
+import BrandMark from '@/components/BrandMark'
+import { HeaderLauncherDock } from '@/components/master-chat/LauncherDock'
 import type { MentionOption } from '@/components/MentionPopover'
 import { useLocale } from '@/i18n/LocaleProvider'
 import { useFeedback } from '@/components/feedback/FeedbackProvider'
@@ -928,9 +930,10 @@ function LocalChatPage() {
               >
                 <Menu className="h-5 w-5" />
               </Button>
-              <span className="text-body font-bold tracking-tight">Anygarden</span>
+              <span className="text-body font-semibold tracking-tight">Anygarden</span>
+              <HeaderLauncherDock />
             </div>
-            <div className="flex flex-1 flex-col items-center justify-center bg-[var(--color-surface-alt)] px-6 text-center">
+            <div className="flex flex-1 flex-col items-center justify-center overflow-auto bg-[var(--color-surface)] px-6 text-center">
               {selectedRoom ? (
                 // The list does not know this room: it was removed, or the last refresh failed.
                 <div className="flex w-full max-w-sm flex-col items-center">
@@ -939,9 +942,7 @@ function LocalChatPage() {
                   <Button className="mt-6" variant="outline" onClick={() => void refetch()}>{t('common.retry')}</Button>
                 </div>
               ) : <div className="flex w-full max-w-sm flex-col items-center">
-                <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-whisper">
-                  <MessageSquare className="h-8 w-8 text-[var(--color-foreground-muted)]" />
-                </div>
+                <div className="mb-3"><BrandMark /></div>
                 <h2 className="text-lead text-[var(--color-foreground)]">{t('chat.welcome')}</h2>
                 {firstAgent === undefined && <>
                   <p className="mt-2 text-caption text-[var(--color-foreground-muted)]">

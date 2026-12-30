@@ -161,7 +161,7 @@ function AdminUsersContent({ currentUserId }: { currentUserId: string }) {
   const dateText = (value: string) => formatDate(new Date(value), { dateStyle: 'medium' })
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-5 sm:px-6 sm:py-6">
+    <div className="admin-page space-y-5">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <h1 className="text-heading text-[var(--color-foreground)]">{t('users.title')}</h1>
@@ -232,7 +232,7 @@ function AdminUsersContent({ currentUserId }: { currentUserId: string }) {
         ) : status === 'loading' && users.length === 0 ? (
           <p role="status" className="text-caption font-medium text-[var(--color-foreground-muted)]">{t('users.loading')}</p>
         ) : visible.length === 0 ? (
-          <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border)] px-6 py-10 text-center">
+          <div className="admin-empty">
             <Users className="mx-auto mb-3 h-8 w-8 text-[var(--color-foreground-subtle)]" strokeWidth={1.5} aria-hidden="true" />
             <p className="text-caption font-medium text-[var(--color-foreground-muted)]">{t('users.noMatch', { query: query.trim() })}</p>
           </div>

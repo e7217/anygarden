@@ -45,7 +45,7 @@
 .sidebar {width:clamp(208px,16vw,248px);border-right:1px solid var(--line);flex:none}
 .navigation {height:100%;background:var(--alt);padding:0 var(--m)}
 .navigation .branding {padding:0 var(--s);border:none;min-height:var(--agent-header-height)}
-.navigation .branding a {font-size:17px;font-weight:700}
+.navigation .branding a {font-size:16px;font-weight:600}
 .navigation .branding a svg {width:25px;height:25px;stroke-width:2.5;color:var(--accent)}
 .navigation nav {padding:var(--m) 0;flex:1}
 .navigation :is(nav>a,nav>span,summary,.project,details>span,.bottom>a), .settings nav button {

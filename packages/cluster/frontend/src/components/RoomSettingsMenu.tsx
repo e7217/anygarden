@@ -63,15 +63,31 @@ export default function RoomSettingsMenu({
 }: RoomSettingsMenuProps) {
   const { t } = useLocale()
   const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
-  const safeActions = [
+  const browseActions = [
     onSearch && {
       label: t('chat.searchMessages'),
       icon: <Search className="h-4 w-4" />,
       onClick: onSearch,
       testId: 'room-menu-search',
     },
+    onShowArtifacts && {
+      label: t('chat.artifacts'),
+      icon: <ImageIcon className="h-4 w-4" />,
+      onClick: onShowArtifacts,
+      testId: 'room-menu-artifacts',
+    },
+    onShowRoomActivity && {
+      label: t('chat.roomActivity'),
+      icon: <Activity className="h-4 w-4" />,
+      onClick: onShowRoomActivity,
+      testId: 'room-menu-activity',
+    },
+  ].filter(Boolean)
+  const safeActions = [
+    ...browseActions,
     onCreateSubRoom && {
       label: t('chat.createSubRoom'),
       icon: <FolderPlus className="h-4 w-4" />,
@@ -102,18 +118,6 @@ export default function RoomSettingsMenu({
       onClick: onManageWorkspaces,
       testId: 'room-menu-workspaces',
     },
-    onShowArtifacts && {
-      label: t('chat.artifacts'),
-      icon: <ImageIcon className="h-4 w-4" />,
-      onClick: onShowArtifacts,
-      testId: 'room-menu-artifacts',
-    },
-    onShowRoomActivity && {
-      label: t('chat.roomActivity'),
-      icon: <Activity className="h-4 w-4" />,
-      onClick: onShowRoomActivity,
-      testId: 'room-menu-activity',
-    },
   ].filter(Boolean) as {
     label: string
     icon: ReactNode
@@ -133,7 +137,10 @@ export default function RoomSettingsMenu({
       if (!rootRef.current.contains(e.target as Node)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape') {
+        setOpen(false)
+        triggerRef.current?.focus()
+      }
     }
     // ``pointerdown`` covers both mouse and touch in one handler,
     // where ``mousedown`` alone missed iOS Safari taps and produced
@@ -164,6 +171,7 @@ export default function RoomSettingsMenu({
   return (
     <div ref={rootRef} className="relative">
       <Button
+        ref={triggerRef}
         variant="ghost"
         size="icon"
         onClick={() => setOpen((v) => !v)}
@@ -190,8 +198,8 @@ export default function RoomSettingsMenu({
           className="absolute right-0 top-full z-40 mt-1 w-64 max-w-[calc(100vw-2rem)] max-h-[70dvh] overflow-y-auto rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-deep"
         >
           <ul className="py-1">
-            {safeActions.map((a) => (
-              <li key={a.label}>
+            {safeActions.map((a, index) => (
+              <li key={a.label} className={index > 0 && index === browseActions.length ? 'mt-2' : undefined}>
                 <button
                   type="button"
                   onClick={() => handleSelect(a.onClick)}

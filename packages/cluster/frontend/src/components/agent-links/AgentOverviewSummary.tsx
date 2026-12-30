@@ -101,7 +101,7 @@ export default function AgentOverviewChips({ needsYou, running, activeEdges, roo
             aria-expanded={shown === section}
             aria-controls={shown === section ? popoverId : undefined}
             onClick={() => setOpen(previous => previous === section ? null : section)}
-            className={`inline-flex h-[var(--control-sm-height)] items-center rounded-[var(--radius-pill)] border bg-[var(--color-surface-elevated)] px-3 text-caption font-medium text-[var(--color-foreground)] shadow-whisper hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-focus)] aria-expanded:bg-[var(--color-surface-hover)] ${section === 'needsYou' ? 'border-[var(--color-warning)]' : 'border-[var(--color-border)]'}`}
+            className={`inline-flex h-[var(--control-sm-height)] items-center rounded-[var(--radius-sm)] border bg-[var(--color-surface-elevated)] px-3 text-caption font-medium text-[var(--color-foreground)] shadow-whisper hover:bg-[var(--color-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-focus)] aria-expanded:bg-[var(--color-surface-hover)] ${section === 'needsYou' ? 'border-[var(--color-warning)]/30 text-[var(--color-warning)]' : 'border-[var(--color-border)]'}`}
           >
             {t(CHIP_LABELS[section], { count: counts[section] })}
           </button>
