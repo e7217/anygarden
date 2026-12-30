@@ -119,8 +119,15 @@ def _reset_structlog():
 
 
 @pytest.fixture()
-def config() -> AnygardenSettings:
-    """Return a test configuration with an in-memory SQLite DB.
+def config(tmp_path_factory) -> AnygardenSettings:
+    """Return a test configuration with its own SQLite file.
+
+    Not ``sqlite+aiosqlite://``: the in-memory engine hands one shared
+    connection to every session. The app's background sweeps start about a
+    second after it does, and when one of their reads ends, its rollback also
+    drops what a request has flushed but not committed. The request then fails
+    with a FOREIGN KEY error (#726, #1109). With a file, each session has its
+    own connection.
 
     ``mcp_secrets_key`` is pre-populated with a freshly generated
     Fernet key so #124's encryption layer stays happy during boot
@@ -130,7 +137,7 @@ def config() -> AnygardenSettings:
     """
     from cryptography.fernet import Fernet
     return AnygardenSettings(
-        db_url="sqlite+aiosqlite://",
+        db_url=f"sqlite+aiosqlite:///{tmp_path_factory.mktemp('db') / 'test.db'}",
         jwt_secret=secrets.token_urlsafe(32),
         log_level="DEBUG",
         mcp_secrets_key=Fernet.generate_key().decode("ascii"),
