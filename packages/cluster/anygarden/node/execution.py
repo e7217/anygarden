@@ -15,6 +15,11 @@ from sqlalchemy import exists, func, select, tuple_, update
 from anygarden.db.models import Agent, AgentTurn, AgentTurnAttempt, Machine, User
 from anygarden.machine.agent_root_lock import AgentRootLock
 from anygarden.machine.daemon import MachineDaemon
+from anygarden.machine.engines.managed import (
+    ensure_managed_pi,
+    managed_pi_executable,
+    previous_managed_pi,
+)
 from anygarden.node.ownership import NodeOwnershipError
 from anygarden.ws.machine_handler import handle_machine_frame
 
@@ -77,6 +82,10 @@ class LocalExecutionBackend:
     # success in between means execution is not working at all (e.g. the
     # disk stays full), and a half-dead node must not keep serving.
     MAX_FRAME_FAILURES = 40
+    # How long an upgraded node holds its agents back for the new pinned Pi.
+    # An npm install takes seconds; without a network it must not keep the
+    # agents of other engines waiting.
+    ENGINE_WAIT_SECONDS = 60.0
 
     def __init__(self, app, owner):
         self.app = app
@@ -88,6 +97,7 @@ class LocalExecutionBackend:
         self.ready = False
         self.closing = False
         self.failed = False
+        self._engine_wait_until: float | None = None
         self._registration_lock = asyncio.Lock()
         self._receive_lock = asyncio.Lock()
         self.agent_root_lock = AgentRootLock(self.data_dir / "agents")
@@ -128,14 +138,49 @@ class LocalExecutionBackend:
         self.tasks.append(
             asyncio.create_task(self._consume(), name="local-execution-delivery")
         )
+        self._start_provisioning()
         await self.ensure_registered()
         self.tasks.append(
             asyncio.create_task(self._maintain(), name="local-execution-maintenance")
         )
 
+    def _start_provisioning(self) -> None:
+        """Install the pinned Pi, as a machine daemon does before it registers.
+
+        Registering starts the agents. A node that already ran Pi agents waits
+        for the new version first; otherwise they would start without an engine.
+        """
+        if managed_pi_executable() is not None:
+            return
+        if previous_managed_pi():
+            self._engine_wait_until = (
+                asyncio.get_running_loop().time() + self.ENGINE_WAIT_SECONDS
+            )
+        # The daemon's own slot: a rescan asked for meanwhile joins this run.
+        self.daemon._rescan_task = asyncio.create_task(
+            self._provision(), name="local-execution-provisioning"
+        )
+
+    async def _provision(self) -> None:
+        try:
+            installed = await ensure_managed_pi()
+        except Exception as exc:  # noqa: BLE001 — Pi is missing, the node still serves
+            installed = None
+            _log_best_effort("warning", "managed_pi.provision_error", error=str(exc))
+        finally:
+            self._engine_wait_until = None
+        if installed is not None and self.ready:
+            await self.daemon._report_engines()
+
+    def _waiting_for_engines(self) -> bool:
+        return (
+            self._engine_wait_until is not None
+            and asyncio.get_running_loop().time() < self._engine_wait_until
+        )
+
     async def ensure_registered(self) -> None:
         """Bind the internal row to the first real admin, never invent an account."""
-        if self.ready or self.closing:
+        if self.ready or self.closing or self._waiting_for_engines():
             return
         async with self._registration_lock:
             if self.ready or self.closing:
@@ -310,6 +355,8 @@ class LocalExecutionBackend:
         for task in self.tasks:
             if task.get_name() == "local-execution-maintenance":
                 task.cancel()
+        if self.daemon._rescan_task is not None:
+            self.daemon._rescan_task.cancel()
         self.queue.put_nowait(None)
         await asyncio.gather(*self.tasks, return_exceptions=True)
         # Remember the generations this executor owns before stopping them.

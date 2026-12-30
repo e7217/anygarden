@@ -132,11 +132,17 @@ daemon owns a private, version-pinned install:
 ~/.anygarden/engines/pi-cli/<pinned version>/node_modules/.bin/pi
 ```
 
-- **Provisioning.** At daemon start, if the managed install is missing and the
-  machine already has a global `pi` (or `ANYGARDEN_MANAGED_PI=1`), the daemon
-  runs `npm install --prefix <that dir> @earendil-works/pi-coding-agent@<pinned>`.
-  A failure is only logged; the daemon still starts. `ANYGARDEN_MANAGED_PI=0`
-  disables this.
+- **Provisioning.** When a machine daemon or an integrated node
+  (`anygarden start`) starts without the managed install, and the machine
+  already uses Pi (a global `pi`, or a managed install of an earlier version)
+  or sets `ANYGARDEN_MANAGED_PI=1`, it runs
+  `npm install --prefix <that dir> @earendil-works/pi-coding-agent@<pinned>`.
+  A failure is only logged; the daemon or node still starts.
+  `ANYGARDEN_MANAGED_PI=0` disables this.
+- **Upgrading an integrated node** that has an earlier managed Pi: the web UI
+  is up at once, and agents start when the new Pi is installed, or after
+  60 seconds at the latest. If the install failed, Pi agents don't answer until
+  **Update engine** succeeds and they are restarted.
 - **Update engine** for Pi (re)installs the pinned version into the managed
   prefix. It never installs `@latest` globally, and it doesn't touch the
   operator's own `pi`.

@@ -17,7 +17,7 @@ Environment:
   ``ANYGARDEN_MANAGED_ENGINES_DIR`` — override the managed root (air-gapped
       nodes can pre-seed ``<root>/pi-cli/<version>/node_modules``).
   ``ANYGARDEN_MANAGED_PI`` — ``0`` disables startup provisioning, ``1``
-      provisions even when no global ``pi`` is present.
+      provisions even when this machine has not used Pi.
   ``ANYGARDEN_PI_USE_PATH`` — ``1`` lets detection and agents use ``pi``
       from ``PATH`` when no managed install exists.
 """
@@ -63,6 +63,14 @@ def managed_pi_executable(version: str = PI_PINNED_VERSION) -> Path | None:
     return path if path.is_file() and os.access(path, os.X_OK) else None
 
 
+def previous_managed_pi() -> bool:
+    """Whether this machine ran agents on another pinned Pi before."""
+    return any(
+        path.parents[2].name != PI_PINNED_VERSION
+        for path in (managed_root() / "pi-cli").glob("*/node_modules/.bin/pi")
+    )
+
+
 def pi_path_opt_in() -> bool:
     return os.environ.get(PATH_OPT_IN_ENV) == "1"
 
@@ -81,17 +89,20 @@ def install_argv(prefix: Path, version: str = PI_PINNED_VERSION) -> list[str]:
 
 
 async def ensure_managed_pi(runner: Runner = subprocess.run) -> Path | None:
-    """Provision the pinned Pi once at daemon start; never raises.
+    """Provision the pinned Pi once at start; never raises.
 
-    Only machines that already use Pi (a global ``pi`` on ``PATH``) or that
-    opt in with ``ANYGARDEN_MANAGED_PI=1`` are provisioned, so machines
-    without Pi don't get an unexpected npm install.
+    Only machines that already use Pi (a global ``pi`` on ``PATH``, or a
+    managed install of an earlier version) or that opt in with
+    ``ANYGARDEN_MANAGED_PI=1`` are provisioned, so machines without Pi don't
+    get an unexpected npm install.
     """
     existing = managed_pi_executable()
     if existing is not None:
         return existing
     mode = os.environ.get(PROVISION_ENV)
-    if mode == "0" or (mode != "1" and shutil.which("pi") is None):
+    if mode == "0" or (
+        mode != "1" and shutil.which("pi") is None and not previous_managed_pi()
+    ):
         return None
     if shutil.which("npm") is None:
         log.warning("managed_pi.npm_missing", version=PI_PINNED_VERSION)

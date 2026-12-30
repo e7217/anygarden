@@ -109,6 +109,9 @@
 
 ### Fixed
 
+- A node started with `anygarden start` installs a newly pinned Pi by itself
+  when an earlier managed Pi is present (#1111). Before, only machine daemons
+  did, so Pi agents stopped answering after an upgrade.
 - A Pi turn that times out while the model is still thinking or writing text is
   retried like other temporary failures (#1102). It was treated as if a tool
   had already run.

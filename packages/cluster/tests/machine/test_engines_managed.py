@@ -190,6 +190,18 @@ async def test_provision_skips_machines_without_pi(root, tmp_path, monkeypatch):
     assert await managed.ensure_managed_pi(runner=installing_runner(root, calls)) is not None
 
 
+async def test_provision_follows_a_new_pinned_version(root, tmp_path, monkeypatch):
+    """A machine whose Pi came only from here has no global ``pi`` to go by."""
+    fake_pi(tmp_path / "bin" / "npm")
+    monkeypatch.setenv("PATH", str(tmp_path / "bin"))
+    assert managed.previous_managed_pi() is False
+    fake_pi(root / "pi-cli" / "0.85.1" / "node_modules" / ".bin" / "pi", "0.85.1")
+    assert managed.previous_managed_pi() is True
+    calls = []
+    assert await managed.ensure_managed_pi(runner=installing_runner(root, calls)) is not None
+    assert calls
+
+
 async def test_provision_can_be_disabled(root, tmp_path, monkeypatch):
     fake_pi(tmp_path / "bin" / "pi")
     fake_pi(tmp_path / "bin" / "npm")
