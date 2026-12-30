@@ -90,7 +90,7 @@ async def test_preflight_uses_agent_auth_and_maps_pi_reasons(tmp_path):
         f"#!{sys.executable}\n" + "import json, os, sys\n"
         "from pathlib import Path\n"
         "if sys.argv[1:] == ['--version']:\n"
-        " print('pi 0.85.1'); sys.exit(0)\n"
+        " print('pi 1.12.0'); sys.exit(0)\n"
         "if sys.argv[1] == '--print':\n"
         " print(json.dumps({'type': 'message_end', 'message': {'role': 'assistant', 'content': [{'type': 'text', 'text': 'answer'}], 'stopReason': 'stop'}}))\n"
         " print(json.dumps({'type': 'agent_settled'})); sys.exit(0)\n"
@@ -146,7 +146,7 @@ async def test_preflight_uses_agent_auth_and_maps_pi_reasons(tmp_path):
         0,
         0,
         engine="pi-cli",
-        engine_version="0.85.1",
+        engine_version="1.12.0",
     )
     invocation = Invocation(
         "turn",

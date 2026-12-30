@@ -80,7 +80,7 @@ ENGINE_CATALOG: dict[str, EngineCatalogEntry] = {
         default_model="",
         models=(EngineModel(id="glm-5.3-flash", label="GLM 5.3 Flash (zai)"),),
         reasoning_levels=(),
-        supported_versions=("0.85.1",),
+        supported_versions=("1.12.0",),
     ),
     # Codex CLI (exec) engine. Reasoning levels come from the backend's
     # own validation error (none/minimal/low/medium/high/xhigh/max — see

@@ -245,7 +245,7 @@ class TestEngineModelsEndpoint:
             headers={"Authorization": f"Bearer {catalog_env['token']}"},
         )
         assert resp.status_code == 200
-        assert resp.json()["supported_versions"] == ["0.85.1"]
+        assert resp.json()["supported_versions"] == ["1.12.0"]
 
     @pytest.mark.asyncio
     async def test_get_unknown_engine_returns_404(self, catalog_env) -> None:

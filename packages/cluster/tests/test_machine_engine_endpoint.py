@@ -250,7 +250,7 @@ async def test_register_records_codex_login_status(env):
         {
             "capabilities": [
                 {"engine": "codex-cli", "version": "0.157.1", "auth": "chatgpt"},
-                {"engine": "pi-cli", "version": "0.85.1"},
+                {"engine": "pi-cli", "version": "1.12.0"},
             ],
         },
     )
@@ -317,7 +317,7 @@ async def test_engines_endpoint_exposes_login_status(env):
         {
             "capabilities": [
                 {"engine": "codex-cli", "version": "0.157.1", "auth": "none"},
-                {"engine": "pi-cli", "version": "0.85.1"},
+                {"engine": "pi-cli", "version": "1.12.0"},
             ],
         },
     )

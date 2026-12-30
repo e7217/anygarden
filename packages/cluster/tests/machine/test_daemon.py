@@ -139,7 +139,7 @@ class TestRegisterFrame:
         detection = DetectionResult(
             engines=[
                 EngineInfo("codex-cli", "codex-cli 0.157.1", "/usr/bin/codex", "chatgpt"),
-                EngineInfo("pi-cli", "0.85.1", "/opt/pi"),
+                EngineInfo("pi-cli", "1.12.0", "/opt/pi"),
             ]
         )
         with patch("anygarden.machine.daemon.detect_engines", return_value=detection):

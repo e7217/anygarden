@@ -125,7 +125,7 @@ async def test_db_to_invocation_preserves_explicit_selection(
                 1,
                 1,
                 engine="pi-cli",
-                engine_version="0.85.1",
+                engine_version="1.12.0",
             ),
             "hello",
             tmp_path,

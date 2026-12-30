@@ -601,7 +601,7 @@ class TestEnginesReport:
         await _handle_register(
             factory,
             machine.id,
-            {"type": "register", "capabilities": [{"engine": "pi-cli", "version": "0.85.1"}]},
+            {"type": "register", "capabilities": [{"engine": "pi-cli", "version": "1.12.0"}]},
         )
 
         await _handle_engines_report(

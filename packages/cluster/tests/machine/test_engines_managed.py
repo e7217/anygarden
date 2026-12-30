@@ -81,8 +81,8 @@ def test_path_opt_in_is_explicit(root, monkeypatch):
 async def test_managed_channel_is_pinned_and_offline(root):
     channel = NpmManagedPrefix(managed.PI_PINNED_VERSION, managed.managed_prefix)
     assert channel.kind == "npm-managed"
-    assert await channel.latest_version("@earendil-works/pi-coding-agent") == "0.85.1"
-    assert channel.normalize("pi 0.85.1") == "0.85.1"
+    assert await channel.latest_version("@earendil-works/pi-coding-agent") == "1.12.0"
+    assert channel.normalize("pi 1.12.0") == "1.12.0"
 
 
 def test_pi_lifecycle_uses_managed_channel(root):
@@ -110,7 +110,7 @@ def test_update_engine_installs_pinned_version_into_prefix(root):
             str(prefix),
             "--no-audit",
             "--no-fund",
-            "@earendil-works/pi-coding-agent@0.85.1",
+            "@earendil-works/pi-coding-agent@1.12.0",
         ]
     ]
     assert "-g" not in calls[0]
@@ -126,7 +126,7 @@ async def test_detects_managed_install_first(root, tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path / "bin"))
     exe = seed_managed(root)
     pi = next(e for e in (await detect_engines()).engines if e.engine == "pi-cli")
-    assert (pi.version, pi.path) == ("0.85.1", str(exe))
+    assert (pi.version, pi.path) == ("1.12.0", str(exe))
 
 
 @pytest.mark.req("ENG-07")

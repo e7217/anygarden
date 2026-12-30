@@ -41,7 +41,7 @@ from pathlib import Path
 args=sys.argv[1:]
 pi='--print' in args or os.environ['TEST_ENGINE']=='pi-cli'
 if args==['--version']:
-    print('0.85.1' if pi else 'codex-cli 0.155.1');sys.exit(0)
+    print('1.12.0' if pi else 'codex-cli 0.155.1');sys.exit(0)
 sys.stdin.read()
 if pi:
     provider=args[args.index('--provider')+1];model=args[args.index('--model')+1]
@@ -71,7 +71,7 @@ else:
     executable.chmod(0o700)
     env=endpoint_environment(endpoint,'fake-only-token' if authenticated else None)
     env['TEST_ENGINE']=engine
-    invocation=Invocation('direct-1',SessionScope('n','a','n','r',None,'w',1,1,engine,'0.85.1' if engine=='pi-cli' else '0.155.1'),
+    invocation=Invocation('direct-1',SessionScope('n','a','n','r',None,'w',1,1,engine,'1.12.0' if engine=='pi-cli' else '0.155.1'),
         'hello',workspace,home,model=endpoint.model,provider=endpoint.provider,environment=env,endpoint=endpoint)
     monkeypatch.setenv('AG_DIRECT_API_KEY','ambient-must-not-be-used')
     runtime=PiRuntime(executable) if engine=='pi-cli' else CodexRuntime(executable)

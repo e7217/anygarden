@@ -101,7 +101,7 @@ PI_FAKE_HANG = """#!{sys.executable}
 import json, sys, time
 from pathlib import Path
 if sys.argv[1:2] == ["--version"]:
-    print("pi 0.85.1")
+    print("pi 1.12.0")
     sys.exit(0)
 sys.stdin.read()
 
