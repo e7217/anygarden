@@ -97,7 +97,7 @@ export function Review({ decision, decide }: ReviewProps) {
   return (
     <AgentApproval
       question="제품팀에 검토 보고서를 공유할까요?"
-      impact="코드 리뷰가 login-review.md 파일을 ‘제품 개발’ 방에 게시합니다. 방 멤버 모두가 읽을 수 있습니다."
+      impact="코드 리뷰가 login-review.md 파일을 ‘제품 개발’ 룸에 게시합니다. 룸 멤버 모두가 읽을 수 있습니다."
       status={labels[decision]}
       decision={
         decision === 'pending'

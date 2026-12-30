@@ -200,7 +200,7 @@ export function Specimens({ dark, theme: setDark }: { dark: boolean; theme: (dar
               <AgentApproval
                 question={t('제품팀에 검토 보고서를 공유할까요?', 'Share the review with Product?')}
                 impact={t(
-                  '모든 방 멤버가 login-review.md 파일을 읽을 수 있습니다.',
+                  '모든 룸 멤버가 login-review.md 파일을 읽을 수 있습니다.',
                   'All members can read login-review.md.',
                 )}
                 status={

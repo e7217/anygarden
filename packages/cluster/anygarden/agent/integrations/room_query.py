@@ -236,7 +236,7 @@ async def _deliver_result(
     candidates = candidates or []
 
     if status == "solo":
-        header = "[취합 결과] (대상 방에 응답할 에이전트가 없음)"
+        header = "[취합 결과] (대상 룸에 응답할 에이전트가 없음)"
         body = f"{header}\n\n질문: {question}"
     else:
         header = f"[취합 결과] ({total}/{expected_count}명 응답)"

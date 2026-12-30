@@ -280,6 +280,6 @@ test('a question in a room shows in the chat sidebar and leads back to its threa
   await page.getByTestId('inbox-item-question:r').getByRole('button').click()
   const details = page.locator('#inbox-details')
   await expect(details).toContainText('어느 버전인가요?')
-  await details.getByRole('link', { name: '방에서 답하기' }).click()
+  await details.getByRole('link', { name: '룸에서 답하기' }).click()
   await expect(page).toHaveURL(/\/rooms\/room\?message=asked$/)
 })

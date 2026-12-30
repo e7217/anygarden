@@ -23,7 +23,7 @@ _LEADING_MENTIONS = re.compile(r"^(?:\s*(?:<@user:[^>]*>|@everyone(?![\w-])))+\s
 _CUT_TOKEN = re.compile(r"\s*<(?:@|#)[a-z]*(?::[\w-]*)?…?$")
 
 UNKNOWN_USER = "알 수 없음"
-UNKNOWN_ROOM = "방"
+UNKNOWN_ROOM = "룸"
 EMPTY_TITLE = "요청 작업"
 
 

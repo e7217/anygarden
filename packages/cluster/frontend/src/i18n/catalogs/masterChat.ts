@@ -63,7 +63,7 @@ export const masterChatKo: Record<keyof typeof masterChatEn, string> = {
   'masterChat.designation.anyone': '로그인한 사용자는 누구나 대화할 수 있습니다.',
   'masterChat.designation.hasAccess': '이미 실행 컴퓨터의 모든 파일과 명령에 접근할 수 있습니다.',
   'masterChat.designation.raiseAccess': '권한을 높이면 실행 컴퓨터의 모든 파일과 명령에 접근하며, 마스터를 해제해도 유지됩니다.',
-  'masterChat.designation.raiseTools': '워크스페이스 도구를 켜면 방과 작업을 바꿀 수 있으며, 마스터를 해제해도 유지됩니다.',
+  'masterChat.designation.raiseTools': '워크스페이스 도구를 켜면 룸과 작업을 바꿀 수 있으며, 마스터를 해제해도 유지됩니다.',
   'masterChat.designation.raise': '권한을 높이고 지정',
   'masterChat.designation.enableTools': '도구를 켜고 지정',
   'masterChat.designation.keep': '현재 권한으로 지정',

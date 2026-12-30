@@ -26,6 +26,14 @@ describe('LocaleProvider', () => {
     expect(result.current.t('common.lastSeen', { time: '1 minute ago' })).not.toContain('{{time}}')
   })
 
+  it('always calls a room 룸 in Korean', () => {
+    // 방 as a word of its own, with or without a particle; 방법, 방향 and 방금 are other words.
+    const room = /(?<![가-힣])(?:대화|채팅)?방(?=(?:의|에|에서|에서만|에서는|에서든|에는|을|이|과|은|입니다|별|별로|마다|으로)?(?![가-힣]))/
+    expect('다른 방에서만 열기').toMatch(room)
+    expect('방법, 방향, 방금').not.toMatch(room)
+    expect(Object.entries(ko).filter(([, text]) => room.test(text))).toEqual([])
+  })
+
   it('gives both languages the same keys', () => {
     expect(Object.keys(ko).sort()).toEqual(Object.keys(en).sort())
   })
