@@ -140,7 +140,7 @@ function renderInlineTokens(
       )
     } else if (match[2]) {
       const room = resolveRoom?.(match[2])
-      const roomName = room?.name ?? '알 수 없는 방'
+      const roomName = room?.name ?? '알 수 없는 룸'
       parts.push(
         <a
           key={`${keyPrefix}-r-${match.index}`}

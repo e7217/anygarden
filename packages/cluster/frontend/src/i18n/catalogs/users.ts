@@ -73,7 +73,7 @@ export const usersEn = {
 export const usersKo: Record<keyof typeof usersEn, string> = {
   'navigation.users': '사용자',
   'users.title': '사용자',
-  'users.description': '이 서버에 로그인할 수 있는 계정입니다. 계정은 삭제하지 않고 정지합니다. 메시지와 방은 그대로 남습니다.',
+  'users.description': '이 서버에 로그인할 수 있는 계정입니다. 계정은 삭제하지 않고 정지합니다. 메시지와 룸은 그대로 남습니다.',
   'users.newUser': '사용자 추가',
   'users.searchLabel': '이메일로 검색',
   'users.searchPlaceholder': '이메일로 검색',
@@ -100,7 +100,7 @@ export const usersKo: Record<keyof typeof usersEn, string> = {
   'users.removeAdminTitle': '관리자 해제',
   'users.removeAdminConfirm': '{{email}}님은 즉시 관리자 설정에 접근할 수 없게 됩니다.',
   'users.suspendTitle': '계정 정지',
-  'users.suspendConfirm': '{{email}}님은 모든 기기에서 로그아웃되고, 복구할 때까지 로그인과 API 키 사용이 막힙니다. 메시지와 방은 유지됩니다.',
+  'users.suspendConfirm': '{{email}}님은 모든 기기에서 로그아웃되고, 복구할 때까지 로그인과 API 키 사용이 막힙니다. 메시지와 룸은 유지됩니다.',
   'users.restored': '{{email}}님이 다시 로그인할 수 있습니다.',
   'users.actionFailed': '계정을 변경하지 못했습니다: {{detail}}',
   'users.createTitle': '사용자 추가',

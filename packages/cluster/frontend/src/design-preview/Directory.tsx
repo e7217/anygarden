@@ -369,7 +369,7 @@ export function Settings({
           )}
           {page === 2 && select('권한', 'permission', ['제한됨', '표준', '신뢰'])}
           {page === 3 && <AgentTaskRow label="AGENTS.md" status="지침" icon={<Folder size={16} />} description={draft.description} />}
-          {page === 4 && <p>방을 선택하면 이 에이전트가 해당 방에서 기억한 내용을 볼 수 있습니다.</p>}
+          {page === 4 && <p>룸을 선택하면 이 에이전트가 해당 룸에서 기억한 내용을 볼 수 있습니다.</p>}
           {page === 5 && <p>아직 등록된 루틴이 없습니다.</p>}
           {page === 6 && <Button variant="destructive" disabled>에이전트 삭제</Button>}
           {changed && <small role="status">이 탭의 설정 예시에만 반영됩니다. 새로고침하면 초기화됩니다.</small>}

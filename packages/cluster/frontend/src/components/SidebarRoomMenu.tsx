@@ -50,7 +50,7 @@ export default function SidebarRoomMenu({ roomId, onRename, onDelete }: SidebarR
       ref={rootRef}
       // md+ 에서는 hover 시에만 보이고, 모바일(터치)에서는
       // 항상 노출한다. 터치 환경에서 group-hover는 첫 탭이
-      // 바로 방 이동으로 연결되므로 버튼을 보이지 않게 두면
+      // 바로 룸 이동으로 연결되므로 버튼을 보이지 않게 두면
       // 접근 자체가 불가능하다.
       className={`
         ml-1 shrink-0

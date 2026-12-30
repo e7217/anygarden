@@ -46,7 +46,7 @@ export const apiKeysKo: Record<keyof typeof apiKeysEn, string> = {
   'apiKeys.scopeRead': '읽기 전용',
   'apiKeys.scopeWrite': '읽기·쓰기',
   'apiKeys.scopeAdmin': '관리자',
-  'apiKeys.scopeHint.read': '방, 메시지, 작업을 읽고 방을 실시간으로 볼 수 있습니다. 보내거나 바꿀 수는 없습니다.',
+  'apiKeys.scopeHint.read': '룸, 메시지, 작업을 읽고 룸을 실시간으로 볼 수 있습니다. 보내거나 바꿀 수는 없습니다.',
   'apiKeys.scopeHint.write': '관리자 작업과 API 키 관리를 제외하고 앱에서 내가 할 수 있는 일을 할 수 있습니다.',
   'apiKeys.scopeHint.admin': '내 관리자 권한도 가집니다. 꼭 필요한 곳에만 쓰세요.',
   'apiKeys.expiry': '만료',

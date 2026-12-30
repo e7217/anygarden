@@ -234,7 +234,7 @@ class TestExecuteRoomQuery:
         representative MUST still deliver a result message back to
         the source room — otherwise the user's banner chip would
         sit pending forever. The ``status="solo"`` tag tells the UI
-        to render a distinct ``대상 방에 응답할 에이전트가 없음``
+        to render a distinct ``대상 룸에 응답할 에이전트가 없음``
         header instead of the timeout one."""
         client = _make_client()
         # Only self in the room

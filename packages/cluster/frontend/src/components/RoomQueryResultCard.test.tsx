@@ -96,9 +96,9 @@ describe('RoomQueryResultCard', () => {
     )
     const card = screen.getByTestId('room-query-result-q1')
     expect(card).toHaveAttribute('data-status', 'solo')
-    expect(card).toHaveTextContent('대상 방에 응답할 에이전트가 없음')
+    expect(card).toHaveTextContent('대상 룸에 응답할 에이전트가 없음')
     expect(
-      screen.getByText('이 방에서 응답할 에이전트를 찾지 못했습니다.'),
+      screen.getByText('이 룸에서 응답할 에이전트를 찾지 못했습니다.'),
     ).toBeInTheDocument()
   })
 

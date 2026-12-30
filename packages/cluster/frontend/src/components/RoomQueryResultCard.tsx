@@ -20,7 +20,7 @@
 //       - completed: no tail
 //       - timeout:   ``· K명 미응답``
 //       - solo:      whole header replaced with
-//                    ``대상 방에 응답할 에이전트가 없음``
+//                    ``대상 룸에 응답할 에이전트가 없음``
 //   * body: one expandable sub-card per response. Default
 //           expanded (users want to read answers, not click them
 //           open). Header click toggles collapse.

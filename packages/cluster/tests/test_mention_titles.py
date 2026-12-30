@@ -31,7 +31,7 @@ SECRET = "x" * 40
     ("@everyone 상태 알려줘", "상태 알려줘"),
     (f"먼저 <@user:{PID}>에게 물어봐", "먼저 @reviewer에게 물어봐"),
     ("먼저 <@user:gone>에게 물어봐", "먼저 @알 수 없음에게 물어봐"),
-    ("<#room:open>와 <#room:hidden> 비교", "#기획와 #방 비교"),
+    ("<#room:open>와 <#room:hidden> 비교", "#기획와 #룸 비교"),
     (f"<@user:{PID}>", "요청 작업"),
     (f"<@user:{PID}> ", "요청 작업"),
     # Titles stored before this change may have been cut inside a token.
@@ -92,7 +92,7 @@ async def test_run_history_and_tasks_show_names(turn_env) -> None:
         assert await render_titles(db, [None, "", "plain"]) == [None, "", "plain"]
 
     # Everyone in the room gets the same frame: a room they may not see stays unnamed.
-    assert room_payload["title"] == "검토는 @turn-agent, #방"
+    assert room_payload["title"] == "검토는 @turn-agent, #룸"
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test",
                            headers={"Authorization": f"Bearer {token}"}) as client:
         [run] = (await client.get("/api/v1/turns")).json()
@@ -100,7 +100,7 @@ async def test_run_history_and_tasks_show_names(turn_env) -> None:
         detail = (await client.get(f"/api/v1/turns/{run['request_id']}")).json()
         assert detail["title"] == run["title"]
         tasks = (await client.get(f"/api/v1/rooms/{env['room']}/tasks")).json()
-        assert {t["title"] for t in tasks} == {"와 #방 정리", "검토는 @turn-agent, #방"}
+        assert {t["title"] for t in tasks} == {"와 #룸 정리", "검토는 @turn-agent, #룸"}
         mine = (await client.get(f"/api/v1/agents/{env['agent']}/tasks")).json()
         assert "검토는 @turn-agent, #비밀 방" in {t["title"] for t in mine}
 
@@ -134,7 +134,7 @@ async def test_project_executions_show_names_and_keep_the_editable_objective(har
     [revision] = detail["input_revisions"]
     for row in (listed, detail["execution"], revision):
         shown = row["display_objective"]
-        assert shown.startswith("fix the login bug with @") and shown.endswith("in #방")
+        assert shown.startswith("fix the login bug with @") and shown.endswith("in #룸")
         # The change form edits this one and sends it back.
         assert worker in row["objective"]
     titles = [*(task["title"] for task in detail["tasks"]), question["task_title"]]

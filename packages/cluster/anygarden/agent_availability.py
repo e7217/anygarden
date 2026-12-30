@@ -137,7 +137,7 @@ def render_unavailable_message(
         return "Pi 에이전트의 Provider 설정을 보완한 뒤 시작해 주세요."
 
     if code == NO_ROOM:
-        return "배정된 방이 없습니다."
+        return "배정된 룸이 없습니다."
 
     if code == QUOTA_EXHAUSTED:
         until = d.get("until")
