@@ -594,9 +594,12 @@ async def test_timeout_is_transient_only_before_any_tool(
         terminal_failure_category,
     )
 
+    # The limit also covers the fake engine's start. Its events must arrive
+    # first, even on a busy CI runner; plain "stall" never sends any.
+    limit = 0.3 if prompt == "stall" else 2
     m = manager(tmp_path, executable)
     try:
-        await m.start(replace(invocation, prompt=prompt, timeout_seconds=0.3))
+        await m.start(replace(invocation, prompt=prompt, timeout_seconds=limit))
         receipt, _ = await done(m)
         assert (receipt.outcome, receipt.reason) == ("failed", reason)
         assert terminal_failure_category(receipt.outcome, receipt.reason)[1] is transient

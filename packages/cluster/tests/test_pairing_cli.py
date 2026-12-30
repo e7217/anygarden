@@ -155,6 +155,18 @@ def test_approve_asks_first_and_reject_removes(env):
     assert env["client"].get(f"{BASE}/pending", headers=_admin(env)).json() == []
 
 
+def test_a_request_id_is_never_read_as_an_option(env, monkeypatch):
+    """#1109 — a URL-safe ID can start with "-", which the CLI takes for an option."""
+    from anygarden.machine_pairing import service
+
+    monkeypatch.setattr(service.secrets, "token_urlsafe", lambda n=None: "-" + "a" * 21)
+    _run(env, "enable")
+    request_id, _ = _machine_request(env["client"])
+    assert not request_id.startswith("-")
+    rejected = _run(env, "reject", request_id)
+    assert rejected.exit_code == 0, rejected.output
+
+
 @pytest.mark.req("NODE-24")
 def test_write_scope_key_is_refused(env):
     result = _run(env, "list", scope="write")

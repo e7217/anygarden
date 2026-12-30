@@ -125,7 +125,8 @@ class PairingService:
         recent.append(now)
         private, public = pc.new_keypair()
         request = PairingRequest(
-            id=secrets.token_urlsafe(16),
+            # Hex, so an ID never starts with "-" and reads as a CLI option.
+            id=secrets.token_hex(16),
             name=name.strip()[:MAX_NAME_CHARS] or hostname[:MAX_NAME_CHARS] or "machine",
             hostname=hostname.strip()[:MAX_NAME_CHARS],
             client_ip=client_ip,
