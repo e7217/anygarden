@@ -1088,6 +1088,10 @@ class AgentLifecycle:
             for agent in placed_on_machine:
                 if agent.id in reported_ids:
                     continue
+                if agent.unavailable_code == CRASH_LOOP:
+                    # The machine gave up on it: absent, but not a stop anyone
+                    # asked for. Keep the reason until it is started or stopped.
+                    continue
                 if agent.desired_state == "stopped" and agent.actual_state != "stopped":
                     old = agent.actual_state
                     agent.actual_state = "stopped"
@@ -1218,8 +1222,8 @@ class AgentLifecycle:
     ) -> None:
         """Stop a crash-looping agent on the machine that gave up on it (#907).
 
-        Older daemons send this frame when their crash budget for a
-        ``restart_anywhere`` agent is spent. The placement is kept: the
+        Daemons send this frame when an agent's crash budget is spent; before
+        #1114 only for ``restart_anywhere`` agents. The placement is kept: the
         server never picks another machine on its own.
         """
         async with self._db_factory() as db:

@@ -566,10 +566,10 @@ class TokenRequestFrame(BaseModel):
 
 
 class RequestReplacementFrame(BaseModel):
-    """Machine requests that an agent be rescheduled elsewhere.
+    """Machine gave up on keeping an agent running (its restarts are used up).
 
-    Sent when the machine cannot keep an agent running (e.g., hardware
-    issues, crash loops) and wants the server to place it on another machine.
+    The server stops the agent where it is and shows why (#907). The name dates
+    from when the server then moved it to another machine.
     """
 
     type: Literal["request_replacement"] = "request_replacement"

@@ -1231,6 +1231,55 @@ class TestCrashHandling:
         ]
         assert len(replacement_frames) == 1
 
+    async def test_crash_budget_exhausted_is_reported_on_same_machine(
+        self, daemon: MachineDaemon
+    ) -> None:
+        """#1114 — the server kept showing the agent as running: the machine
+        stopped it locally and told nobody."""
+        sent_frames = _capture_ws(daemon)
+        manifest = SyncDesiredStateFrame(
+            agent_id="agent-loop",
+            desired_state="running",
+            generation=4,
+            engine="pi-cli",
+            restart_policy="restart_on_same_machine",
+            max_restarts=0,
+            restart_window_seconds=300,
+        )
+        daemon._manifest_store.save(manifest)
+        await daemon._on_agent_crashed(
+            "agent-loop", 1, "Traceback (most recent call last):\nValueError: no engine\n\n"
+        )
+
+        gave_up = [f for f in sent_frames if f["type"] == "request_replacement"]
+        assert [(f["agent_id"], f["generation"]) for f in gave_up] == [("agent-loop", 4)]
+        assert gave_up[0]["reason"].startswith("Crash budget exhausted")
+        assert gave_up[0]["reason"].endswith("ValueError: no engine")
+        # Before the state report, which no longer lists the agent.
+        assert [f["type"] for f in sent_frames][-2:] == [
+            "request_replacement", "report_actual_state",
+        ]
+        assert daemon._manifest_store.load("agent-loop").desired_state == "stopped"
+
+    async def test_a_lost_give_up_notice_is_sent_again(self, daemon: MachineDaemon) -> None:
+        """The server still wants a generation this machine gave up on: the
+        notice was lost, or the machine ran a version that never sent one."""
+        manifest = SyncDesiredStateFrame(
+            agent_id="agent-loop", desired_state="running", generation=4, engine="pi-cli",
+        )
+        daemon._manifest_store.save(manifest.model_copy(update={"desired_state": "stopped"}))
+        sent_frames = _capture_ws(daemon)
+        assert await daemon._save_desired_frame(manifest) is False
+        assert [(f["type"], f["generation"]) for f in sent_frames] == [
+            ("request_replacement", 4)
+        ]
+
+        # An older start is only late; the server has moved on.
+        sent_frames.clear()
+        late = manifest.model_copy(update={"generation": 3})
+        assert await daemon._save_desired_frame(late) is False
+        assert sent_frames == []
+
     async def test_crash_with_stop_policy_does_not_restart(
         self, daemon: MachineDaemon
     ) -> None:
