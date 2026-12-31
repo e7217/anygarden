@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Contract tests for useRoomTasks (#302). The hook is the single
-// owner of /api/v1/rooms/{id}/tasks plumbing — TaskPanel and the
-// future right-rail TasksSection both consume it. We lock the
+// owner of /api/v1/rooms/{id}/tasks plumbing — the work panel and the
+// header's task button both consume it. We lock the
 // fetch/refetch/event-filter contracts here so a regression in
 // either consumer surfaces as a hook-level failure instead of a
 // rendered-component diff.

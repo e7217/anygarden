@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { X } from 'lucide-react'
+import { BotMessageSquare, Link2, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import type { Participant } from '@/pages/ChatPage'
 import { EntityAvatar, type AvatarKind, type EntityKind } from '@/components/EntityAvatar'
 import type { PresenceMap } from '@/hooks/useParticipantPresence'
@@ -39,6 +40,9 @@ interface Props {
    *  sets or clears the representative. Moved here from the room
    *  header: it is a role of one participant, like owner/admin. */
   onSetRepresentative?: (agentId: string | null) => Promise<void> | void
+  /** Add or remove agents, and invite people: shown to whoever may. */
+  onManageAgents?: () => void
+  onManageInvites?: () => void
 }
 
 /**
@@ -60,6 +64,8 @@ export default function ParticipantListPopover({
   onRemove,
   representativeAgentId,
   onSetRepresentative,
+  onManageAgents,
+  onManageInvites,
 }: Props) {
   const { t } = useLocale()
   const { confirm } = useFeedback()
@@ -126,8 +132,14 @@ export default function ParticipantListPopover({
       role="group"
       aria-label={t('participants.title')}
     >
-      <div className="border-b border-[var(--color-border)] px-3 py-2 text-badge font-medium text-[var(--color-foreground-muted)]">
-        {t(sorted.length === 1 ? 'participants.countOne' : 'participants.countMany', { count: sorted.length })}
+      <div className="flex min-h-[var(--control-height)] items-center gap-1 border-b border-[var(--color-border)] py-1 pl-3 pr-1 text-badge font-medium text-[var(--color-foreground-muted)]">
+        <span className="mr-auto">{t(sorted.length === 1 ? 'participants.countOne' : 'participants.countMany', { count: sorted.length })}</span>
+        {onManageAgents && (
+          <Button variant="ghost" size="icon" onClick={() => { onClose(); onManageAgents() }} aria-label={t('chat.manageAgents')} title={t('chat.manageAgents')} data-testid="participants-agents"><BotMessageSquare /></Button>
+        )}
+        {onManageInvites && (
+          <Button variant="ghost" size="icon" onClick={() => { onClose(); onManageInvites() }} aria-label={t('chat.inviteLinks')} title={t('chat.inviteLinks')} data-testid="participants-invites"><Link2 /></Button>
+        )}
       </div>
       {onSetRepresentative && agents.length > 0 && (
         <label className="flex items-center gap-2 border-b border-[var(--color-border)] px-3 py-2 text-caption font-medium text-[var(--color-foreground-muted)]">

@@ -67,6 +67,8 @@ interface ThreadPanelProps {
   peerChains?: PeerChain[]
   /** Stops a chain; omitted when the viewer may not stop agents. */
   onCancelPeerChain?: (chainId: string) => Promise<boolean>
+  /** Resend for a failed answer, or ``undefined`` when there is none. */
+  retryFor?: (message: ChatMessage) => (() => void) | undefined
 }
 
 /**
@@ -102,6 +104,7 @@ export default function ThreadPanel({
   onBranchChange,
   peerChains = [],
   onCancelPeerChain,
+  retryFor,
 }: ThreadPanelProps) {
   const { t } = useLocale()
   const bottomRef = useRef<HTMLDivElement>(null)
@@ -252,6 +255,7 @@ export default function ThreadPanel({
                   participants={participants}
                   isMine={msg.participant_id === myParticipantId}
                   roomFiles={roomFiles}
+                  onRetry={retryFor?.(msg)}
                 />
               )
               const placement = placements.get(msg.id)

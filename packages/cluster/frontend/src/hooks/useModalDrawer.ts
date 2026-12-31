@@ -54,7 +54,7 @@ export function useModalDrawer({ open, onClose, panelRef, desktopMinWidth }: {
     const focusable = () => scopes().flatMap(scope => [...scope.querySelectorAll<HTMLElement>(focusableSelector)])
       .filter(element => !element.closest('[inert], [hidden], [aria-hidden="true"]')
         && getComputedStyle(element).visibility !== 'hidden' && getComputedStyle(element).display !== 'none')
-    const initialFocus = () => panel.querySelector<HTMLElement>('[data-drawer-close]') ?? focusable()[0] ?? panel
+    const initialFocus = () => [...panel.querySelectorAll<HTMLElement>('[data-drawer-close]')].find(element => !element.closest('[inert]')) ?? focusable()[0] ?? panel
     initialFocus().focus({ preventScroll: true })
 
     const onKey = (event: KeyboardEvent) => {

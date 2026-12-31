@@ -261,6 +261,8 @@ test('[ROOM-17] launcher clears inbox rows and moves into the phone header witho
   const draft = panel(page).getByRole('textbox', { name: 'Message' })
   await draft.fill('Keep this task open')
   await page.setViewportSize({ width: 375, height: 812 })
+  // The launcher changes its host after the resize; focus returns to it there.
+  await expect(page.locator('.launcher-dock [data-testid="master-chat-launcher"]')).toHaveCount(1)
   await expect(draft).toHaveValue('Keep this task open')
   await page.keyboard.press('Escape')
   await expect(launcher(page)).toBeFocused()

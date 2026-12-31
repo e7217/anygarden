@@ -96,9 +96,11 @@ test('shows a loading placeholder until the history arrives', async ({ page }) =
   await expect(loading).toHaveCount(0)
 })
 
-test('falls back to the empty-room prompt when the history is empty', async ({ page }) => {
+test('[ROOM-22] an empty room without agents offers to add one', async ({ page }) => {
   await stubApi(page, Promise.resolve([]))
   await signInAndOpenRoom(page)
-  await expect(page.getByText('No messages yet')).toBeVisible()
+  await expect(page.getByText('Who will you work with?')).toBeVisible()
   await expect(page.getByTestId('chat-history-loading')).toHaveCount(0)
+  await page.getByTestId('empty-room-add-agent').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
 })

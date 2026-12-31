@@ -1,83 +1,97 @@
-import { useMemo, useRef, type CSSProperties } from 'react'
-import { useModalDrawer } from '@/hooks/useModalDrawer'
-import { X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Plus, SquareCheck } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { useRightSidebarLayout } from '@/hooks/useRightSidebarLayout'
-import TasksSection from '@/components/right-rail/TasksSection'
-import ExecutionRequestsSection from '@/components/right-rail/ExecutionRequestsSection'
-import ExecutionApprovalsSection from '@/components/right-rail/ExecutionApprovalsSection'
-import ProjectExecutionsSection from '@/components/right-rail/ProjectExecutionsSection'
-import FilesSection from '@/components/right-rail/FilesSection'
-import GoalsSection from '@/components/right-rail/GoalsSection'
-import CampaignSection from '@/components/right-rail/CampaignSection'
+import GoalDetail from '@/components/right-rail/GoalDetail'
 import RailResizeHandle from '@/components/right-rail/RailResizeHandle'
-import type { Participant } from '@/pages/ChatPage'
-import { isLinkParticipant } from '@/lib/participants'
-import type { Room } from '@/hooks/useRooms'
+import RoomWorkList from '@/components/right-rail/RoomWorkList'
+import RoutineDetail from '@/components/right-rail/RoutineDetail'
+import TaskDetail from '@/components/right-rail/TaskDetail'
+import WorkPanelHeader from '@/components/right-rail/WorkPanelHeader'
+import { workRowKey } from '@/components/right-rail/WorkRow'
+import { useModalDrawer } from '@/hooks/useModalDrawer'
+import { useRightSidebarLayout } from '@/hooks/useRightSidebarLayout'
+import { useRoomTasks } from '@/hooks/useRoomTasks'
+import type { RoomWorkValue } from '@/hooks/useRoomWork'
 import { useLocale } from '@/i18n/LocaleProvider'
+import type { Participant } from '@/lib/participants'
+import type { WorkItem } from '@/lib/roomWork'
 
 interface RightContextRailProps {
-  roomId: string | null
+  roomId: string
   participants: Record<string, Participant>
-  /** The open room's record, when loaded; decides whether a campaign
-   *  can be started here (#930). */
-  room?: Room | null
-  /** Mobile drawer flag. Desktop ignores this and uses the layout
-   *  context's ``collapsed`` flag instead. */
+  work: RoomWorkValue
+  /** Overlay flag below 1024px. Desktop uses the layout context instead. */
   open: boolean
   onClose: () => void
 }
 
 /**
- * Right-side context rail (#302). Default-collapsed sibling of the
- * left navigation Sidebar; mirrors the same mobile-drawer pattern
- * (``Sidebar.tsx:354-376``) so users carry one mental model.
- *
- * Prioritize pending questions and approvals, then current execution/task
- * summaries and recent results. Routines and shared files remain
- * reachable in a collapsed resource section below the work queue.
+ * The room's right-hand slot (#302): one list of work, or the detail of one
+ * entry in the same place (ROOM-20). Closed until asked for. A thread takes
+ * this slot while it is open. Below 640px the list rises from the bottom and
+ * a detail covers the screen; up to 1024px both slide over from the right.
  */
-export default function RightContextRail({
-  roomId,
-  participants,
-  room = null,
-  open,
-  onClose,
-}: RightContextRailProps) {
+export default function RightContextRail({ roomId, participants, work, open, onClose }: RightContextRailProps) {
   const { t } = useLocale()
-  const { collapsed, width } = useRightSidebarLayout()
+  const { collapsed, setCollapsed, width } = useRightSidebarLayout()
   const panelRef = useRef<HTMLElement>(null)
-  const { desktop, active: drawerActive } = useModalDrawer({ open: open && !!roomId, onClose, panelRef, desktopMinWidth: 1024 })
+  // What is open, deepest last: a run opened from its routine returns there.
+  const [trail, setTrail] = useState<WorkItem[]>([])
+  const [adding, setAdding] = useState(false)
+  const item = trail.at(-1) ?? null
+
+  const goBack = useCallback(() => {
+    const last = trail.at(-1)
+    setTrail(trail.slice(0, -1))
+    if (last) requestAnimationFrame(() => {
+      const row = Array.from(panelRef.current?.querySelectorAll<HTMLElement>(`[data-work-row="${CSS.escape(workRowKey(last))}"]`) ?? [])
+        .find(element => element.offsetParent !== null)
+      row?.focus({ preventScroll: true })
+    })
+  }, [trail])
+  const { desktop, active: drawerActive } = useModalDrawer({ open, onClose: item ? goBack : onClose, panelRef, desktopMinWidth: 1024 })
   const hidden = desktop ? collapsed : !open
+  const close = () => {
+    setTrail([])
+    setAdding(false)
+    if (desktop) setCollapsed(true)
+    else onClose()
+  }
 
-  // #312 — pass full agent participants (not just ids) to
-  // ``GoalsSection`` so the form can render an explicit picker and
-  // rows can resolve agent names locally without an extra fetch.
-  const agentParticipants = useMemo(
-    () =>
-      // #1006 — link-only agents are not assignable room members.
-      Object.values(participants).filter(
-        (p) => p.kind === 'agent' && p.agent_id && !isLinkParticipant(p),
-      ),
-    [participants],
-  )
+  const { list, tasks, routines, goals } = work
+  // The room's list leaves quiet runs out, so a routine loads its own.
+  const routineId = trail.find(entry => entry.kind === 'routine')?.id ?? null
+  const runs = useRoomTasks(routineId ? roomId : null, { goalId: routineId })
+  const taskApi = routineId ? runs : tasks
+  const task = item?.kind === 'task' ? taskApi.tasks.find(entry => entry.id === item.id) : undefined
+  const routine = item?.kind === 'routine' ? list.routines.find(entry => entry.routine.id === item.id) : undefined
+  const campaign = item?.kind === 'goal' ? goals.campaigns.find(entry => entry.id === item.id) : undefined
+  const goal = campaign && (list.goals.find(entry => entry.campaign.id === campaign.id) ?? { campaign, tasks: [] })
+  const source = item && { task: taskApi, routine: routines, goal: goals }[item.kind]
+  const missing = Boolean(item && !task && !routine && !goal)
+  // Deleted, here or elsewhere: step back. A list that failed to load or is
+  // still loading says nothing about whether the entry exists.
+  useEffect(() => {
+    if (missing && source && !source.loading && !source.error) goBack()
+  }, [missing, source, goBack])
 
-  if (!roomId) return null
+  const showDetail = Boolean(task || routine || goal)
+  const openItem = (next: WorkItem) => setTrail(previous => [...previous, next])
+  const detailProps = { onBack: goBack, onClose: close }
 
   return (
     <>
-      {/* Mobile backdrop. Same chrome as the left Sidebar's. */}
       {open && (
         <button
           type="button"
-          aria-label={t('chat.closeContext')}
+          aria-label={t('common.close')}
           data-drawer-overlay="room-context-rail"
           tabIndex={-1}
           className="fixed inset-0 z-30 bg-[var(--color-overlay)] backdrop-blur-[1px] lg:hidden"
-          onClick={onClose}
+          onClick={close}
         />
       )}
-
       <aside
         ref={panelRef}
         id="room-context-rail"
@@ -88,55 +102,54 @@ export default function RightContextRail({
         data-testid="right-rail-root"
         aria-hidden={hidden ? true : undefined}
         inert={hidden}
-        aria-label={t('chat.contextRail')}
+        aria-label={t('chat.tasks')}
         style={{ '--right-rail-w': `${width}px` } as CSSProperties}
-        // #329 — width is staged across breakpoints so the rail no
-        // longer eats a fixed 384px below xl: w-72 (288px) on the
-        // mobile drawer and md desktop, w-80 (320px) on lg, full
-        // w-96 (384px) only at xl+. #760 — desktop width is now the
-        // user's, shared with ThreadPanel through ``--right-rail-w``.
-        // #967 — instead of a 40vw cap the rail shrinks (to 280px at
-        // most) so the chat column keeps ``--chat-min-w``. Only transform and
-        // shadow animate; the width snaps so the chat column reflows once
-        // rather than on every frame.
+        // #760 — desktop width is the user's, shared with ThreadPanel through
+        // ``--right-rail-w``. #967 — the rail shrinks (to 280px at most) so the
+        // chat column keeps ``--chat-min-w``. Only transform and shadow
+        // animate; the width snaps so the chat reflows once.
         className={`
-          fixed inset-y-0 right-0 z-40 flex h-full min-w-0 w-72 flex-col border-l border-[var(--color-border)] bg-[var(--color-surface-alt)]
-          transform transition-[transform,box-shadow] duration-200 ease-out data-[resizing]:transition-none
-          ${open ? 'translate-x-0 shadow-deep' : 'translate-x-full'}
+          fixed inset-x-0 bottom-0 z-40 flex min-w-0 flex-col overflow-hidden border-[var(--color-border)] bg-[var(--color-surface)]
+          transform transition-[transform,box-shadow] duration-200 ease-out motion-reduce:transition-none data-[resizing]:transition-none
+          ${showDetail ? 'h-dvh' : 'max-h-[80dvh] min-h-[40dvh] rounded-t-[var(--radius-lg)] border-t'}
+          sm:inset-y-0 sm:left-auto sm:h-full sm:max-h-none sm:w-96 sm:rounded-none sm:border-l sm:border-t-0
+          ${open ? 'translate-y-0 shadow-deep sm:translate-x-0' : 'translate-y-full sm:translate-x-full sm:translate-y-0'}
           ${collapsed
-            ? 'lg:translate-x-full lg:w-0 lg:overflow-hidden lg:border-l-0'
-            : 'lg:relative lg:z-auto lg:translate-x-0 lg:w-[var(--right-rail-w)] lg:min-w-70 lg:shrink'}
+            ? 'lg:w-0 lg:translate-x-full lg:border-l-0'
+            : 'lg:relative lg:inset-auto lg:z-auto lg:w-[var(--right-rail-w)] lg:min-w-70 lg:translate-x-0 lg:shrink lg:overflow-visible lg:shadow-none'}
         `}
       >
         {!collapsed && <RailResizeHandle panelRef={panelRef} controls="room-context-rail" />}
-        <div data-testid="right-rail-header" className="flex h-14 lg:h-[var(--room-header-h,3.5rem)] shrink-0 items-center justify-between border-b border-[var(--color-border)] px-3">
-          <h2 className="text-caption font-semibold text-[var(--color-foreground-muted)]">
-            {t('chat.context')}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            data-drawer-close
-            className="flex size-[var(--control-icon-size)] items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-foreground-muted)] hover:bg-[var(--color-surface-hover)] lg:hidden"
-            aria-label={t('chat.closeContext')}
+        {/* The list stays mounted under a detail: a half-written answer and
+            the scroll position survive the visit. */}
+        <div className={showDetail ? 'hidden' : 'contents'} inert={showDetail}>
+          <WorkPanelHeader
+            onClose={close}
+            actions={
+              <Button variant="ghost" size="icon" onClick={() => setAdding(value => !value)} aria-expanded={adding} aria-label={t('tasks.create')} title={t('tasks.create')} data-testid="room-work-add-toggle" className="text-[var(--color-foreground-muted)]"><Plus /></Button>
+            }
           >
-            <X className="h-4 w-4" />
-          </button>
+            <SquareCheck aria-hidden="true" className="size-4 shrink-0 text-[var(--color-foreground-muted)]" />
+            {t('chat.tasks')}
+            {list.openCount > 0 && <span className="font-normal tabular-nums text-[var(--color-foreground-muted)]">{list.openCount}</span>}
+          </WorkPanelHeader>
+          <ScrollArea className="min-h-0 min-w-0 flex-1">
+            <RoomWorkList roomId={roomId} participants={participants} work={work} adding={adding} onAddingChange={setAdding} onOpen={openItem} onNavigate={onClose} />
+          </ScrollArea>
         </div>
-
-        <ScrollArea className="min-w-0 flex-1">
-          <ExecutionRequestsSection roomId={roomId} onNavigate={onClose} />
-          <ExecutionApprovalsSection roomId={roomId} onNavigate={onClose} />
-          <ProjectExecutionsSection roomId={roomId} onNavigate={onClose} />
-          <CampaignSection roomId={roomId} room={room} participants={participants} />
-          <TasksSection roomId={roomId} participants={participants} onNavigate={onClose} />
-          <details className="min-w-0 border-t border-[var(--color-border)]">
-            <summary className="min-h-[var(--control-height)] cursor-pointer content-center px-3 py-2 text-caption font-semibold">{t('contextRail.resources')}</summary>
-            <GoalsSection roomId={roomId} agentParticipants={agentParticipants} />
-            <FilesSection roomId={roomId} />
-          </details>
-        </ScrollArea>
+        {showDetail && (
+          <DetailScroll key={workRowKey(item!)}>
+            {task && <TaskDetail task={task} roomId={roomId} participants={participants} api={taskApi} canDelete={!routineId} onNavigate={onClose} {...detailProps} />}
+            {routine && <RoutineDetail row={routine} runs={runs} participants={participants} api={routines} onOpen={openItem} {...detailProps} />}
+            {goal && <GoalDetail group={goal} participants={participants} api={goals} onOpen={openItem} {...detailProps} />}
+          </DetailScroll>
+        )}
       </aside>
     </>
   )
+}
+
+/** The header is the first child and stays put; the rest scrolls. */
+function DetailScroll({ children }: { children: React.ReactNode }) {
+  return <div className="min-h-0 min-w-0 flex-1 overflow-y-auto [&>header]:sticky [&>header]:top-0 [&>header]:z-10 [&>header]:bg-[var(--color-surface)]">{children}</div>
 }

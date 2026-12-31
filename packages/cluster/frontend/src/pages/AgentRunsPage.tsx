@@ -82,7 +82,7 @@ function Approvals({ run }: { run: RunDetail }) {
   )
 }
 
-function Detail({ run, agent, filters }: { run: RunDetail; agent?: string; filters: Filters }) {
+function Detail({ run, agent, room, filters }: { run: RunDetail; agent?: string; room?: string; filters: Filters }) {
   const { t, formatDate } = useLocale()
   return (
     <div
@@ -134,7 +134,7 @@ function Detail({ run, agent, filters }: { run: RunDetail; agent?: string; filte
               {run[direction].map((item) => (
                 <Link
                   key={item.request_id}
-                  to={runsPath(agent, item.request_id)}
+                  to={runsPath(agent, item.request_id, room)}
                   state={{ filters }}
                   className="flex min-h-[var(--target-touch)] items-center gap-2 border-b border-[var(--color-border)] py-2 hover:text-[var(--color-brand-text)]"
                 >
@@ -162,6 +162,7 @@ export default function AgentRunsPage() {
   const location = useLocation()
   const [params] = useSearchParams()
   const agent = params.get('agent') || undefined
+  const room = params.get('room') || undefined
   const selected = params.get('run') || undefined
   const filters: Filters = location.state?.filters ?? empty
   const { q, status, pages } = filters
@@ -183,21 +184,21 @@ export default function AgentRunsPage() {
     navigate(runsPath(undefined, latest.data?.[0]?.request_id), { replace: true })
   }, [focus, latest.data, latest.error, navigate])
 
-  const list = useRunResource<Run[]>(runQuery(PAGE_SIZE + 1, agent, q, status, pages.at(-1)))
+  const list = useRunResource<Run[]>(runQuery(PAGE_SIZE + 1, agent, q, status, pages.at(-1), room))
   const detail = useRunResource<RunDetail>(selected ? '/api/v1/turns/' + encodeURIComponent(selected) : null)
   if ([list.error, detail.error, latest.error].some((code) => code === 401 || code === 403))
     return <Navigate to="/" replace />
   const rows = list.data?.slice(0, PAGE_SIZE)
   const next = (list.data?.length ?? 0) > PAGE_SIZE
   const last = rows?.at(-1)
-  const filtered = !!(q || status || agent)
-  function apply(changes: Partial<Filters>, target = agent) {
-    navigate(runsPath(target), { replace: true, state: { filters: { ...filters, pages: [], ...changes } } })
+  const filtered = !!(q || status || agent || room)
+  function apply(changes: Partial<Filters>, target = agent, targetRoom = room) {
+    navigate(runsPath(target, undefined, targetRoom), { replace: true, state: { filters: { ...filters, pages: [], ...changes } } })
   }
   function page(cursor?: RunCursor) {
     apply({ pages: cursor ? [...pages, cursor] : pages.slice(0, -1) })
   }
-  const open = (id?: string) => navigate(runsPath(agent, id), { state: { filters }, replace: !id })
+  const open = (id?: string) => navigate(runsPath(agent, id, room), { state: { filters }, replace: !id })
 
   return (
     <PageShell
@@ -293,17 +294,17 @@ export default function AgentRunsPage() {
                 aria-label={t('agentLinks.reset')}
                 onClick={() => {
                   setDraft('')
-                  apply(empty, '')
+                  apply(empty, '', '')
                 }}
               >
                 <span className="truncate">
-                  {agent ? rows?.[0]?.agent_name || t('runs.agent') : t('agentLinks.reset')}
+                  {agent ? rows?.[0]?.agent_name || t('runs.agent') : room ? rows?.[0]?.room_name || t('runs.room') : t('agentLinks.reset')}
                 </span>
                 <X />
               </Button>
             )}
           </form>
-          <div className="min-h-0 flex-1 overflow-y-auto" key={JSON.stringify([agent, q, status, pages.length])}>
+          <div className="min-h-0 flex-1 overflow-y-auto" key={JSON.stringify([agent, room, q, status, pages.length])}>
             {latest.error && <Retry retry={latest.refresh} />}
             {list.error ? (
               <Retry retry={list.refresh} />
@@ -393,7 +394,7 @@ export default function AgentRunsPage() {
             {detail.error ? (
               <Retry retry={detail.refresh} missing={detail.error === 404} />
             ) : detail.data ? (
-              <Detail run={detail.data} agent={agent} filters={filters} />
+              <Detail run={detail.data} agent={agent} room={room} filters={filters} />
             ) : (
               <p role="status">{t('common.loading')}</p>
             )}

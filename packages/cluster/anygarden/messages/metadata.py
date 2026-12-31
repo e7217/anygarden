@@ -24,6 +24,10 @@ TURN_PROOF_METADATA_KEYS = frozenset(
 # turn that is not its own.
 REPLY_REQUEST_ID_KEY = "reply_to_request_id"
 
+# ROOM-24 — the message a failed answer was for, so its author can send it
+# again. The server sets it from the turn; a caller-supplied one is dropped.
+RETRY_MESSAGE_ID_KEY = "retry_message_id"
+
 
 def strip_turn_proof(
     metadata: dict[str, Any], *, correlate_reply: bool = False
@@ -38,7 +42,8 @@ def strip_turn_proof(
     stripped = {
         key: value
         for key, value in metadata.items()
-        if key not in TURN_PROOF_METADATA_KEYS and key != REPLY_REQUEST_ID_KEY
+        if key not in TURN_PROOF_METADATA_KEYS
+        and key not in (REPLY_REQUEST_ID_KEY, RETRY_MESSAGE_ID_KEY)
     }
     request_id = metadata.get("request_id")
     if correlate_reply and isinstance(request_id, str):

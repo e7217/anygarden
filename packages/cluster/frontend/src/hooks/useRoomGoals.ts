@@ -21,7 +21,7 @@ export interface UseRoomGoalsValue {
 
 /**
  * Subscribe to all goals whose ``report_room_id`` is the active
- * room (#302). The right-rail GoalsSection consumes this; passing
+ * room (#302). The right-rail work panel consumes this; passing
  * ``null`` suspends fetching.
  */
 export function useRoomGoals(roomId: string | null): UseRoomGoalsValue {
@@ -42,7 +42,8 @@ export function useRoomGoals(roomId: string | null): UseRoomGoalsValue {
       const goals = await listRoomGoals(roomId)
       if (accepts()) setSnapshot({ scope, goals, loading: false, error: null })
     } catch (error) {
-      if (accepts()) setSnapshot({ scope, goals: [], loading: false, error: error instanceof Error ? error.message : String(error) })
+      // Keep what is already shown; these reload often.
+      if (accepts()) setSnapshot(previous => ({ scope, goals: previous.scope === scope ? previous.goals : [], loading: false, error: error instanceof Error ? error.message : String(error) }))
     }
   }, [roomId, scope, isCurrent])
 
@@ -55,8 +56,23 @@ export function useRoomGoals(roomId: string | null): UseRoomGoalsValue {
   useEffect(() => {
     if (!roomId) return
     const handler = () => { void refresh() }
+    // The server announces a routine's runs, not the routine: a run that
+    // starts or ends moves the next time and the failure count.
+    const onTask = (event: Event) => {
+      const task = (event as CustomEvent<{ task?: { room_id?: string; goal_id?: string | null } }>).detail?.task
+      if (task?.goal_id && task.room_id === roomId) void refresh()
+    }
+    const onReconnect = (event: Event) => {
+      if ((event as CustomEvent<{ room_id?: string }>).detail?.room_id === roomId) void refresh()
+    }
     window.addEventListener('anygarden:goal:updated', handler)
-    return () => window.removeEventListener('anygarden:goal:updated', handler)
+    window.addEventListener('anygarden:task:updated', onTask)
+    window.addEventListener('anygarden:ws:reconnected', onReconnect)
+    return () => {
+      window.removeEventListener('anygarden:goal:updated', handler)
+      window.removeEventListener('anygarden:task:updated', onTask)
+      window.removeEventListener('anygarden:ws:reconnected', onReconnect)
+    }
   }, [roomId, refresh])
 
   const mutate = useCallback(async (action: () => Promise<unknown>) => {

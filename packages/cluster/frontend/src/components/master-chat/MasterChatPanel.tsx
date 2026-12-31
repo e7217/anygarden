@@ -30,7 +30,7 @@ const PANEL_ID = 'master-chat-panel'
 // Space the panel keeps from the window: the side gutters, and above the
 // launcher (48px) the gap between them plus the top gutter.
 const GUTTER = 24
-const LAUNCHER_AND_GAP = 48 + 12
+const LAUNCHER_AND_GAP = 44 + 12
 
 function avatarKind(raw: string | null): AvatarKind | null {
   return raw === 'emoji' || raw === 'lucide' ? raw : null
@@ -86,7 +86,7 @@ export default function MasterChatPanel({ agent, onClose, onOpenFull, size, chil
       style={{ '--master-chat-w': `${size.width}px`, '--master-chat-h': `${size.height}px` } as CSSProperties}
       // The saved size is capped by the window here, not rewritten, so a
       // window made smaller for a moment gives the size back when it grows.
-      className="master-chat-panel pointer-events-auto relative flex flex-col bg-[var(--color-surface)] text-[var(--color-foreground)] max-md:fixed max-md:inset-0 md:h-[min(var(--master-chat-h),calc(100dvh-var(--master-chat-bottom)-3rem-var(--space-6)-var(--space-3)))] md:w-[min(var(--master-chat-w),calc(100vw-2*var(--space-6)))] md:rounded-[var(--radius-lg)] md:border md:border-[var(--color-border)] md:shadow-deep"
+      className="master-chat-panel pointer-events-auto relative flex flex-col bg-[var(--color-surface)] text-[var(--color-foreground)] max-md:fixed max-md:inset-0 md:h-[min(var(--master-chat-h),calc(100dvh-var(--master-chat-bottom)-var(--control-lg-height)-var(--space-6)-var(--space-3)))] md:w-[min(var(--master-chat-w),calc(100vw-2*var(--space-6)))] md:rounded-[var(--radius-lg)] md:border md:border-[var(--color-border)] md:shadow-deep"
     >
       <PanelResizeHandle
         panelRef={panelRef}

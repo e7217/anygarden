@@ -139,7 +139,6 @@ test('shared room keyboard dialog, language and room navigation', async ({ page 
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(trigger).toBeFocused()
-  await page.getByRole('button', { name: 'Product', exact: true }).click()
   let release!: () => void
   let waiting = false
   const held = new Promise<void>(resolve => { release = resolve })

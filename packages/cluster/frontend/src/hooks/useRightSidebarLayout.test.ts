@@ -13,37 +13,16 @@ import {
   useRightSidebarLayout,
 } from './useRightSidebarLayout'
 
-const STORAGE_KEY = 'anygarden_right_sidebar_collapsed'
+const STORAGE_KEY = 'anygarden_room_work_open'
+const OLD_KEY = 'anygarden_right_sidebar_collapsed'
 const WIDTH_KEY = 'anygarden_right_sidebar_width'
 
 function wrap({ children }: { children: ReactNode }) {
   return createElement(RightSidebarLayoutProvider, null, children)
 }
 
-// jsdom does not implement matchMedia. Each test that exercises the
-// no-localStorage default needs a deterministic answer for the
-// (min-width: 1024px) media query.
-function mockMatchMedia(matches: boolean): void {
-  Object.defineProperty(window, 'matchMedia', {
-    writable: true,
-    configurable: true,
-    value: vi.fn().mockImplementation((query: string) => ({
-      matches,
-      media: query,
-      onchange: null,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })),
-  })
-}
-
 beforeEach(() => {
   localStorage.clear()
-  // Default to "lg viewport" so tests that don't care about the
-  // viewport branch (hydrate/toggle/setCollapsed) get a stable
-  // matchMedia. Tests that *do* care override per-case.
-  mockMatchMedia(true)
 })
 
 afterEach(() => {
@@ -62,68 +41,41 @@ describe('useRightSidebarLayout', () => {
     }
   })
 
-  it('defaults collapsed=false on lg+ viewport when localStorage has no value', () => {
-    // #329 — at >=1024px the chat canvas already has room for both the
-    // sidebar and the rail, so the rail starts open. Users still get
-    // their persisted preference back if they ever toggled it.
-    mockMatchMedia(true)
+  it('starts closed when nothing was chosen, and records nothing', () => {
     const { result } = renderHook(() => useRightSidebarLayout(), { wrapper: wrap })
-    expect(result.current.collapsed).toBe(false)
+    expect(result.current.collapsed).toBe(true)
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 
-  it('defaults collapsed=true on sub-lg viewport when localStorage has no value', () => {
-    // #329 — under 1024px the conversation needs the width more than
-    // the context rail does, so default to collapsed. The previous
-    // policy (collapsed regardless of viewport) is preserved here for
-    // narrow screens.
-    mockMatchMedia(false)
+  it('ignores the older key, which was written on every visit', () => {
+    localStorage.setItem(OLD_KEY, 'false')
     const { result } = renderHook(() => useRightSidebarLayout(), { wrapper: wrap })
     expect(result.current.collapsed).toBe(true)
   })
 
-  it('hydrates collapsed=false from localStorage on first render', () => {
-    localStorage.setItem(STORAGE_KEY, 'false')
-    // Even when the viewport policy would say "collapsed", an explicit
-    // user choice in localStorage wins.
-    mockMatchMedia(false)
-    const { result } = renderHook(() => useRightSidebarLayout(), { wrapper: wrap })
-    expect(result.current.collapsed).toBe(false)
-  })
-
-  it('hydrates collapsed=true from localStorage on first render', () => {
+  it('reopens for someone who left it open', () => {
     localStorage.setItem(STORAGE_KEY, 'true')
-    // And vice versa — the lg+ viewport default does not override an
-    // explicit "collapsed" persisted preference.
-    mockMatchMedia(true)
     const { result } = renderHook(() => useRightSidebarLayout(), { wrapper: wrap })
-    expect(result.current.collapsed).toBe(true)
+    expect(result.current.collapsed).toBe(false)
   })
 
-  it('toggleCollapsed flips the boolean and persists it to localStorage', () => {
-    // Sub-lg viewport so the initial default is collapsed=true and the
-    // toggle assertions stay ordered the way the test reads.
-    mockMatchMedia(false)
+  it('toggleCollapsed flips the state and remembers it', () => {
     const { result } = renderHook(() => useRightSidebarLayout(), { wrapper: wrap })
-    expect(result.current.collapsed).toBe(true)
-
     act(() => { result.current.toggleCollapsed() })
     expect(result.current.collapsed).toBe(false)
-    expect(localStorage.getItem(STORAGE_KEY)).toBe('false')
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('true')
 
     act(() => { result.current.toggleCollapsed() })
     expect(result.current.collapsed).toBe(true)
-    expect(localStorage.getItem(STORAGE_KEY)).toBe('true')
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('false')
   })
 
   it('setCollapsed writes the exact value', () => {
     const { result } = renderHook(() => useRightSidebarLayout(), { wrapper: wrap })
     act(() => { result.current.setCollapsed(false) })
-    expect(result.current.collapsed).toBe(false)
-    expect(localStorage.getItem(STORAGE_KEY)).toBe('false')
-
-    act(() => { result.current.setCollapsed(true) })
-    expect(result.current.collapsed).toBe(true)
     expect(localStorage.getItem(STORAGE_KEY)).toBe('true')
+    act(() => { result.current.setCollapsed(true) })
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('false')
   })
 })
 

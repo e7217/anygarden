@@ -8,7 +8,7 @@ import { useLocale } from '@/i18n/LocaleProvider'
  *
  * Sits inside ``RoomTreeNodeView`` on the right edge of the row.
  * The parent row uses the ``group`` / ``group-hover`` pattern used
- * elsewhere in the codebase (``TaskPanel``, ``MessageBubble``) so
+ * elsewhere in the codebase (``MessageBubble``) so
  * the trigger fades in on hover without reserving horizontal space
  * at rest.
  *

@@ -70,6 +70,8 @@ export interface Task {
   // Optional — populated only when the server has run the #302
   // migration. Older servers omit them; consumers must guard accordingly.
   goal_id?: string | null
+  /** The goal (campaign) whose cycle this task is (#930). */
+  campaign_id?: string | null
   triggered_by?: string | null
   spec?: string | null
   result_markdown?: string | null
@@ -196,7 +198,13 @@ export function useRoomTasks(
       if (detail?.operating_room_id === roomId) void refresh()
     }
     window.addEventListener('anygarden:execution:updated', executionHandler)
+    // Frames sent while the socket was down are lost: reload on reconnect.
+    const onReconnect = (event: Event) => {
+      if ((event as CustomEvent<{ room_id?: string }>).detail?.room_id === roomId) void refresh()
+    }
+    window.addEventListener('anygarden:ws:reconnected', onReconnect)
     return () => {
+      window.removeEventListener('anygarden:ws:reconnected', onReconnect)
       window.removeEventListener('anygarden:task:updated', handler)
       window.removeEventListener('anygarden:execution:updated', executionHandler)
     }

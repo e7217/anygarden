@@ -722,6 +722,13 @@ code, pre, kbd, samp {
   border-radius: var(--radius-md);
 }
 
+/* A modal drawer makes the page behind it inert; a button that cannot be
+   pressed must not cover the drawer. */
+.master-chat-widget[inert],
+[inert] .master-chat-widget {
+  visibility: hidden;
+}
+
 /* ROOM-17 (#1073) — the master chat panel rises from its launcher. */
 .master-chat-panel {
   animation: dialog-enter var(--overlay-duration) cubic-bezier(0.16, 1, 0.3, 1);

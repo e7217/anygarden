@@ -1,4 +1,4 @@
-import { CheckCircle2, Circle, Clock, PauseCircle, XCircle } from 'lucide-react'
+import { CheckCircle2, Circle, LoaderCircle, PauseCircle, XCircle } from 'lucide-react'
 
 // #319 — ``blocked`` / ``failed`` are system-set statuses (the goals
 // sweeper stamps ``failed`` on pickup/execution timeouts; agents can
@@ -6,7 +6,7 @@ import { CheckCircle2, Circle, Clock, PauseCircle, XCircle } from 'lucide-react'
 // keeps its own icon shape so the list never relies on color alone.
 export const STATUS_ICON: Record<string, typeof Circle> = {
   todo: Circle,
-  in_progress: Clock,
+  in_progress: LoaderCircle,
   done: CheckCircle2,
   blocked: PauseCircle,
   failed: XCircle,

@@ -98,6 +98,8 @@ class TaskOut(BaseModel):
     # so the frontend can render an "⚙ from <Goal title>" attribution
     # chip without a second round-trip.
     goal_id: Optional[str] = None
+    # #930 — the metric goal whose cycle this task is, so a list can nest it.
+    campaign_id: Optional[str] = None
     triggered_by: str = "manual"
     is_interesting: bool = False
     spec: str | None = None
@@ -235,6 +237,7 @@ async def _to_out(
         source_message_id=task.source_message_id,
         source_thread_root_id=await source_thread_root_id(db, task),
         goal_id=task.goal_id,
+        campaign_id=task.campaign_id,
         triggered_by=task.triggered_by,
         is_interesting=task.is_interesting,
         spec=task.spec,

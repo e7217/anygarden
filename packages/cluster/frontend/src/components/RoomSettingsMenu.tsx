@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { Activity, FolderOpen, FolderPlus, Image as ImageIcon, Link2, LogOut, MoreHorizontal, OctagonX, Search, Settings, Trash2, UserPlus } from 'lucide-react'
+import { FileText, FolderOpen, FolderPlus, History, LogOut, MoreHorizontal, OctagonX, Search, Settings, Trash2 } from 'lucide-react'
 import { useLocale } from '@/i18n/LocaleProvider'
 
 /**
@@ -25,104 +25,54 @@ import { useLocale } from '@/i18n/LocaleProvider'
 export interface RoomSettingsMenuProps {
   onCreateSubRoom?: () => void
   onEditRoom?: () => void
-  onManageInvites?: () => void
-  onManageAgents?: () => void
+  /** Passed only while a folder is requested or connected here. */
   onManageWorkspaces?: () => void
-  /** #329 Phase 4 — search trigger. Mirrors the header's direct
-   *  search button for narrow viewports where the icon is hidden
-   *  (sub-sm). Mobile users can't type ⌘K, so they need a menu
-   *  fallback. */
+  /** Phone fallback: the header has its own search button when it fits,
+   *  so this entry shows only while that button is hidden. */
   onSearch?: () => void
-  /** #329 Phase 3 — agent-produced artifacts viewer. Available to
-   *  every room member (no admin gate); kept here in the overflow
-   *  menu so the header strip doesn't grow another inline icon. */
-  onShowArtifacts?: () => void
-  /** #429 — admin-only room activity / multi-agent flow viewer. Gated
-   *  by the caller (passed only when ``user.is_admin``); the endpoint is
-   *  admin-only too. */
-  onShowRoomActivity?: () => void
+  /** Files shared with every agent, and the ones the conversation made. */
+  onShowFiles?: () => void
+  /** Admins only: the run history filtered to this room. */
+  onShowRuns?: () => void
   onStopAllAgents?: () => void
-  /** ROOM-05 — leave the room yourself. Caller omits it for DMs and
-   *  when the viewer has no participant row; the caller confirms. */
+  /** ROOM-05 — leave the room yourself. Callers omit it when leaving is
+   *  not possible; the caller confirms. */
   onLeaveRoom?: () => void
   onDeleteRoom?: () => void
+  /** Called as the menu opens, to refresh what decides its entries. */
+  onOpen?: () => void
 }
 
 export default function RoomSettingsMenu({
   onCreateSubRoom,
   onEditRoom,
-  onManageInvites,
-  onManageAgents,
   onManageWorkspaces,
   onSearch,
-  onShowArtifacts,
-  onShowRoomActivity,
+  onShowFiles,
+  onShowRuns,
   onStopAllAgents,
   onLeaveRoom,
   onDeleteRoom,
+  onOpen,
 }: RoomSettingsMenuProps) {
   const { t } = useLocale()
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
-  const browseActions = [
-    onSearch && {
-      label: t('chat.searchMessages'),
-      icon: <Search className="h-4 w-4" />,
-      onClick: onSearch,
-      testId: 'room-menu-search',
-    },
-    onShowArtifacts && {
-      label: t('chat.artifacts'),
-      icon: <ImageIcon className="h-4 w-4" />,
-      onClick: onShowArtifacts,
-      testId: 'room-menu-artifacts',
-    },
-    onShowRoomActivity && {
-      label: t('chat.roomActivity'),
-      icon: <Activity className="h-4 w-4" />,
-      onClick: onShowRoomActivity,
-      testId: 'room-menu-activity',
-    },
-  ].filter(Boolean)
   const safeActions = [
-    ...browseActions,
-    onCreateSubRoom && {
-      label: t('chat.createSubRoom'),
-      icon: <FolderPlus className="h-4 w-4" />,
-      onClick: onCreateSubRoom,
-      testId: 'room-menu-new-sub-room',
-    },
-    onEditRoom && {
-      label: t('chat.editRoom'),
-      icon: <Settings className="h-4 w-4" />,
-      onClick: onEditRoom,
-      testId: 'room-menu-edit',
-    },
-    onManageInvites && {
-      label: t('chat.inviteLinks'),
-      icon: <Link2 className="h-4 w-4" />,
-      onClick: onManageInvites,
-      testId: 'room-menu-invites',
-    },
-    onManageAgents && {
-      label: t('chat.manageAgents'),
-      icon: <UserPlus className="h-4 w-4" />,
-      onClick: onManageAgents,
-      testId: 'room-menu-agents',
-    },
-    onManageWorkspaces && {
-      label: t('workspace.roomTitle'),
-      icon: <FolderOpen className="h-4 w-4" />,
-      onClick: onManageWorkspaces,
-      testId: 'room-menu-workspaces',
-    },
+    onSearch && { label: t('chat.searchMessages'), icon: <Search className="h-4 w-4" />, onClick: onSearch, testId: 'room-menu-search', narrowOnly: true },
+    onShowFiles && { label: t('chat.files'), icon: <FileText className="h-4 w-4" />, onClick: onShowFiles, testId: 'room-menu-files' },
+    onShowRuns && { label: t('runs.title'), icon: <History className="h-4 w-4" />, onClick: onShowRuns, testId: 'room-menu-runs' },
+    onCreateSubRoom && { label: t('chat.createSubRoom'), icon: <FolderPlus className="h-4 w-4" />, onClick: onCreateSubRoom, testId: 'room-menu-new-sub-room' },
+    onEditRoom && { label: t('chat.editRoom'), icon: <Settings className="h-4 w-4" />, onClick: onEditRoom, testId: 'room-menu-edit' },
+    onManageWorkspaces && { label: t('workspace.roomTitle'), icon: <FolderOpen className="h-4 w-4" />, onClick: onManageWorkspaces, testId: 'room-menu-workspaces' },
   ].filter(Boolean) as {
     label: string
     icon: ReactNode
     onClick: () => void
-    testId?: string
+    testId: string
+    narrowOnly?: boolean
   }[]
 
   // NOTE: hooks run BEFORE any conditional return so the call order
@@ -174,7 +124,10 @@ export default function RoomSettingsMenu({
         ref={triggerRef}
         variant="ghost"
         size="icon"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (!open) onOpen?.()
+          setOpen(!open)
+        }}
         title={t('chat.roomSettings')}
         aria-label={t('chat.roomSettings')}
         // Paired with ``role="group"`` on the flyout — ``dialog``
@@ -198,8 +151,8 @@ export default function RoomSettingsMenu({
           className="absolute right-0 top-full z-40 mt-1 w-64 max-w-[calc(100vw-2rem)] max-h-[70dvh] overflow-y-auto rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-deep"
         >
           <ul className="py-1">
-            {safeActions.map((a, index) => (
-              <li key={a.label} className={index > 0 && index === browseActions.length ? 'mt-2' : undefined}>
+            {safeActions.map((a) => (
+              <li key={a.testId} className={a.narrowOnly ? '@[30rem]/header:hidden' : undefined}>
                 <button
                   type="button"
                   onClick={() => handleSelect(a.onClick)}

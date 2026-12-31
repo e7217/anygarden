@@ -6,7 +6,9 @@ import RoomQueryBanner from '@/components/RoomQueryBanner'
 import BrailleSpinner from '@/components/BrailleSpinner'
 import TurnCancelControl from '@/components/TurnCancelControl'
 import Elapsed from '@/components/Elapsed'
-import { MessageSquare } from 'lucide-react'
+import { Plus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import type { Task } from '@/hooks/useRoomTasks'
 import type { ChatMessage } from '@/hooks/useWebSocket'
 import type { Participant } from '@/pages/ChatPage'
 import { useRooms } from '@/hooks/useRooms'
@@ -33,6 +35,8 @@ interface ChatAreaProps {
   /** An empty 1:1 conversation: the agent's name, for the examples to start with. */
   starterName?: string
   onPickStarter?: (text: string) => void
+  /** An empty room without agents: offers to add one. */
+  onAddAgent?: () => void
   focusedMessageId?: string | null
   participants: Record<string, Participant>
   myParticipantId: string | null
@@ -55,6 +59,10 @@ interface ChatAreaProps {
   activeThreadRootId?: string | null
   selectedBranch?: PeerBranch | null
   onOpenThread?: (rootMessageId: string, branch?: PeerBranch) => void
+  /** Tasks by the message they came from; marks that message's thread. */
+  taskByMessage?: Record<string, Task>
+  /** Resend for a failed answer, or ``undefined`` when there is none. */
+  retryFor?: (message: ChatMessage) => (() => void) | undefined
   /** ENG-09 — show a stop control beside working agents. Off for guests,
    *  whom the cancel endpoint rejects. */
   canCancelTurns?: boolean
@@ -92,6 +100,7 @@ export default function ChatArea({
   loading = false,
   starterName,
   onPickStarter,
+  onAddAgent,
   focusedMessageId,
   participants,
   myParticipantId,
@@ -104,6 +113,8 @@ export default function ChatArea({
   activeThreadRootId,
   selectedBranch,
   onOpenThread,
+  taskByMessage,
+  retryFor,
   canCancelTurns = true,
   openTurns = [],
   onCancelTurns,
@@ -125,6 +136,10 @@ export default function ChatArea({
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set())
   const { rooms, agentDMs } = useRooms()
   const timeline = threadIndex ? threadIndex.roots : messages
+  // Bubbles are memoised, so they get one opener for the life of the list.
+  const openThreadRef = useRef(onOpenThread)
+  useEffect(() => { openThreadRef.current = onOpenThread })
+  const replyTo = useCallback((id: string) => openThreadRef.current?.(id), [])
 
   // Room-name resolver — checks regular project rooms first, then
   // agent DMs. Mirrors the lookup ``ChatPage.currentRoom`` does.
@@ -310,13 +325,31 @@ export default function ChatArea({
   // A reader inspecting an older request should not be pulled to the
   // latest answer when a branch or its parent finishes.
   const followLatest = useRef(true)
+  const lastTop = useRef(0)
+  // Names, work traces and task marks load after the messages and make them
+  // taller. Until the reader does something, a room just opened keeps to its
+  // end; later growth, such as a disclosure being opened, must not scroll.
+  const opening = useRef(true)
+  const focusedRef = useRef(focusedMessageId)
+  focusedRef.current = focusedMessageId
   useEffect(() => {
     followLatest.current = true
+    opening.current = true
   }, [currentRoomId])
+  const settle = () => { opening.current = false }
+  const columnRef = useCallback((column: HTMLDivElement | null) => {
+    if (!column || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      if (opening.current && followLatest.current && !focusedRef.current) scrollToEnd(column)
+    })
+    observer.observe(column)
+    return () => observer.disconnect()
+  }, [])
   useEffect(() => {
     if (focusedMessageId || !followLatest.current) return
     scrollToEnd(bottomRef.current)
-  }, [messages, typingNames.length, focusedMessageId])
+    // A message that becomes a task gains a row.
+  }, [messages, typingNames.length, focusedMessageId, taskByMessage])
 
   // Screen readers hear each finished message that arrives while the room
   // is open — not the history loaded on entry, older pages, or one's own
@@ -362,9 +395,10 @@ export default function ChatArea({
   if (messages.length === 0) {
     return (
       <div className="chat-column flex flex-1 flex-col items-center justify-center bg-[var(--color-surface)] py-4 text-center">
-        <MessageSquare className="mb-4 h-12 w-12 text-[var(--color-foreground-subtle)] opacity-60" />
-        <p className="text-lead text-[var(--color-foreground)]">{t('chat.noMessages')}</p>
-        <p className="text-caption font-medium text-[var(--color-foreground-muted)] mt-1">{t('chat.startConversation')}</p>
+        <p className="text-lead text-[var(--color-foreground)]">{t(onAddAgent ? 'chat.whoWorks' : 'chat.noMessages')}</p>
+        {onAddAgent && (
+          <Button className="mt-4" onClick={onAddAgent} data-testid="empty-room-add-agent"><Plus />{t('chat.addAgent')}</Button>
+        )}
       </div>
     )
   }
@@ -384,14 +418,21 @@ export default function ChatArea({
       <ScrollArea
         className="flex-1 bg-[var(--color-surface)]"
         ref={scrollRootRef}
+        onPointerDownCapture={settle}
+        onWheelCapture={settle}
+        onKeyDownCapture={settle}
         onScrollCapture={event => {
           const viewport = getViewport()
           if (viewport && event.target === viewport) {
-            followLatest.current = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop < 24
+            // Only going up means reading back; a smooth scroll to the end
+            // passes through the middle too.
+            if (viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop < 24) followLatest.current = true
+            else if (viewport.scrollTop < lastTop.current) followLatest.current = false
+            lastTop.current = viewport.scrollTop
           }
         }}
       >
-        <div data-testid="chat-column" className="chat-column flex flex-col gap-5 py-4">
+        <div ref={columnRef} data-testid="chat-column" className="chat-column flex flex-col gap-5 py-4">
           {/* With a thread index, only top-level messages appear here —
               replies live in the panel. ``roots`` preserves stream order
               and keeps orphaned replies (root outside the loaded
@@ -412,6 +453,8 @@ export default function ChatArea({
                   isMine={msg.participant_id === myParticipantId}
                   pendingQueryIds={pendingQueryIds}
                   roomFiles={roomFiles}
+                  onReply={hostsThread && onOpenThread ? replyTo : undefined}
+                  onRetry={retryFor?.(msg)}
                 />
                 {/* An orphaned reply renders here so it isn't lost, but it
                     cannot host a thread — the server rejects a thread rooted
@@ -424,6 +467,7 @@ export default function ChatArea({
                     participants={participants}
                     isMine={alignsRight(msg, msg.participant_id === myParticipantId)}
                     active={activeThreadRootId === msg.id}
+                    task={taskByMessage?.[msg.id]}
                     selectedBranch={activeThreadRootId === msg.id ? selectedBranch : null}
                     onOpen={onOpenThread}
                     workingNames={threadTypingIds.get(msg.id)?.map(nameOf)}

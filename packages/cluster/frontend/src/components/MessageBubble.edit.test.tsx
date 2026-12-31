@@ -146,3 +146,23 @@ describe('MessageBubble session reset notice (#986)', () => {
     expect(screen.queryByText('(left the room)')).toBeNull()
   })
 })
+
+describe('MessageBubble touch menu and retry', () => {
+  it('[ROOM-22] gathers reply, edit, bookmark and delete behind one button', () => {
+    const onReply = vi.fn()
+    render(<MessageBubble message={msg()} participants={participants} isMine onReply={onReply} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Message actions' }))
+    for (const key of ['edit', 'bookmark', 'delete']) expect(screen.getByTestId(`message-action-${key}`)).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('message-action-reply'))
+    expect(onReply).toHaveBeenCalledWith('m1')
+    expect(screen.queryByTestId('message-action-reply')).toBeNull()
+  })
+
+  it('[ROOM-24] retries a failed answer once', () => {
+    const onRetry = vi.fn()
+    render(<MessageBubble message={msg({ participant_id: 'bot' })} participants={participants} isMine={false} onRetry={onRetry} />)
+    fireEvent.click(screen.getByTestId('message-retry'))
+    expect(onRetry).toHaveBeenCalledOnce()
+    expect(screen.queryByTestId('message-retry')).toBeNull()
+  })
+})

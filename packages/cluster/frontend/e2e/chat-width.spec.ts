@@ -163,6 +163,7 @@ async function collapseRight(page: Page) {
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('anygarden_locale', 'en')
+    localStorage.setItem('anygarden_room_work_open', 'true')
   })
   await stubWebSocket(page)
   await stubApi(page)

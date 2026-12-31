@@ -2,17 +2,15 @@ import { MessageSquareReply } from 'lucide-react'
 import BrailleSpinner from '@/components/BrailleSpinner'
 import TurnCancelControl from '@/components/TurnCancelControl'
 import Elapsed from '@/components/Elapsed'
-import { EntityAvatar, type EntityKind } from '@/components/EntityAvatar'
 import type { ChatMessage } from '@/hooks/useWebSocket'
 import type { Participant } from '@/pages/ChatPage'
 import { formatMessageTimestamp } from '@/lib/datetime'
+import { TaskStatusIcon } from '@/components/right-rail/WorkRow'
+import type { Task } from '@/hooks/useRoomTasks'
 import { useLocale } from '@/i18n/LocaleProvider'
-import { replyCount, lastReplyAt, threadParticipantIds, type ThreadIndex } from '@/lib/threads'
+import { replyCount, lastReplyAt, type ThreadIndex } from '@/lib/threads'
 import type { PeerBranch, PeerChain } from '@/lib/peerChains'
 import PeerThreadSummary from '@/components/peer-chains/PeerThreadSummary'
-
-/** Avatars shown before the count collapses into "+N". */
-const MAX_AVATARS = 3
 
 export interface ThreadReplyAffordanceProps {
   root: ChatMessage
@@ -22,6 +20,8 @@ export interface ThreadReplyAffordanceProps {
   isMine: boolean
   /** True when this thread is the one open in the side panel. */
   active: boolean
+  /** The task this message became; its status leads the pill. */
+  task?: Task
   selectedBranch?: PeerBranch | null
   onOpen: (rootMessageId: string, branch?: PeerBranch) => void
   /** ENG-09 — agents answering inside this thread right now. */
@@ -42,11 +42,10 @@ export interface ThreadReplyAffordanceProps {
 /**
  * The control that opens a message's thread.
  *
- * Two states, because they answer different questions. A thread with
- * replies advertises itself — who is in it and when it last moved, so
- * the reader can decide whether to open it without doing so. A thread
- * with none is just an offer, and stays quiet until hover so an empty
- * room doesn't read as a wall of buttons.
+ * Two states. A thread with replies, or a message that became a task,
+ * shows a small pill: the task's status, then how many replies. A message
+ * with neither only offers a thread, on hover; touch has it in the
+ * message's menu so the timeline is not a wall of buttons.
  *
  * #1013 — while agents ask agents under this message, the row is also
  * where that shows: one progress line, one stop, and on hover who asked
@@ -64,6 +63,7 @@ export default function ThreadReplyAffordance(props: ThreadReplyAffordanceProps)
     workingSince,
     stopTurnIds = [],
     onStop,
+    task,
   } = props
   const { locale, t } = useLocale()
   const count = replyCount(index, root.id)
@@ -77,9 +77,9 @@ export default function ThreadReplyAffordance(props: ThreadReplyAffordanceProps)
 
   // A thread with work under way advertises itself even before its
   // first reply lands, so the reader can see and stop it from here.
-  if (count === 0 && !working) {
+  if (count === 0 && !working && !task) {
     return (
-      <div className={`mt-1 flex ${align} md:pointer-fine:absolute md:pointer-fine:top-0 md:pointer-fine:mt-0 ${isMine ? 'md:pointer-fine:left-0' : 'md:pointer-fine:right-0'}`}>
+      <div className={`absolute top-0 hidden md:pointer-fine:flex ${isMine ? 'left-0' : 'right-0'}`}>
         <button
           type="button"
           onClick={() => onOpen(root.id)}
@@ -87,10 +87,10 @@ export default function ThreadReplyAffordance(props: ThreadReplyAffordanceProps)
           aria-label={t('chat.replyInThread')}
           className={`
             flex min-h-[var(--control-sm-height)] items-center gap-1 rounded-[var(--radius-sm)] px-2
-            text-badge font-semibold text-[var(--color-foreground-subtle)] md:pointer-fine:bg-[var(--color-surface)]
+            text-badge font-semibold text-[var(--color-foreground-subtle)] bg-[var(--color-surface)]
             transition-opacity hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-foreground-muted)]
             focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--color-brand)]
-            ${active ? 'opacity-100' : 'opacity-100 md:pointer-fine:opacity-0 md:group-hover/message:opacity-100'}
+            ${active ? 'opacity-100' : 'opacity-0 group-hover/message:opacity-100'}
           `}
         >
           <MessageSquareReply className="h-3 w-3" />
@@ -100,55 +100,34 @@ export default function ThreadReplyAffordance(props: ThreadReplyAffordanceProps)
     )
   }
 
-  const memberIds = threadParticipantIds(index, root)
-  const shown = memberIds.slice(0, MAX_AVATARS)
-  const overflow = memberIds.length - shown.length
   const last = lastReplyAt(index, root.id)
+  const label = count > 0 ? t(count === 1 ? 'chat.openThreadReply' : 'chat.openThreadReplies', { count }) : t('chat.replyInThread')
 
   return (
-    <div className={`mt-1.5 flex flex-wrap items-center gap-1 ${align}`}>
+    <div className={`mt-1 flex flex-wrap items-center gap-1 ${align}`}>
       <div className="relative min-w-0 max-w-full">
         <button
           type="button"
           onClick={() => onOpen(root.id)}
           data-thread-trigger={root.id}
-          aria-label={t(count === 1 ? 'chat.openThreadReply' : 'chat.openThreadReplies', { count })}
+          aria-label={task ? `${label} · ${task.title}` : label}
+          title={last ? formatMessageTimestamp(last, new Date(), locale) : undefined}
           aria-expanded={active}
           className={`
-            flex min-h-[var(--control-sm-height)] max-w-full items-center gap-2 rounded-[var(--radius-md)] border px-2 py-1
+            flex min-h-[var(--control-sm-height)] max-w-full items-center gap-2 rounded-[var(--radius-sm)] px-2
             text-badge font-semibold transition-colors
             focus-visible:outline-2 focus-visible:outline-[var(--color-brand)]
             ${active
-              ? 'border-[var(--color-brand)] bg-[var(--color-brand-tint-bg)] text-[var(--color-brand-tint-text)]'
-              : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-foreground-muted)] hover:border-[var(--color-border-strong)] hover:bg-[var(--color-surface-alt)]'}
+              ? 'bg-[var(--color-brand-tint-bg)] text-[var(--color-brand-tint-text)]'
+              : 'text-[var(--color-foreground-muted)] hover:bg-[var(--color-surface-hover)]'}
           `}
         >
-          <span className="flex -space-x-1.5">
-            {shown.map(pid => {
-              const p = participants[pid]
-              return (
-                <span key={pid} className="ring-2 ring-[var(--color-surface)] rounded-full">
-                  <EntityAvatar
-                    id={pid}
-                    name={p?.display_name ?? pid.slice(0, 8)}
-                    kind={(p?.kind as EntityKind) ?? 'user'}
-                    size="xs"
-                  />
-                </span>
-              )
-            })}
+          {task && <span className="flex [&>svg]:size-4"><TaskStatusIcon task={task} /></span>}
+          <span className="flex items-center gap-1 tabular-nums">
+            <MessageSquareReply aria-hidden="true" className="size-4" />
+            {count > 0 && count}
           </span>
-          {count > 0 && (
-            <span className="font-medium text-[var(--color-brand-text)]">
-              {t(count === 1 ? 'chat.replyCountOne' : 'chat.replyCount', { count })}
-            </span>
-          )}
-          {overflow > 0 && (
-            <span className="text-[var(--color-foreground-subtle)]">
-              +{overflow}
-            </span>
-          )}
-          {working ? (
+          {working && (
             <span className="flex min-w-0 items-center gap-1.5 text-[var(--color-foreground-muted)]">
               <BrailleSpinner />
               <span className="truncate" data-testid="thread-working">{workingText}</span>
@@ -157,10 +136,6 @@ export default function ThreadReplyAffordance(props: ThreadReplyAffordanceProps)
                   {'· '}<Elapsed since={since} />
                 </span>
               )}
-            </span>
-          ) : last && (
-            <span className="truncate text-[var(--color-foreground-subtle)]">
-              {formatMessageTimestamp(last, new Date(), locale)}
             </span>
           )}
         </button>

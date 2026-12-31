@@ -15,6 +15,8 @@ afterEach(() => {
 
 it('[COL-24] encodes only public IDs in a shareable link and preserves exact cursor precision in the API', () => {
   expect(runsPath('a+b', 'r?')).toBe('/agents/runs?agent=a%2Bb&run=r%3F')
+  expect(runsPath(undefined, undefined, 'room-1')).toBe('/agents/runs?room=room-1')
+  expect(new URL(runQuery(26, undefined, '', undefined, undefined, 'room-1'), 'http://localhost').searchParams.get('room_id')).toBe('room-1')
   const created_at = '2026-12-18T00:00:00.123456+00:00'
   const url = runQuery(26, 'a+b', '  50%  ', 'pending', { request_id: 'r', created_at })
   expect(Object.fromEntries(new URL(url, 'http://localhost').searchParams)).toEqual({
