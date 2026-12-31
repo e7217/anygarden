@@ -215,16 +215,16 @@ export function useWebSocket(roomId: string | null, focusMessageId: string | nul
           new CustomEvent('anygarden:presence:update', { detail: data }),
         );
       } else if (data.type === 'task.updated') {
-        // #266 — task lifecycle event. The 1차 view (TaskPanel) and
+        // #266 — task lifecycle event. The 1차 view (the work panel) and
         // the 2차 view (AgentTasksTab) both subscribe via window
         // events because they live outside the per-room hook tree
-        // (TaskPanel's filter state, AgentTasksTab's agent_id scope).
+        // (the work panel's filter state, AgentTasksTab's agent_id scope).
         // Detail shape: { type, event, task: {...} }.
         window.dispatchEvent(
           new CustomEvent('anygarden:task:updated', { detail: data }),
         );
       } else if (data.type === 'campaign.updated') {
-        // #930 — the right rail's CampaignSection replaces its copy.
+        // #930 — the right rail's work panel replaces its copy.
         // Detail: { type, campaign: CampaignOut }.
         window.dispatchEvent(new CustomEvent('anygarden:campaign:updated', { detail: data }));
       } else if (data.type === 'campaign.attempt_updated') {
@@ -234,7 +234,7 @@ export function useWebSocket(roomId: string | null, focusMessageId: string | nul
         window.dispatchEvent(new CustomEvent('anygarden:execution:updated', { detail: data }));
       } else if (data.type === 'room_artifact.added') {
         // #290 — agent dropped a new file in memory/outbox/. The
-        // RoomArtifactsDialog (and any future right-rail panel)
+        // files dialog
         // listens on the window so it doesn't need to be wired into
         // the WS hook's prop tree. Detail mirrors the server frame.
         window.dispatchEvent(

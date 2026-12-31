@@ -1,8 +1,6 @@
 // #930 — metric-driven campaigns: right-rail section and create form.
 export const campaignsEn = {
   'campaigns.title': 'Goals',
-  'campaigns.new': 'New goal',
-  'campaigns.empty': 'No goals yet. Set one and the lead agent keeps trying to improve a measured result.',
   'campaigns.loadFailed': "Couldn't load goals.",
   'campaigns.status.active': 'Running',
   'campaigns.status.paused': 'Paused',
@@ -121,8 +119,6 @@ export const campaignsEn = {
 
 export const campaignsKo: Record<keyof typeof campaignsEn, string> = {
   'campaigns.title': '목표',
-  'campaigns.new': '새 목표',
-  'campaigns.empty': '아직 목표가 없습니다. 목표를 시작하면 룸 대표 에이전트가 측정할 수 있는 결과를 계속 개선합니다.',
   'campaigns.loadFailed': '목표를 불러오지 못했습니다.',
   'campaigns.status.active': '진행 중',
   'campaigns.status.paused': '일시 정지',

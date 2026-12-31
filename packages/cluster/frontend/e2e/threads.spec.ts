@@ -477,7 +477,7 @@ test.describe('thread composer contract', () => {
 async function collaborationRoom(page: Page, collapsed: boolean) {
   await page.addInitScript(collapsed => {
     localStorage.setItem('anygarden_locale', 'en')
-    localStorage.setItem('anygarden_right_sidebar_collapsed', String(collapsed))
+    localStorage.setItem('anygarden_room_work_open', String(!collapsed))
   }, collapsed)
   await stubWebSocket(page)
   await stubApi(page)

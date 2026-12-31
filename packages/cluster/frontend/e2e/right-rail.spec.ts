@@ -154,9 +154,9 @@ test.describe('right slot geometry', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('anygarden_locale', 'en')
-      // Pin the rail open regardless of the viewport default.
-      if (localStorage.getItem('anygarden_right_sidebar_collapsed') === null) {
-        localStorage.setItem('anygarden_right_sidebar_collapsed', 'false')
+      // The list starts closed; these tests are about it being open.
+      if (localStorage.getItem('anygarden_room_work_open') === null) {
+        localStorage.setItem('anygarden_room_work_open', 'true')
       }
     })
     await stubWebSocket(page)
@@ -282,8 +282,8 @@ test.describe('panel widths', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('anygarden_locale', 'en')
-      if (localStorage.getItem('anygarden_right_sidebar_collapsed') === null) {
-        localStorage.setItem('anygarden_right_sidebar_collapsed', 'false')
+      if (localStorage.getItem('anygarden_room_work_open') === null) {
+        localStorage.setItem('anygarden_room_work_open', 'true')
       }
     })
     await stubWebSocket(page)
@@ -351,5 +351,119 @@ test.describe('panel widths', () => {
     // Measured mid slide-in the box reads 255.99…; wait for it to settle.
     await expect.poll(() => width(sidebar(page))).toBe(256)
     await expect(sidebarHandle(page)).toHaveCount(0)
+  })
+})
+
+/** The room shows the conversation first; the work list opens on request. */
+test.describe('room work list', () => {
+  const toggle = (page: Page) => page.getByTestId('right-rail-toggle')
+  const TASK = {
+    id: 'task-1', room_id: ROOM_ID, title: 'Fix the login message', status: 'in_progress',
+    assignee_participant_id: 'part-agent', source_message_id: ROOT_ID,
+    created_at: '2026-08-09T00:00:00Z', started_at: '2026-08-09T00:00:00Z',
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('anygarden_locale', 'en'))
+    await stubWebSocket(page)
+    await stubApi(page)
+    await page.route(`**/api/v1/rooms/${ROOM_ID}/tasks*`, route => fulfillJson(route, 200, [TASK]))
+  })
+
+  test('[ROOM-19] starts closed on desktop, opens from the header and stays as it was left', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openRoom(page)
+    await expect(rail(page)).toBeHidden()
+    await expect(toggle(page)).toHaveAccessibleName('Tasks 1')
+    await toggle(page).click()
+    await rail(page).getByTestId('right-rail-task-open-task-1').click()
+    await expect(rail(page).getByTestId('right-rail-task-detail-task-1')).toBeVisible()
+    await rail(page).getByTestId('room-work-back').click()
+    await expect(rail(page).getByTestId('right-rail-task-open-task-1')).toBeFocused()
+    await page.reload()
+    await expect(rail(page)).toBeVisible()
+  })
+
+  test('[ROOM-19] the header button swaps an open thread for the list', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openRoom(page)
+    await page.locator(`[data-thread-trigger="${ROOT_ID}"]`).click()
+    await expect(page.getByTestId('thread-panel-root')).toBeVisible()
+    await toggle(page).click()
+    await expect(page.getByTestId('thread-panel-root')).toHaveCount(0)
+    await expect(rail(page)).toBeVisible()
+  })
+
+  for (const width of [390, 800]) {
+    test(`[ROOM-20] the list and its detail work as a drawer at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 })
+      await openRoom(page)
+      await toggle(page).click()
+      const open = rail(page).getByTestId('right-rail-task-open-task-1')
+      await expect(open).toBeVisible()
+      await open.click()
+      const detail = rail(page).getByTestId('right-rail-task-detail-task-1')
+      await expect(detail).toBeVisible()
+      if (width < 640) await expect.poll(async () => (await rail(page).boundingBox())!.height).toBe(844)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      // Tab goes round the detail's controls without stopping at the last one:
+      // the list hidden beneath still has buttons, out of reach.
+      const focused = () => page.evaluate(() => {
+        const all = [...document.querySelectorAll('#room-context-rail *')]
+        return all.indexOf(document.activeElement!)
+      })
+      const first = await focused()
+      let previous = first
+      let rounds = 0
+      for (let i = 0; i < 30 && rounds === 0; i++) {
+        await page.keyboard.press('Tab')
+        const now = await focused()
+        expect(now).toBeGreaterThanOrEqual(0)
+        expect(now, 'focus moves on every Tab').not.toBe(previous)
+        previous = now
+        if (now === first) rounds++
+      }
+      expect(rounds).toBe(1)
+      // Escape goes back one step, then closes.
+      await page.keyboard.press('Escape')
+      await expect(detail).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await expect(toggle(page)).toBeFocused()
+      await expect(rail(page)).toHaveAttribute('aria-hidden', 'true')
+    })
+  }
+
+  test('[ROOM-23] unfolds the open room in the sidebar once and respects folding it', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openRoom(page)
+    const sidebar = page.getByTestId('sidebar-root')
+    // The stub lists the room as a DM too, so look at what only the tree has.
+    const unfolded = sidebar.getByRole('button', { name: 'New Room' })
+    await expect(unfolded).toBeVisible()
+    await sidebar.getByText('e2e-proj', { exact: true }).click()
+    await expect(unfolded).toBeHidden()
+    await page.waitForTimeout(500)
+    await expect(unfolded).toBeHidden()
+  })
+})
+
+test.describe('message actions on touch', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+
+  test('[ROOM-22] one button per message holds reply, and closing the thread returns to it', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('anygarden_locale', 'en'))
+    await stubWebSocket(page)
+    await stubApi(page)
+    await page.route(`**/api/v1/rooms/${ROOM_ID}/messages*`, route => fulfillJson(route, 200, [HISTORY[0]]))
+    await openRoom(page)
+    await expect(page.getByRole('button', { name: 'Reply in thread' })).toBeHidden()
+    const menu = page.locator(`[data-message-actions="${ROOT_ID}"]`)
+    expect((await menu.boundingBox())!.height).toBe(44)
+    await menu.tap()
+    await page.getByTestId('message-action-reply').tap()
+    await expect(page.getByTestId('thread-panel-root')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('thread-panel-root')).toHaveCount(0)
+    await expect(menu).toBeFocused()
   })
 })

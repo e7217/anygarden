@@ -1,148 +1,57 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Trash2 } from 'lucide-react'
+import { Check, Play, RotateCcw, RotateCw, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import MarkdownContent from '@/components/MarkdownContent'
 import { DispositionNotice } from '@/components/ExecutionState'
 import TaskRecoveryState, { FAILED_ATTEMPT_OUTCOMES, attemptOutcomeKey, hasTaskRecovery } from '@/components/TaskRecoveryState'
+import { useFeedback } from '@/components/feedback/FeedbackProvider'
 import type { Task } from '@/hooks/useRoomTasks'
+import type { RoomWorkValue } from '@/hooks/useRoomWork'
+import { isTaskReadOnly, taskAgents } from '@/lib/roomWork'
 import { taskPresentation } from '@/lib/taskPresentation'
 import { formatElapsed, useNow } from '@/lib/elapsed'
 import { formatRunning, formatStamp, msSince } from '@/lib/taskTime'
-import type { Participant } from '@/pages/ChatPage'
+import type { Participant } from '@/lib/participants'
 import { useLocale } from '@/i18n/LocaleProvider'
+import type { MessageKey } from '@/i18n/messages'
+import { AssigneeMark } from './WorkRow'
+import WorkPanelHeader from './WorkPanelHeader'
 import { STATUS_ICON, statusIconColor } from './taskStatusIcon'
 
-interface TaskDetailDialogProps {
-  task: Task | null
+type Translate = ReturnType<typeof useLocale>['t']
+
+interface TaskDetailProps {
+  task: Task
+  roomId: string
   participants: Record<string, Participant>
-  agentParticipants: Participant[]
-  readOnly: boolean
+  api: RoomWorkValue['tasks']
+  /** Off for a routine's runs: its history keeps them all. */
+  canDelete?: boolean
+  onBack: () => void
   onClose: () => void
   onNavigate?: () => void
-  onCycleStatus: (task: Task) => Promise<void>
-  onSave: (task: Task, patch: { title: string; assigneeId: string }) => Promise<boolean>
-  onDelete: (task: Task) => Promise<boolean>
 }
 
 /**
- * Task detail and edit dialog for the right rail. The rail row stays a
- * single line; everything that used to unfold beneath it — run state,
- * recovery, blockers, instructions, results and sources — lives here,
- * next to the fields the API lets people change (title, assignee,
- * status, delete).
+ * One task in the room's right-hand slot: its state, the fields people can
+ * change, and how it went. Changes save as they are made, so there is no
+ * save step to forget.
  */
-export default function TaskDetailDialog({
-  task,
-  participants,
-  agentParticipants,
-  readOnly,
-  onClose,
-  onNavigate,
-  onCycleStatus,
-  onSave,
-  onDelete,
-}: TaskDetailDialogProps) {
+export default function TaskDetail({ task, roomId, participants, api, canDelete = true, onBack, onClose, onNavigate }: TaskDetailProps) {
   const { t } = useLocale()
-  const [title, setTitle] = useState('')
-  const [assigneeId, setAssigneeId] = useState('')
+  const { confirm } = useFeedback()
   const [busy, setBusy] = useState(false)
-
-  // Reset the draft whenever another task opens; live updates to the
-  // open task must not overwrite what the person is typing.
-  const taskId = task?.id
-  useEffect(() => {
-    if (!task) return
-    setTitle(task.title)
-    setAssigneeId(task.assignee_participant_id ?? '')
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [taskId])
-
-  const run = async (action: () => Promise<unknown>) => {
-    setBusy(true)
-    try {
-      await action()
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Dialog open={task !== null} onOpenChange={open => { if (!open) onClose() }}>
-      {task && (
-        <DialogContent data-testid={`right-rail-task-dialog-${task.id}`} className="max-w-xl">
-          <TaskDialogBody
-            task={task}
-            participants={participants}
-            agentParticipants={agentParticipants}
-            readOnly={readOnly}
-            busy={busy}
-            title={title}
-            assigneeId={assigneeId}
-            setTitle={setTitle}
-            setAssigneeId={setAssigneeId}
-            onNavigate={onNavigate}
-            onCycle={() => run(() => onCycleStatus(task))}
-            onSubmit={() => run(async () => {
-              if (await onSave(task, { title: title.trim(), assigneeId })) onClose()
-            })}
-            onDelete={() => run(async () => {
-              if (await onDelete(task)) onClose()
-            })}
-            onCancel={onClose}
-            t={t}
-          />
-        </DialogContent>
-      )}
-    </Dialog>
-  )
-}
-
-interface BodyProps {
-  task: Task
-  participants: Record<string, Participant>
-  agentParticipants: Participant[]
-  readOnly: boolean
-  busy: boolean
-  title: string
-  assigneeId: string
-  setTitle: (value: string) => void
-  setAssigneeId: (value: string) => void
-  onNavigate?: () => void
-  onCycle: () => void
-  onSubmit: () => void
-  onDelete: () => void
-  onCancel: () => void
-  t: ReturnType<typeof useLocale>['t']
-}
-
-function TaskDialogBody({
-  task, participants, agentParticipants, readOnly, busy, title, assigneeId,
-  setTitle, setAssigneeId, onNavigate, onCycle, onSubmit, onDelete, onCancel, t,
-}: BodyProps) {
+  useNow(60_000)
+  const now = Date.now()
+  const readOnly = isTaskReadOnly(task, roomId)
+  const agents = taskAgents(participants)
   const presentation = taskPresentation(task)
   const statusText = presentation.label ? t(presentation.label) : presentation.status
   const Icon = STATUS_ICON[presentation.status] ?? STATUS_ICON.todo
   const assignee = task.assignee_participant_id ? participants[task.assignee_participant_id] : undefined
-  const assigneeName = assignee?.display_name ?? task.assignee_display_name ?? t('tasks.unassigned')
-  const nextAction = task.status === 'todo'
-    ? t('tasks.start')
-    : task.status === 'in_progress' ? t('tasks.markDone') : t('tasks.backToTodo')
-  const dirty = title.trim() !== task.title || assigneeId !== (task.assignee_participant_id ?? '')
-  const canDelete = !readOnly && !task.source_message_id
-  useNow(60_000)
-  const now = Date.now()
+  const assigneeName = assignee?.display_name ?? task.assignee_display_name
   const running = task.status === 'in_progress' ? msSince(task.started_at, now) : null
   const took = task.status === 'done' && task.started_at && task.finished_at
     ? Date.parse(task.finished_at) - Date.parse(task.started_at) : NaN
@@ -150,96 +59,119 @@ function TaskDialogBody({
     ? formatRunning(t, running)
     : Number.isFinite(took) && took >= 0 ? t('tasks.took', { time: formatElapsed(t, took) }) : null
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (dirty && title.trim()) onSubmit()
+  const run = async (action: () => Promise<unknown>) => {
+    if (busy) return
+    setBusy(true)
+    try { await action() } finally { setBusy(false) }
+  }
+  const requeue = (reason: string, participantId: string | null) => api.requeue(task.id, { reason, assignee_participant_id: participantId })
+  const reassign = (participantId: string | null) => task.status === 'todo'
+    ? api.update(task.id, { assignee_participant_id: participantId })
+    : requeue(t('tasks.reassignedReason'), participantId)
+  const remove = async () => {
+    if (await confirm({ title: t('tasks.deleteTitle'), description: t('tasks.deleteConfirm', { name: task.title }), confirmLabel: t('tasks.deleteTitle'), destructive: true })) await api.remove(task.id)
   }
 
+  // Requeueing hands the task to its agent again, so for work that stopped
+  // it is a retry; finished work goes back to being open.
+  const stopped = task.status === 'blocked' || task.status === 'failed'
+  const step = task.status === 'todo'
+    ? { label: t('tasks.start'), icon: <Play />, action: () => api.claim(task.id) }
+    : task.status === 'in_progress'
+      ? { label: t('tasks.markDone'), icon: <Check />, action: () => api.update(task.id, { status: 'done' }) }
+      : { label: stopped && task.assignee_participant_id ? t('common.retry') : t('tasks.backToTodo'), icon: stopped ? <RotateCw /> : <RotateCcw />, action: () => requeue(t('tasks.requeuedReason'), task.assignee_participant_id) }
+
   return (
-    <form onSubmit={submit} className="grid min-w-0 gap-4">
-      <DialogHeader>
-        <DialogTitle className="[overflow-wrap:anywhere]">{task.title}</DialogTitle>
-        <DialogDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span data-testid={`right-rail-task-status-${task.id}`} className="inline-flex items-center gap-1.5 font-medium text-[var(--color-foreground)]">
-            <Icon aria-hidden="true" className={`h-4 w-4 ${statusIconColor(presentation.status)}`} />
-            {statusText}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>{assigneeName}</span>
-          {duration && <><span aria-hidden="true">·</span><span>{duration}</span></>}
-        </DialogDescription>
-      </DialogHeader>
-
-      <TaskStateDetails task={task} participants={participants} now={now} onNavigate={onNavigate} t={t} />
-
-      {readOnly ? (
-        <p className="text-caption text-[var(--color-foreground-muted)]">{t('tasks.readOnly')}</p>
-      ) : (
-        <div className="grid min-w-0 gap-4 border-t border-[var(--color-border)] pt-4">
-          <div className="grid gap-2">
-            <Label htmlFor={`task-title-${task.id}`}>{t('tasks.title')}</Label>
-            <Input
-              id={`task-title-${task.id}`}
-              value={title}
-              maxLength={500}
-              onChange={e => setTitle(e.target.value)}
-              data-testid="right-rail-task-dialog-title"
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor={`task-assignee-${task.id}`}>{t('tasks.assignee')}</Label>
-            <Select
-              id={`task-assignee-${task.id}`}
-              value={assigneeId}
-              onChange={e => setAssigneeId(e.target.value)}
-              data-testid="right-rail-task-dialog-assignee"
-            >
-              <option value="">— {t('tasks.unassigned')} —</option>
-              {agentParticipants.map(p => <option key={p.id} value={p.id}>{p.display_name}</option>)}
-            </Select>
-          </div>
-          <div className="grid gap-2">
-            <span className="text-caption font-semibold">{t('tasks.status')}</span>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="outline" onClick={onCycle} disabled={busy} data-testid="right-rail-task-dialog-cycle">
-                {nextAction}
-              </Button>
-            </div>
+    <>
+      <WorkPanelHeader
+        onBack={onBack}
+        onClose={onClose}
+        actions={!readOnly && <>
+          <Button variant="ghost" size="icon" disabled={busy} onClick={() => void run(step.action)} aria-label={step.label} title={step.label} data-testid="room-work-task-step" className="text-[var(--color-brand-text)]">{step.icon}</Button>
+          {!task.source_message_id && canDelete && (
+            <Button variant="ghost" size="icon" disabled={busy} onClick={() => void run(remove)} aria-label={t('tasks.deleteTitle')} title={t('tasks.deleteTitle')} data-testid="room-work-task-delete" className="text-[var(--color-foreground-muted)] hover:text-[var(--color-danger)]"><Trash2 /></Button>
+          )}
+        </>}
+      >
+        <Icon aria-hidden="true" className={`size-4 shrink-0 ${statusIconColor(presentation.status)}`} />
+        <span data-testid={`right-rail-task-status-${task.id}`} className="truncate">{statusText}</span>
+        {duration && <span className="truncate font-normal text-[var(--color-foreground-muted)]">· {duration}</span>}
+      </WorkPanelHeader>
+      <div data-testid={`right-rail-task-detail-${task.id}`} className="grid min-w-0 gap-4 p-3">
+        <div className="grid min-w-0 gap-1">
+          {readOnly
+            ? <p className="px-2 py-1 text-caption font-semibold [overflow-wrap:anywhere]">{task.title}</p>
+            : <TitleField key={task.id} title={task.title} onSave={title => api.update(task.id, { title })} t={t} />}
+          <div className="flex min-w-0 items-center gap-2 pl-2">
+            <AssigneeMark participant={assignee} name={task.assignee_display_name} />
+            {readOnly
+              ? <span className="min-w-0 truncate text-caption text-[var(--color-foreground-muted)]">{assigneeName ?? t('tasks.unassigned')}</span>
+              : (
+                <Select
+                  value={task.assignee_participant_id ?? ''}
+                  disabled={busy}
+                  onChange={event => void run(() => reassign(event.target.value || null))}
+                  aria-label={t('tasks.assignee')}
+                  data-testid="room-work-task-assignee"
+                  className="h-[var(--control-sm-height)] min-w-0 flex-1 truncate px-2"
+                >
+                  <option value="">{t('tasks.unassigned')}</option>
+                  {agents.map(agent => <option key={agent.id} value={agent.id}>{agent.display_name}</option>)}
+                </Select>
+              )}
           </div>
         </div>
-      )}
-
-      <DialogFooter className="items-stretch sm:items-center">
-        {canDelete && (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onDelete}
-            disabled={busy}
-            className="text-[var(--color-destructive)] hover:bg-[var(--color-danger-soft)] sm:mr-auto"
-            data-testid="right-rail-task-dialog-delete"
-          >
-            <Trash2 aria-hidden="true" />
-            {t('tasks.deleteTitle')}
-          </Button>
-        )}
-        {readOnly ? (
-          <Button type="button" variant="outline" onClick={onCancel}>{t('common.close')}</Button>
-        ) : (
-          <>
-            <Button type="button" variant="outline" onClick={onCancel}>{t('common.cancel')}</Button>
-            <Button type="submit" disabled={busy || !dirty || !title.trim()} data-testid="right-rail-task-dialog-save">
-              {t('common.save')}
-            </Button>
-          </>
-        )}
-      </DialogFooter>
-    </form>
+        {api.error && <p role="alert" className="px-2 text-caption text-[var(--color-danger)]">{t('tasks.requestFailed', { status: api.error.match(/HTTP (\d+)/)?.[1] ?? '500' })}</p>}
+        <div className="min-w-0 px-2">
+          <TaskStateDetails task={task} participants={participants} now={now} onNavigate={onNavigate} t={t} />
+        </div>
+      </div>
+    </>
   )
 }
 
+/** The title reads as text and turns into a field when used. */
+function TitleField({ title, onSave, t }: { title: string; onSave: (title: string) => Promise<void>; t: Translate }) {
+  const [draft, setDraft] = useState(title)
+  const [editing, setEditing] = useState(false)
+  // Someone else's rename shows up unless this one is being typed.
+  useEffect(() => { if (!editing) setDraft(title) }, [title, editing])
+  const commit = () => {
+    setEditing(false)
+    const next = draft.replace(/\s+/g, ' ').trim()
+    if (next && next !== title) void onSave(next)
+    else setDraft(title)
+  }
+  return (
+    <textarea
+      value={draft}
+      rows={Math.min(5, Math.max(1, Math.ceil(draft.length / 28)))}
+      maxLength={500}
+      aria-label={t('tasks.title')}
+      data-testid="room-work-task-title"
+      onFocus={() => setEditing(true)}
+      onChange={event => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={event => {
+        if (event.nativeEvent.isComposing) return
+        if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() }
+        // The first Escape undoes the typing; the next one leaves the detail.
+        if (event.key === 'Escape' && draft !== title) { event.stopPropagation(); setDraft(title) }
+      }}
+      className="w-full min-w-0 resize-none rounded-[var(--radius-sm)] border border-transparent bg-transparent px-2 py-1 text-caption font-semibold text-[var(--color-foreground)] [field-sizing:content] hover:border-[var(--color-border)] focus:border-[var(--color-brand)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-focus)]"
+    />
+  )
+}
+
+/** Codes the server stores as a task's error; anything else is the agent's own words. */
+const ERROR_KEYS: Record<string, MessageKey> = {
+  APPROVAL_REJECTED: 'taskRecovery.reason.APPROVAL_REJECTED',
+  pickup_timeout: 'tasks.reasonNotStarted',
+  execution_timeout: 'tasks.reasonNotFinished',
+}
+
 /** Run state, recovery, blockers and the task's evidence, read-only. */
-function TaskStateDetails({ task, participants, now, onNavigate, t }: { task: Task; participants: Record<string, Participant>; now: number; onNavigate?: () => void; t: BodyProps['t'] }) {
+function TaskStateDetails({ task, participants, now, onNavigate, t }: { task: Task; participants: Record<string, Participant>; now: number; onNavigate?: () => void; t: Translate }) {
   const { formatDate } = useLocale()
   const dependencies = task.dependency_results ?? []
   const schedule = task.schedule_context
@@ -278,7 +210,7 @@ function TaskStateDetails({ task, participants, now, onNavigate, t }: { task: Ta
       {showReason && (
         <p data-testid={`right-rail-task-reason-${task.id}`} className={task.status === 'failed' ? 'text-[var(--color-danger)]' : 'text-[var(--color-foreground-muted)]'}>
           <span className="font-medium">{t('tasks.reason')}: </span>
-          {task.error === 'APPROVAL_REJECTED' ? t('taskRecovery.reason.APPROVAL_REJECTED') : task.error}
+          {task.error && ERROR_KEYS[task.error] ? t(ERROR_KEYS[task.error]) : task.error}
         </p>
       )}
       {!finished && timeline}
@@ -372,7 +304,7 @@ const validStamp = (iso: string | null | undefined): iso is string => Boolean(is
  * stamps the server keeps. A requeue clears start and finish, so the line
  * shows the latest pass through the task, not every pass.
  */
-function TaskTimeline({ task, participants, now, t }: { task: Task; participants: Record<string, Participant>; now: number; t: BodyProps['t'] }) {
+function TaskTimeline({ task, participants, now, t }: { task: Task; participants: Record<string, Participant>; now: number; t: Translate }) {
   const { formatDate } = useLocale()
   const creator = task.created_by
     ? Object.values(participants).find(p => p.user_id === task.created_by)?.display_name

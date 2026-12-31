@@ -24,7 +24,7 @@ const MasterChatLauncher = forwardRef<HTMLButtonElement, Props>(function MasterC
       aria-expanded={open}
       aria-controls="master-chat-panel"
       data-testid="master-chat-launcher"
-      className="master-chat-launcher pointer-events-auto flex size-12 items-center justify-center rounded-full bg-[var(--color-brand)] text-[var(--color-on-brand)] shadow-card transition-[background-color,box-shadow] hover:bg-[var(--color-brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-background)] max-md:data-[open=true]:hidden"
+      className="master-chat-launcher pointer-events-auto flex size-[var(--control-lg-height)] items-center justify-center rounded-full bg-[var(--color-brand)] text-[var(--color-on-brand)] shadow-card transition-[background-color,box-shadow] hover:bg-[var(--color-brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-background)] max-md:data-[open=true]:hidden"
       data-open={open}
     >
       {open ? <X className="size-5" aria-hidden="true" /> : <MessageCircle className="size-5" aria-hidden="true" />}

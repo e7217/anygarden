@@ -5,8 +5,12 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import MarkdownContent from '@/components/MarkdownContent'
 import { DispositionNotice } from '@/components/ExecutionState'
-import { useExecutionRequests, type ExecutionRequest } from '@/hooks/useExecutionRequests'
+import { type useExecutionRequests, type ExecutionRequest } from '@/hooks/useExecutionRequests'
 import { useLocale } from '@/i18n/LocaleProvider'
+
+export function isAsking(request: ExecutionRequest) {
+  return request.status === 'pending' && request.is_current !== false
+}
 
 export function RequestCard({ request, answer, panel, onNavigate, taskHref, compact = false, expanded = false }: { request: ExecutionRequest; panel?: { draft: string; onChange: (value: string) => void; busy: boolean }; answer: (id: string, value: string) => Promise<ExecutionRequest | null>; onNavigate?: () => void; taskHref?: string; compact?: boolean; expanded?: boolean }) {
   const { t, formatDate } = useLocale()
@@ -16,7 +20,7 @@ export function RequestCard({ request, answer, panel, onNavigate, taskHref, comp
     panel?.onChange(next)
   }
   const [sending, setSending] = useState(false)
-  const pending = request.status === 'pending' && request.is_current !== false
+  const pending = isAsking(request)
   const content = <>
     {!panel && <>
     <Link to={taskHref ?? `/rooms/${request.task_room_id}`} onClick={onNavigate} className="flex min-h-[var(--control-sm-height)] items-center break-words text-badge text-[var(--color-brand-text)] underline">{request.task_title}</Link>
@@ -53,16 +57,27 @@ export function RequestCard({ request, answer, panel, onNavigate, taskHref, comp
   </article>
 }
 
-export default function ExecutionRequestsSection({ roomId, onNavigate }: { roomId: string; onNavigate?: () => void }) {
+type Data = Pick<ReturnType<typeof useExecutionRequests>, 'requests' | 'error' | 'answer'>
+
+/** What waits for a person here. Settled ones sit in the list's history. */
+export default function ExecutionRequestsSection({ data, onNavigate }: { data: Data; onNavigate?: () => void }) {
   const { t } = useLocale()
-  const { requests, error, answer } = useExecutionRequests(roomId)
-  if (requests.length === 0 && !error) return null
-  const pending = requests.filter(request => request.status === 'pending' && request.is_current !== false)
-  const history = requests.filter(request => !pending.includes(request))
-  return <section data-testid="execution-requests-section" className="min-w-0 space-y-2 border-b border-[var(--color-border)] px-3 py-2">
+  const { requests, error, answer } = data
+  const pending = requests.filter(isAsking)
+  if (pending.length === 0 && !error) return null
+  return <section data-testid="execution-requests-section" className="min-w-0 space-y-2 px-3 py-2">
     <h3 className="text-caption font-semibold">{t('executionRequests.title')} · {pending.length}</h3>
     {error && <p role="alert" className="text-caption text-[var(--color-danger)]">{t('tasks.requestFailed', { status: error.match(/HTTP (\d+)/)?.[1] ?? '500' })}</p>}
     {pending.map(request => <RequestCard key={request.id} compact request={request} answer={answer} onNavigate={onNavigate} />)}
-    {history.length > 0 && <details><summary className="min-h-[var(--control-height)] cursor-pointer content-center text-caption text-[var(--color-foreground-muted)]">{t('contextRail.requestHistory')} ({history.length})</summary><div className="space-y-2">{history.map(request => <RequestCard key={request.id} request={request} answer={answer} onNavigate={onNavigate} />)}</div></details>}
   </section>
+}
+
+export function ExecutionRequestsHistory({ data, onNavigate }: { data: Data; onNavigate?: () => void }) {
+  const { t } = useLocale()
+  const settled = data.requests.filter(request => !isAsking(request))
+  if (settled.length === 0) return null
+  return <details data-testid="execution-requests-history" className="min-w-0">
+    <summary className="min-h-[var(--control-sm-height)] cursor-pointer content-center px-2 text-caption text-[var(--color-foreground-muted)]">{t('contextRail.requestHistory')} ({settled.length})</summary>
+    <div className="space-y-2 px-2">{settled.map(request => <RequestCard key={request.id} request={request} answer={data.answer} onNavigate={onNavigate} />)}</div>
+  </details>
 }

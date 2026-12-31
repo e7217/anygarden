@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Contract tests for useRoomFiles (#302). Covers fetch-on-mount,
 // upload-then-refresh, and the optimistic delete path so the legacy
-// RoomSharedFilesDialog and the right-rail FilesSection stay in sync.
+// every view of the shared files stays in sync.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { cleanup, renderHook, waitFor, act } from '@testing-library/react'
 import { useRoomFiles } from './useRoomFiles'

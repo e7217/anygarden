@@ -209,6 +209,8 @@ async def test_stop_closes_the_open_cycle_and_publishes_its_task(env):  # noqa: 
     task_frames = [f for _, f in manager.frames if f["type"] == "task.updated"]
     assert task_frames and task_frames[-1]["task"]["id"] == task_id
     assert task_frames[-1]["task"]["status"] == "failed"
+    # ROOM-20 — the work list groups a cycle under its goal.
+    assert task_frames[-1]["task"]["campaign_id"] == cid
     assert "campaign.attempt_updated" in manager.types()
 
 

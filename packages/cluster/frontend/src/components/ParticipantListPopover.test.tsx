@@ -105,3 +105,22 @@ describe('ParticipantListPopover — agent links (#1006)', () => {
     expect(within(group).queryByText('Security')).toBeNull()
   })
 })
+
+describe('ParticipantListPopover — membership actions', () => {
+  it('[ROOM-22] opens the agent and invite dialogs from the list, only when allowed', () => {
+    const onClose = vi.fn()
+    const onManageAgents = vi.fn()
+    const onManageInvites = vi.fn()
+    const { rerender } = render(
+      <ParticipantListPopover open onClose={onClose} participants={{}} onManageAgents={onManageAgents} onManageInvites={onManageInvites} />,
+    )
+    fireEvent.click(screen.getByTestId('participants-agents'))
+    fireEvent.click(screen.getByTestId('participants-invites'))
+    expect(onManageAgents).toHaveBeenCalledOnce()
+    expect(onManageInvites).toHaveBeenCalledOnce()
+    expect(onClose).toHaveBeenCalledTimes(2)
+    rerender(<ParticipantListPopover open onClose={onClose} participants={{}} />)
+    expect(screen.queryByTestId('participants-agents')).toBeNull()
+    expect(screen.queryByTestId('participants-invites')).toBeNull()
+  })
+})

@@ -4,12 +4,12 @@ import { ChevronRight, FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import AuthenticatedArtifactLink from '@/components/AuthenticatedArtifactLink'
 import { DispositionNotice, TransmissionNotice } from '@/components/ExecutionState'
-import { useExecutionApprovals, type ApprovalDecision, type ExecutionApproval } from '@/hooks/useExecutionApprovals'
+import { type useExecutionApprovals, type ApprovalDecision, type ExecutionApproval } from '@/hooks/useExecutionApprovals'
 import { useLocale } from '@/i18n/LocaleProvider'
 
 type Decide = ReturnType<typeof useExecutionApprovals>['decide']
 
-function isPending(approval: ExecutionApproval) {
+export function isPending(approval: ExecutionApproval) {
   return approval.status === 'pending' && approval.is_current === true
     && !approval.revoked && !approval.permit_revoked
     && (!approval.disposition || approval.disposition === 'current')
@@ -72,16 +72,27 @@ export function ApprovalCard({ approval, decide, panel = false, busy = false, on
   </article>
 }
 
-export default function ExecutionApprovalsSection({ roomId, onNavigate }: { roomId: string; onNavigate?: () => void }) {
+type Data = Pick<ReturnType<typeof useExecutionApprovals>, 'approvals' | 'error' | 'decide'>
+
+/** What waits for a person here. Settled ones sit in the list's history. */
+export default function ExecutionApprovalsSection({ data, onNavigate }: { data: Data; onNavigate?: () => void }) {
   const { t } = useLocale()
-  const { approvals, error, decide } = useExecutionApprovals(roomId)
-  if (approvals.length === 0 && !error) return null
+  const { approvals, error, decide } = data
   const pending = approvals.filter(isPending)
-  const history = approvals.filter(approval => !pending.includes(approval))
-  return <section data-testid="execution-approvals-section" className="min-w-0 space-y-2 border-b border-[var(--color-border)] px-3 py-2">
+  if (pending.length === 0 && !error) return null
+  return <section data-testid="execution-approvals-section" className="min-w-0 space-y-2 px-3 py-2">
     <h3 className="text-caption font-semibold">{t('executionApprovals.title')} · {pending.length}</h3>
     {error && <p role="alert" className="text-caption text-[var(--color-danger)]">{error}</p>}
-    {pending.map(approval => <ApprovalCard key={`${roomId}:${approval.id}`} compact approval={approval} decide={decide} onNavigate={onNavigate} />)}
-    {history.length > 0 && <details><summary className="min-h-[var(--control-height)] cursor-pointer content-center text-caption text-[var(--color-foreground-muted)]">{t('contextRail.approvalHistory')} ({history.length})</summary><div className="space-y-2">{history.map(approval => <ApprovalCard key={`${roomId}:${approval.id}`} approval={approval} decide={decide} onNavigate={onNavigate} />)}</div></details>}
+    {pending.map(approval => <ApprovalCard key={approval.id} compact approval={approval} decide={decide} onNavigate={onNavigate} />)}
   </section>
+}
+
+export function ExecutionApprovalsHistory({ data, onNavigate }: { data: Data; onNavigate?: () => void }) {
+  const { t } = useLocale()
+  const settled = data.approvals.filter(approval => !isPending(approval))
+  if (settled.length === 0) return null
+  return <details data-testid="execution-approvals-history" className="min-w-0">
+    <summary className="min-h-[var(--control-sm-height)] cursor-pointer content-center px-2 text-caption text-[var(--color-foreground-muted)]">{t('contextRail.approvalHistory')} ({settled.length})</summary>
+    <div className="space-y-2 px-2">{settled.map(approval => <ApprovalCard key={approval.id} approval={approval} decide={data.decide} onNavigate={onNavigate} />)}</div>
+  </details>
 }

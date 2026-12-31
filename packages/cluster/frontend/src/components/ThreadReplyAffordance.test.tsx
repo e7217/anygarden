@@ -175,4 +175,12 @@ describe('ChatArea thread affordances', () => {
     expect(screen.getByRole('button', { name: 'Stop PM' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Stop all work in this thread' })).not.toBeInTheDocument()
   })
+
+  it('[ROOM-22] marks the message that became a task, even before a reply', () => {
+    renderArea([msg({ id: 'root', content: 'Fix it' })], {
+      taskByMessage: { root: { id: 't', room_id: 'r1', title: 'Fix the login', status: 'in_progress', assignee_participant_id: null, created_at: '' } },
+    })
+    const pill = screen.getByRole('button', { name: /Fix the login/ })
+    expect(pill.querySelector('[role="img"]')).toHaveAccessibleName('In progress')
+  })
 })

@@ -21,9 +21,7 @@ export interface UseRoomFilesValue {
  * Subscribe to a room's shared files (#246 / #302).
  *
  * Wraps the bare REST helpers in ``lib/roomFiles.ts`` with React state
- * + an idempotent refresh handle so the legacy ``RoomSharedFilesDialog``
- * and the new right-rail ``FilesSection`` share one cache shape and
- * one error model. Pass ``roomId === null`` to suspend.
+ * + an idempotent refresh handle. Pass ``roomId === null`` to suspend.
  */
 export function useRoomFiles(roomId: string | null): UseRoomFilesValue {
   const [files, setFiles] = useState<RoomSharedFile[]>([])

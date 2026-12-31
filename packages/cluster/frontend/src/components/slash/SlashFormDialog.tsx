@@ -25,8 +25,8 @@ interface SlashFormDialogProps {
 
 /**
  * #940 — the forms ``/routine`` and ``/goal`` open from the composer. They
- * reuse the right-rail forms so a routine or goal made here is the same as
- * one made there. The caller checks first that the form can open
+ * are the direct way to set every field; the work list then shows the result.
+ * The caller checks first that the form can open
  * (agents in the room for a routine, ``canStartCampaign`` for a goal).
  */
 export default function SlashFormDialog({ roomId, participants, request, onClose }: SlashFormDialogProps) {
@@ -65,7 +65,12 @@ export default function SlashFormDialog({ roomId, participants, request, onClose
       <CampaignForm
         open={goal !== null}
         onOpenChange={open => { if (!open) onClose() }}
-        onSubmit={input => createCampaign(roomId, input)}
+        onSubmit={async input => {
+          const campaign = await createCampaign(roomId, input)
+          // Shown at once, even while the socket that announces it is down.
+          window.dispatchEvent(new CustomEvent('anygarden:campaign:updated', { detail: { campaign } }))
+          return campaign
+        }}
         onCreated={() => notify({ message: t('campaigns.form.created') })}
         initialTitle={goal?.text ?? ''}
       />

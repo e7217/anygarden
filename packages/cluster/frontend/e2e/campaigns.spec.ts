@@ -110,8 +110,8 @@ async function stubWebSocket(page: Page) {
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('anygarden_locale', 'en')
-    if (localStorage.getItem('anygarden_right_sidebar_collapsed') === null) {
-      localStorage.setItem('anygarden_right_sidebar_collapsed', 'false')
+    if (localStorage.getItem('anygarden_room_work_open') === null) {
+      localStorage.setItem('anygarden_room_work_open', 'true')
     }
   })
   await stubWebSocket(page)
@@ -127,10 +127,11 @@ test('[CMP-01] start a campaign without a token budget, see it in the rail and p
   await expect(page).toHaveURL(/\/$/)
   await page.goto(`/rooms/${ROOM_ID}`)
 
-  const section = page.getByTestId('campaign-section')
-  await expect(section).toBeVisible()
-  await expect(section.getByText(/No goals yet/)).toBeVisible()
-  await section.getByRole('button', { name: 'New goal' }).click()
+  // Typing the command opens the form; the work list adds tasks only.
+  const composer = page.getByPlaceholder('Type a message... (@ to mention, # for rooms)')
+  await composer.fill('/goal')
+  await composer.press('Escape')
+  await composer.press('Enter')
 
   const form = page.getByTestId('campaign-form')
   await expect(form).toBeVisible()
@@ -160,16 +161,18 @@ test('[CMP-01] start a campaign without a token budget, see it in the rail and p
   expect(state.requests[0].budget).toEqual({})
   expect(state.requests[0]).not.toHaveProperty('deadline_at')
 
-  const card = section.getByTestId('campaign-card-camp-1')
+  const rail = page.getByTestId('right-rail-root')
+  await rail.getByTestId('room-work-goal-camp-1').click()
+  const card = rail.getByTestId('campaign-card-camp-1')
   await expect(card).toBeVisible()
-  await expect(card.getByTestId('campaign-status')).toHaveText('Running')
+  await expect(rail.getByTestId('campaign-status')).toHaveText('Running')
   await expect(card.getByTestId('campaign-score')).toHaveText('accuracy · No score yet · target 0.9 or higher')
   await expect(card.getByTestId('campaign-budget')).toHaveText('0 tokens used')
 
-  await card.getByRole('button', { name: 'Pause' }).click()
-  await expect(card.getByTestId('campaign-status')).toHaveText('Paused')
-  await expect(card.getByRole('button', { name: 'Resume' })).toBeVisible()
-  await expect(card.getByRole('button', { name: 'Pause' })).toHaveCount(0)
+  await rail.getByRole('button', { name: 'Pause' }).click()
+  await expect(rail.getByTestId('campaign-status')).toHaveText('Paused')
+  await expect(rail.getByRole('button', { name: 'Resume' })).toBeVisible()
+  await expect(rail.getByRole('button', { name: 'Pause' })).toHaveCount(0)
 })
 
 test('[CMP-16] a goal that is blocked shows up in the room chat', async ({ page }) => {

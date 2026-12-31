@@ -437,6 +437,7 @@ async def test_s7_retiring_the_room_stops_the_campaign_in_the_same_transaction(e
     assert await env.tick(T0 + timedelta(days=1)) == []
 
 
+@pytest.mark.req("ROOM-20")
 async def test_s8a_room_task_list_is_sane(env):
     cid = await env.create()
     await env.run_cycle(T0, score=0.5)
@@ -446,6 +447,7 @@ async def test_s8a_room_task_list_is_sane(env):
     async with env.factory() as db:
         owned = set(await db.scalars(select(Task.id).where(Task.campaign_id == cid)))
     statuses = {t["id"]: t["status"] for t in r.json() if t["id"] in owned}
+    assert {t["id"] for t in r.json() if t["campaign_id"] == cid} == owned  # ROOM-20
     assert sorted(statuses.values()) == ["done", "todo"]
 
 

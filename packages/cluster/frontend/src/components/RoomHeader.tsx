@@ -53,11 +53,9 @@ interface RoomHeaderProps {
   /** The agent whose identity the DM carries. Only consulted when
    *  ``isDm`` is true. */
   dmAgent?: DmAgent
-  onManageAgents?: () => void
   onManageWorkspaces?: () => void
   onCreateSubRoom?: () => void
   onEditRoom?: () => void
-  onManageInvites?: () => void
   onStopAllAgents?: () => void
   /** ROOM-05 — forwarded to RoomSettingsMenu; undefined hides it. */
   onLeaveRoom?: () => void
@@ -79,13 +77,10 @@ interface RoomHeaderProps {
   /** Thread layout A/B switch. Both handler and value must be
    *  supplied for the control to render; it is temporary scaffolding
    *  while the shape is being chosen, not a settled setting. */
-  /** #329 Phase 3 — artifacts trigger. Forwarded to the overflow
-   *  menu so every room member (not just admins) can browse the
-   *  agent-produced artifacts without the header growing another
-   *  inline icon. */
-  onShowArtifacts?: () => void
-  /** #429 — admin-only room activity / multi-agent flow viewer. */
-  onShowRoomActivity?: () => void
+  /** Forwarded to the room menu: the room's files, and (admins) its runs. */
+  onShowFiles?: () => void
+  onShowRuns?: () => void
+  onOpenMenu?: () => void
   /** #302 — slot for the right context rail toggle button. ChatPage
    *  passes <RightRailToggle/>; the header just gives it a place to
    *  live next to the settings menu. ``undefined`` hides it (e.g.
@@ -120,11 +115,9 @@ export default function RoomHeader({
   parentBreadcrumb,
   isDm,
   dmAgent,
-  onManageAgents,
   onManageWorkspaces,
   onCreateSubRoom,
   onEditRoom,
-  onManageInvites,
   onStopAllAgents,
   onLeaveRoom,
   onDeleteRoom,
@@ -133,8 +126,9 @@ export default function RoomHeader({
   ephemeral,
   onToggleEphemeral,
   onSearch,
-  onShowArtifacts,
-  onShowRoomActivity,
+  onShowFiles,
+  onShowRuns,
+  onOpenMenu,
   rightRailSlot,
 }: RoomHeaderProps) {
   const navigate = useNavigate()
@@ -304,12 +298,11 @@ export default function RoomHeader({
         <RoomSettingsMenu
           onCreateSubRoom={onCreateSubRoom}
           onEditRoom={onEditRoom}
-          onManageInvites={onManageInvites}
-          onManageAgents={onManageAgents}
           onManageWorkspaces={onManageWorkspaces}
           onSearch={onSearch}
-          onShowArtifacts={onShowArtifacts}
-          onShowRoomActivity={onShowRoomActivity}
+          onShowFiles={onShowFiles}
+          onShowRuns={onShowRuns}
+          onOpen={onOpenMenu}
           onStopAllAgents={onStopAllAgents}
           onLeaveRoom={onLeaveRoom}
           onDeleteRoom={onDeleteRoom}

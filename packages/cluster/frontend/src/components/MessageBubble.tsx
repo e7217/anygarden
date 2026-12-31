@@ -1,5 +1,5 @@
 import { useState, useCallback, memo, useMemo } from 'react'
-import { BellOff, Bookmark, BookmarkCheck, CornerDownRight, Paperclip, Pencil, Trash2 } from 'lucide-react'
+import { BellOff, Bookmark, BookmarkCheck, CornerDownRight, MessageSquareReply, Paperclip, Pencil, RotateCw, Trash2 } from 'lucide-react'
 import type { ChatMessage } from '@/hooks/useWebSocket'
 import type { Participant } from '@/pages/ChatPage'
 import MarkdownContent from '@/components/MarkdownContent'
@@ -24,6 +24,7 @@ import { parseWorkspaceActionRequest, parseWorkspaceActionResult } from '@/lib/w
 import { parseDraftFailed, parseDraftRequest } from '@/lib/drafts'
 import { DraftFailedNote, DraftRequestNote } from '@/components/drafts/DraftParts'
 import AgentSenderMenu from '@/components/AgentSenderMenu'
+import MessageActions, { type MessageAction } from '@/components/MessageActions'
 import { useAgentActionsEnabled } from '@/lib/agentActions'
 import { formatMessageTimestamp } from '@/lib/datetime'
 import { useLocale } from '@/i18n/LocaleProvider'
@@ -57,6 +58,10 @@ interface MessageBubbleProps {
    * can tie the banner chip back to the originating message. */
   pendingQueryIds?: Set<string>
   roomFiles?: RoomSharedFile[]
+  /** Opens a thread from the touch menu; set on messages that can host one. */
+  onReply?: (messageId: string) => void
+  /** Sends the request behind a failed answer again (ROOM-24). */
+  onRetry?: () => void
 }
 
 function MessageReferences({
@@ -131,8 +136,11 @@ export default memo(function MessageBubble({
   isMine,
   pendingQueryIds,
   roomFiles = [],
+  onReply,
+  onRetry,
 }: MessageBubbleProps) {
   const [saved, setSaved] = useState(false)
+  const [retried, setRetried] = useState(false)
   const { locale, t } = useLocale()
   const { rooms } = useRooms()
   const agentActionsEnabled = useAgentActionsEnabled()
@@ -242,7 +250,7 @@ export default memo(function MessageBubble({
     }
   }
 
-  const actionBtnClass = "inline-flex size-[var(--control-icon-size)] shrink-0 items-center justify-center rounded opacity-100 transition-opacity hover:bg-[var(--color-surface-hover)] focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--color-brand-focus)] md:pointer-fine:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+  const actionBtnClass = "hidden size-[var(--control-icon-size)] shrink-0 items-center justify-center rounded opacity-0 transition-opacity hover:bg-[var(--color-surface-hover)] focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--color-brand-focus)] group-hover:opacity-100 group-focus-within:opacity-100 md:pointer-fine:inline-flex"
 
   const bookmarkBtn = isDeleted ? null : (
     <button
@@ -324,6 +332,26 @@ export default memo(function MessageBubble({
       </button>
     </>
   ) : null
+
+  const touchActions = (
+    <MessageActions
+      messageId={message.id}
+      actions={([
+        onReply && { key: 'reply', label: t('chat.reply'), icon: <MessageSquareReply />, onSelect: () => onReply(message.id) },
+        canChange && !editing && { key: 'edit', label: t('chat.editMessage'), icon: <Pencil />, onSelect: startEdit },
+        !isDeleted && { key: 'bookmark', label: saved ? t('chat.removeBookmark') : t('chat.bookmark'), icon: saved ? <BookmarkCheck /> : <Bookmark />, onSelect: () => void toggleSave() },
+        canChange && !editing && { key: 'delete', label: t('chat.deleteMessage'), icon: <Trash2 />, onSelect: () => void removeMessage(), destructive: true },
+      ] as (MessageAction | false | undefined)[]).filter((action): action is MessageAction => Boolean(action))}
+    />
+  )
+
+  // Cards have no sender row, so their time and actions share the last line.
+  const cardFooter = (
+    <div className="mt-1 flex items-center gap-1 pl-1 text-badge font-normal text-[var(--color-foreground-subtle)]">
+      {formatTime(message.created_at)}
+      {touchActions}
+    </div>
+  )
 
   const editor = (
     <div className="flex w-full flex-col gap-2">
@@ -443,9 +471,7 @@ export default memo(function MessageBubble({
           title={title || t('chat.untitledTask')}
           assignee={assignee}
         />
-        <span className="text-badge font-normal text-[var(--color-foreground-subtle)] mt-1 pl-1">
-          {formatTime(message.created_at)}
-        </span>
+        {cardFooter}
       </div>
     )
   }
@@ -476,9 +502,7 @@ export default memo(function MessageBubble({
             ? participants[goalStatusMeta.report.leadParticipantId]?.display_name
             : undefined}
         />
-        <span className="text-badge font-normal text-[var(--color-foreground-subtle)] mt-1 pl-1">
-          {formatTime(message.created_at)}
-        </span>
+        {cardFooter}
       </div>
     )
   }
@@ -488,9 +512,7 @@ export default memo(function MessageBubble({
       <div className="group flex flex-col items-start">
         <div className="flex items-center gap-1.5 mb-1 pl-1">{sender}</div>
         <WorkspaceActionCard meta={workspaceRequestMeta} fallbackText={message.content} participants={participants} />
-        <span className="text-badge font-normal text-[var(--color-foreground-subtle)] mt-1 pl-1">
-          {formatTime(message.created_at)}
-        </span>
+        {cardFooter}
       </div>
     )
   }
@@ -502,9 +524,7 @@ export default memo(function MessageBubble({
         {draftRequestMeta
           ? <DraftRequestNote meta={draftRequestMeta} participants={participants} />
           : <DraftFailedNote meta={draftFailedMeta!} participants={participants} />}
-        <span className="text-badge font-normal text-[var(--color-foreground-subtle)] mt-1 pl-1">
-          {formatTime(message.created_at)}
-        </span>
+        {cardFooter}
       </div>
     )
   }
@@ -514,9 +534,7 @@ export default memo(function MessageBubble({
     return (
       <div className="group flex flex-col items-start">
         <WorkspaceActionResultNote meta={workspaceResultMeta} />
-        <span className="text-badge font-normal text-[var(--color-foreground-subtle)] mt-1 pl-1">
-          {formatTime(message.created_at)}
-        </span>
+        {cardFooter}
       </div>
     )
   }
@@ -531,6 +549,7 @@ export default memo(function MessageBubble({
         <div className="flex items-center gap-1.5 mb-1 pl-1">
           {sender}
           {bookmarkBtn}
+          {touchActions}
         </div>
         <div className="w-full">
           <RoomQueryResultCard
@@ -572,6 +591,7 @@ export default memo(function MessageBubble({
         <div className="flex items-center gap-1.5 mb-1 pl-1">
           {sender}
           {bookmarkBtn}
+          {touchActions}
         </div>
         <div
           className="relative w-full rounded-[var(--radius-lg)] rounded-tl-[var(--radius-xs)] border border-[var(--color-border)] bg-[var(--color-surface)] pl-4 pr-3 py-2"
@@ -619,6 +639,7 @@ export default memo(function MessageBubble({
         <div className="flex items-center gap-1.5 mb-1 pr-1">
           {changeActions}
           {bookmarkBtn}
+          {touchActions}
           <span className="text-badge font-semibold text-[var(--color-foreground-muted)]">{t('chat.me')}</span>
           {avatar}
         </div>
@@ -680,18 +701,26 @@ export default memo(function MessageBubble({
       <div className="flex items-center gap-1.5 mb-1 pl-1">
         {sender}
         {bookmarkBtn}
+        {touchActions}
       </div>
       <div data-message-body={isAgentProse ? 'prose' : 'bubble'} className={bodyClass}>
         {isDeleted ? deletedPlaceholder : (
           <>
-            <MarkdownContent
-              content={message.content}
-              resolveUser={resolveUser}
-              resolveRoom={resolveRoom}
-              fileReferenceCandidates={fileReferenceCandidates}
-              references={artifactReferences}
-            linkedFiles={linkedFiles}
-            />
+            <div className={onRetry ? 'flex items-center gap-1' : 'contents'}>
+              <MarkdownContent
+                content={message.content}
+                resolveUser={resolveUser}
+                resolveRoom={resolveRoom}
+                fileReferenceCandidates={fileReferenceCandidates}
+                references={artifactReferences}
+                linkedFiles={linkedFiles}
+              />
+              {onRetry && !retried && (
+                <Button variant="ghost" size="icon" onClick={() => { setRetried(true); onRetry() }} aria-label={t('common.retry')} title={t('common.retry')} data-testid="message-retry" className="shrink-0 text-[var(--color-brand-text)]">
+                  <RotateCw />
+                </Button>
+              )}
+            </div>
             <MessageReferences metadata={message.metadata} />
             <MessageAttachments metadata={message.metadata} />
             <UndeliveredCalls metadata={message.metadata} resolveUser={resolveUser} />

@@ -479,6 +479,7 @@ async def _build_task_ws_payload(
         "source_message_id": task.source_message_id,
         "source_thread_root_id": await source_thread_root_id(db, task),
         "goal_id": task.goal_id,
+        "campaign_id": task.campaign_id,
         "triggered_by": task.triggered_by,
         "spec": task.spec,
         "result_markdown": task.result_markdown,

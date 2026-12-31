@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown, MessageSquareReply } from 'lucide-react'
 import { EntityAvatar } from '@/components/EntityAvatar'
 import type { ThreadReplyAffordanceProps } from '@/components/ThreadReplyAffordance'
+import { TaskStatusIcon } from '@/components/right-rail/WorkRow'
 import TurnCancelControl from '@/components/TurnCancelControl'
 import { AgentTaskRow } from '@/components/ui/agent-task-row'
 import { useLocale } from '@/i18n/LocaleProvider'
@@ -24,6 +25,7 @@ type Props = ThreadReplyAffordanceProps & { chains: PeerChain[]; count: number }
 export default function PeerThreadSummary({
   root,
   count,
+  task,
   active,
   selectedBranch,
   isMine,
@@ -82,13 +84,14 @@ export default function PeerThreadSummary({
             type="button"
             onClick={() => onOpen(root.id)}
             data-thread-trigger={root.id}
-            aria-label={t(count === 1 ? 'chat.openThreadReply' : 'chat.openThreadReplies', { count })}
+            aria-label={`${t(count === 1 ? 'chat.openThreadReply' : 'chat.openThreadReplies', { count })}${task ? ` · ${task.title}` : ''}`}
             aria-describedby={busy && !expanded ? hoverId : undefined}
             aria-expanded={active}
-            className="flex min-h-[var(--control-sm-height)] items-center gap-1.5 rounded-[var(--radius-sm)] px-1.5 text-[var(--color-brand-text)] hover:bg-[var(--color-surface-hover)] aria-expanded:bg-[var(--color-brand-tint-bg)]"
+            className="flex min-h-[var(--control-sm-height)] items-center gap-1.5 rounded-[var(--radius-sm)] px-1.5 font-semibold tabular-nums text-[var(--color-foreground-muted)] hover:bg-[var(--color-surface-hover)] aria-expanded:bg-[var(--color-brand-tint-bg)] aria-expanded:text-[var(--color-brand-tint-text)]"
           >
-            <MessageSquareReply size={15} aria-hidden />
-            {t(count === 1 ? 'chat.replyCountOne' : 'chat.replyCount', { count })}
+            {task && <span className="flex [&>svg]:size-4"><TaskStatusIcon task={task} /></span>}
+            <MessageSquareReply className="size-4" aria-hidden />
+            {count > 0 && count}
           </button>
           {busy && !expanded && <PeerChainHoverSummary chain={current} id={hoverId} alignEnd={false} />}
         </div>

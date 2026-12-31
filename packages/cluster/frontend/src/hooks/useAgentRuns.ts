@@ -25,16 +25,18 @@ export interface RunDetail extends Run {
 }
 export type RunCursor = Pick<Run, 'created_at' | 'request_id'>
 
-export function runsPath(agent?: string, run?: string) {
+export function runsPath(agent?: string, run?: string, room?: string) {
   const params = new URLSearchParams()
+  if (room) params.set('room', room)
   if (agent) params.set('agent', agent)
   if (run) params.set('run', run)
   return AGENT_RUNS_PATH + (params.size ? '?' + params : '')
 }
 
-export function runQuery(limit: number, agent?: string, q?: string, state?: string, before?: RunCursor) {
+export function runQuery(limit: number, agent?: string, q?: string, state?: string, before?: RunCursor, room?: string) {
   const params = new URLSearchParams({ limit: String(limit) })
   if (agent) params.set('agent_id', agent)
+  if (room) params.set('room_id', room)
   if (q?.trim()) params.set('q', q.trim())
   if (state) params.set('state', state)
   if (before) {

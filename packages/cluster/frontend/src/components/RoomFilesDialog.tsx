@@ -3,7 +3,6 @@ import { Download, FileText, Image as ImageIcon, ImageOff, Trash2 } from 'lucide
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
@@ -20,8 +19,9 @@ import {
   type RoomArtifact,
 } from '@/lib/roomArtifacts'
 import { useArtifactBlobUrl } from '@/components/ArtifactImage'
+import SharedFiles from '@/components/SharedFiles'
 
-interface RoomArtifactsDialogProps {
+interface RoomFilesDialogProps {
   roomId: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -58,16 +58,14 @@ function ArtifactImagePreview({
   )
 }
 
-/** #290 Phase B — gallery-style view of every artifact an agent has
- * dropped into the room's outbox. Image MIMEs render an inline
- * preview; text/* and unknown types fall back to a file-icon card
- * with a download link. Delete removes the disk blob and broadcasts
- * ``room_artifact.removed`` so other subscribers refresh. */
-export default function RoomArtifactsDialog({
+/** The room's files in one place (ROOM-21): what every agent receives, then
+ * what the conversation produced (#290). Images preview, anything else
+ * downloads; deleting removes the stored file for everyone. */
+export default function RoomFilesDialog({
   roomId,
   open,
   onOpenChange,
-}: RoomArtifactsDialogProps) {
+}: RoomFilesDialogProps) {
   const { t } = useLocale()
   const { confirm } = useFeedback()
   const scope = useMemo(() => ({ roomId, open, active: true, request: 0, downloading: false }), [roomId, open])
@@ -153,16 +151,12 @@ export default function RoomArtifactsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[min(90dvh,52rem)] overflow-y-auto">
+      <DialogContent aria-describedby={undefined} className="max-h-[min(90dvh,52rem)] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <ImageIcon className="h-4 w-4 text-[var(--color-foreground-muted)]" />
-            {t('rooms.artifacts')}
-          </DialogTitle>
-          <DialogDescription>
-            {t('rooms.artifactsDescription')}
-          </DialogDescription>
+          <DialogTitle>{t('chat.files')}</DialogTitle>
         </DialogHeader>
+        {roomId && <SharedFiles key={roomId} roomId={roomId} />}
+        <h3 className="border-t border-[var(--color-border)] pt-4 text-caption font-semibold">{t('files.fromChat')}</h3>
         {error && (
           <p className="text-caption text-[var(--color-destructive)]" role="alert">
             {error}

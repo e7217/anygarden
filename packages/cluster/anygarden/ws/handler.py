@@ -32,6 +32,7 @@ from anygarden.db.models import (
 from anygarden.db.repository import replay_since_seq
 from anygarden.messages.metadata import (
     REPLY_REQUEST_ID_KEY,
+    RETRY_MESSAGE_ID_KEY,
     sanitize_execution_trace,
     strip_turn_proof,
 )
@@ -1773,6 +1774,16 @@ async def ws_room(websocket: WebSocket, room_id: str) -> None:
                         # under ``reply_to_request_id`` so peers never read it
                         # as their own turn (#719).
                         metadata = strip_turn_proof(metadata, correlate_reply=True)
+                        failed_turn = completion_decision.turn
+                        # A project execution ("failure") retries by itself,
+                        # and a task is retried from the task.
+                        if (
+                            completion_decision.outcome == "accept_failed"
+                            and failed_turn is not None
+                            and failed_turn.trigger_message_id
+                            and not failed_turn.task_id
+                        ):
+                            metadata[RETRY_MESSAGE_ID_KEY] = failed_turn.trigger_message_id
 
                     context_window_enabled = bool(
                         (

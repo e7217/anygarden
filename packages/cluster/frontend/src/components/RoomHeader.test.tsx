@@ -34,10 +34,8 @@ function renderHeader(
     agentsOnline: 1,
     agentsTotal: 2,
     isDm: false,
-    onManageAgents: vi.fn(),
     onCreateSubRoom: vi.fn(),
     onEditRoom: vi.fn(),
-    onManageInvites: vi.fn(),
     onStopAllAgents: vi.fn(),
     onDeleteRoom: vi.fn(),
     onOpenSidebar: vi.fn(),
@@ -72,8 +70,6 @@ describe('RoomHeader — full controls baseline', () => {
     openSettingsMenu()
     expect(screen.getByTestId('room-menu-new-sub-room')).toBeInTheDocument()
     expect(screen.getByTestId('room-menu-edit')).toBeInTheDocument()
-    expect(screen.getByTestId('room-menu-invites')).toBeInTheDocument()
-    expect(screen.getByTestId('room-menu-agents')).toBeInTheDocument()
     expect(screen.getByTestId('room-menu-stop-all')).toBeInTheDocument()
     expect(screen.getByTestId('room-menu-delete')).toBeInTheDocument()
   })
@@ -154,31 +150,39 @@ describe('RoomSettingsMenu — menu items follow the undefined-hide contract', (
 
   it('omits non-applicable actions but keeps destructive ones when admin/owner', () => {
     // Mirrors what ChatPage will pass for an agent-DM (#116): no
-    // sub-room / edit / invites / manage-agents, but still StopAll
+    // sub-room / edit, but still StopAll
     // (admin) and Delete room (owner).
     renderHeader({
       onCreateSubRoom: undefined,
       onEditRoom: undefined,
-      onManageInvites: undefined,
-      onManageAgents: undefined,
       // Keep destructive handlers wired.
     })
     openSettingsMenu()
     expect(screen.queryByTestId('room-menu-new-sub-room')).toBeNull()
     expect(screen.queryByTestId('room-menu-edit')).toBeNull()
-    expect(screen.queryByTestId('room-menu-invites')).toBeNull()
-    expect(screen.queryByTestId('room-menu-agents')).toBeNull()
     // Destructive row stays.
     expect(screen.getByTestId('room-menu-stop-all')).toBeInTheDocument()
     expect(screen.getByTestId('room-menu-delete')).toBeInTheDocument()
+  })
+
+  it('[ROOM-22] offers files and the run history, and leaves agents and invites to the participants list', () => {
+    const onShowFiles = vi.fn()
+    const onShowRuns = vi.fn()
+    renderHeader({ onShowFiles, onShowRuns })
+    openSettingsMenu()
+    expect(screen.queryByRole('button', { name: /invite/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /manage agents/i })).toBeNull()
+    fireEvent.click(screen.getByTestId('room-menu-files'))
+    openSettingsMenu()
+    fireEvent.click(screen.getByTestId('room-menu-runs'))
+    expect(onShowFiles).toHaveBeenCalledOnce()
+    expect(onShowRuns).toHaveBeenCalledOnce()
   })
 
   it('renders no overflow trigger when every action handler is undefined', () => {
     renderHeader({
       onCreateSubRoom: undefined,
       onEditRoom: undefined,
-      onManageInvites: undefined,
-      onManageAgents: undefined,
       onStopAllAgents: undefined,
       onDeleteRoom: undefined,
     })

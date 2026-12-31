@@ -936,7 +936,7 @@ test.describe('question chains', () => {
     await expect(page.getByTestId('peer-chain-hover')).toContainText('Reviewer → Security')
     await row.click()
 
-    await expect(page.getByText('Reviewer → Security').first()).toBeVisible()
+    await expect(page.getByTestId('thread-panel-root').getByText('Reviewer → Security').first()).toBeVisible()
   })
 
   test('a thread with long questions opens scrolled to its end, without shifting the panel', async ({ page }) => {
@@ -1002,7 +1002,7 @@ test.describe('overview side panel', () => {
 
   test('[COL-21] the toolbar folds the panel, the map widens, and picking an agent opens it again', async ({ page }) => {
     // Folding the chat rail must not fold the overview panel.
-    await page.addInitScript(() => localStorage.setItem('anygarden_right_sidebar_collapsed', 'true'))
+    await page.addInitScript(() => localStorage.setItem('anygarden_room_work_open', 'false'))
     await openOverview(page)
     const canvas = page.getByRole('region', { name: 'Agent link map' })
     await expect(page.getByRole('button', { name: 'Hide side panel' })).toHaveCount(0)

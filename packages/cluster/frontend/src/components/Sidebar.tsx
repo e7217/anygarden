@@ -326,6 +326,18 @@ export default function Sidebar({
       )
     } catch { /* ignore */ }
   }, [expandedProjects])
+  // ROOM-23 — the open room's project unfolds once per visit, so the room is
+  // always findable; folding it by hand is respected until the next room.
+  const revealedRef = useRef<string | null>(null)
+  const currentProjectId = useMemo(
+    () => selectedRoom ? Object.keys(rooms).find(id => rooms[id].some(room => room.id === selectedRoom && !room.pinned)) ?? null : null,
+    [rooms, selectedRoom],
+  )
+  useEffect(() => {
+    if (!selectedRoom || !currentProjectId || revealedRef.current === selectedRoom) return
+    revealedRef.current = selectedRoom
+    setExpandedProjects(prev => prev.has(currentProjectId) ? prev : new Set(prev).add(currentProjectId))
+  }, [selectedRoom, currentProjectId])
   const splitRef = useRef<HTMLDivElement>(null)
   const {
     ratio,

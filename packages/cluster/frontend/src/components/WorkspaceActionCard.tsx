@@ -84,6 +84,8 @@ export default function WorkspaceActionCard({ meta, fallbackText, participants =
   // The decision's reply has no names; keep the ones already loaded.
   const settle = (decided: WorkspaceAction) => {
     setRequest(previous => ({ ...previous, ...decided }))
+    // The server announces new goals to the room, but not new routines.
+    if (request?.action === 'create_routine') window.dispatchEvent(new Event('anygarden:goal:updated'))
     notifyInboxChanged()
     onDecided?.()
   }

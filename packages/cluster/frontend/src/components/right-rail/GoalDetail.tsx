@@ -1,18 +1,17 @@
-import { useEffect, useState } from 'react'
-import { AlertTriangle, CheckCircle2, Plus } from 'lucide-react'
+import { useState } from 'react'
+import { AlertTriangle, CheckCircle2, Pause, Play, Square, Target } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import CampaignForm from '@/components/campaign/CampaignForm'
-import { canStartCampaign } from '@/components/campaign/campaignAccess'
 import { campaignErrorMessage, campaignStatusDetail } from '@/components/campaign/campaignErrors'
 import { useFeedback } from '@/components/feedback/FeedbackProvider'
 import { useAuth } from '@/hooks/useAuth'
-import { useRoomCampaigns } from '@/hooks/useRoomCampaigns'
-import type { Room } from '@/hooks/useRooms'
+import { canManageGoal, type RoomWorkValue } from '@/hooks/useRoomWork'
 import { useLocale } from '@/i18n/LocaleProvider'
 import type { MessageKey } from '@/i18n/messages'
+import { useNow } from '@/lib/elapsed'
 import type { Participant } from '@/lib/participants'
+import type { GoalGroup, WorkItem } from '@/lib/roomWork'
 import {
   campaignActions,
   campaignStatusTone,
@@ -23,6 +22,9 @@ import {
   type CampaignExtendInput,
   type CampaignStatus,
 } from '@/lib/campaigns'
+import { useGoalScore } from './RoomWorkList'
+import WorkPanelHeader from './WorkPanelHeader'
+import { TaskRow } from './WorkRow'
 
 const BADGE_VARIANT = { neutral: 'secondary', warning: 'warning', success: 'success' } as const
 
@@ -213,21 +215,33 @@ function ConfirmAdvice({ advice }: { advice: CampaignConfirmAdvice }) {
   )
 }
 
-function CampaignCard({ campaign, attempts, canManage, now, onAction, onExtend }: {
-  campaign: Campaign
-  now: number
-  attempts: CampaignAttempt[]
-  canManage: boolean
-  onAction: (action: CampaignAction) => Promise<void>
-  onExtend: (input: CampaignExtendInput) => Promise<void>
-}) {
+interface GoalDetailProps {
+  group: GoalGroup
+  participants: Record<string, Participant>
+  api: RoomWorkValue['goals']
+  onOpen: (item: WorkItem) => void
+  onBack: () => void
+  onClose: () => void
+}
+
+/**
+ * One goal (#930 §3.9): its score, the tasks working on it, and what each
+ * attempt gained. Changes are offered to its owner and admins only.
+ */
+export default function GoalDetail({ group: { campaign, tasks }, participants, api, onOpen, onBack, onClose }: GoalDetailProps) {
   const { t, score, timeLeft, date, formatNumber } = useCampaignFormat()
-  const { confirm } = useFeedback()
+  const { confirm, notify } = useFeedback()
+  const { user } = useAuth()
+  const standing = useGoalScore()(campaign)
   const [busy, setBusy] = useState(false)
   const [extending, setExtending] = useState(false)
+  // "time left" is relative to now: re-render once a minute.
+  useNow(60_000)
+  const now = Date.now()
+  const canManage = canManageGoal(campaign, user)
   const allowed = campaignActions(campaign.status)
+  const attempts = api.attempts[campaign.id] ?? []
   const best = campaign.final ?? campaign.best
-  const bestValue = best ? best.trusted_score ?? best.dev_score : null
   const percent = campaign.usable_tokens == null
     ? null  // #963 — no token budget: show the tokens used only
     : campaign.usable_tokens > 0
@@ -236,6 +250,7 @@ function CampaignCard({ campaign, attempts, canManage, now, onAction, onExtend }
   const ended = !allowed.stop
 
   const run = async (action: CampaignAction) => {
+    if (busy) return
     if (action === 'stop') {
       const ok = await confirm({
         title: t('campaigns.stopTitle'),
@@ -246,7 +261,8 @@ function CampaignCard({ campaign, attempts, canManage, now, onAction, onExtend }
       if (!ok) return
     }
     setBusy(true)
-    try { await onAction(action) }
+    try { await api.act(campaign.id, action) }
+    catch (e) { notify({ message: campaignErrorMessage(t, e, 'change'), tone: 'error' }) }
     finally { setBusy(false) }
   }
 
@@ -255,144 +271,71 @@ function CampaignCard({ campaign, attempts, canManage, now, onAction, onExtend }
     : campaign.deadline_at
       ? t('campaigns.score.optimizeUntil', { date: date(campaign.deadline_at) })
       : null
+  const unverified = campaign.trusted_eval === 'external' && best && !best.verified
 
   return (
-    <article
-      data-testid={`campaign-card-${campaign.id}`}
-      aria-label={campaign.title}
-      className="flex min-w-0 flex-col gap-2 rounded-[var(--radius-sm)] px-2 py-2"
-    >
-      <div className="flex min-w-0 items-start justify-between gap-2">
-        <p className="min-w-0 text-caption font-semibold text-[var(--color-foreground)] [overflow-wrap:anywhere]">{campaign.title}</p>
+    <>
+      <WorkPanelHeader
+        onBack={onBack}
+        onClose={onClose}
+        actions={canManage && <>
+          {allowed.pause && <Button variant="ghost" size="icon" disabled={busy} onClick={() => void run('pause')} aria-label={t('campaigns.action.pause')} title={t('campaigns.action.pause')} className="text-[var(--color-foreground-muted)]"><Pause /></Button>}
+          {allowed.resume && <Button variant="ghost" size="icon" disabled={busy} onClick={() => void run('resume')} aria-label={t('campaigns.action.resume')} title={t('campaigns.action.resume')} className="text-[var(--color-brand-text)]"><Play /></Button>}
+          {allowed.stop && <Button variant="ghost" size="icon" disabled={busy} onClick={() => void run('stop')} aria-label={t('campaigns.action.stop')} title={t('campaigns.action.stop')} className="text-[var(--color-foreground-muted)] hover:text-[var(--color-danger)]"><Square /></Button>}
+        </>}
+      >
+        <Target aria-hidden="true" className="size-4 shrink-0 text-[var(--color-foreground-muted)]" />
+        <span className="truncate">{t('roomWork.goal')}</span>
         <CampaignStatusBadge status={campaign.status} />
-      </div>
-      <p className="text-caption font-medium text-[var(--color-foreground)]" data-testid="campaign-score">
-        <span className="font-medium">{campaign.metric.name}</span>{' · '}
-        {best && bestValue != null
-          ? <>{t('campaigns.score.best', { score: score(bestValue) })}{campaign.trusted_eval === 'external' && !best.verified && <> {t('campaigns.score.unverified')}</>}</>
-          : t('campaigns.score.none')}
-        {criterion && <> · {criterion}</>}
-      </p>
-      <p className="text-caption font-medium text-[var(--color-foreground-muted)]" data-testid="campaign-budget">
-        {percent == null
-          ? t('campaigns.budget.tokensUsed', { count: formatNumber(campaign.tokens_used) })
-          : t('campaigns.budget.used', { percent })}
-        {campaign.deadline_at && !ended && <> · {timeLeft(campaign.deadline_at, now)}</>}
-      </p>
-      {campaign.status_detail && (
-        <p className="text-caption font-medium text-[var(--color-foreground-muted)] [overflow-wrap:anywhere]">{campaignStatusDetail(t, campaign.status_detail)}</p>
-      )}
-      {allowed.decide && <p className="text-caption font-medium text-[var(--color-foreground)]">{t('campaigns.confirmPrompt')}</p>}
-      {allowed.decide && campaign.confirm_advice && <ConfirmAdvice advice={campaign.confirm_advice} />}
-
-      <details className="min-w-0">
-        <summary className="min-h-[var(--control-height)] cursor-pointer content-center text-caption font-medium text-[var(--color-foreground-muted)]">
-          {t('campaigns.attempts.summary')}
-        </summary>
-        {attempts.length === 0
-          ? <p className="py-1 text-caption font-medium text-[var(--color-foreground-subtle)]">{t('campaigns.attempts.empty')}</p>
-          : <ul className="divide-y divide-[var(--color-border)]">{attempts.map(a => <AttemptRow key={a.id} attempt={a} />)}</ul>}
-      </details>
-
-      {canManage && extending && (
-        <ExtendForm
-          campaign={campaign}
-          onCancel={() => setExtending(false)}
-          onExtend={async input => { await onExtend(input); setExtending(false) }}
-        />
-      )}
-      {canManage && !extending && (allowed.pause || allowed.resume || allowed.stop || allowed.decide || allowed.extend) && (
-        <div className="flex flex-wrap gap-2">
-          {allowed.decide && <Button size="sm" disabled={busy} onClick={() => void run('confirm')}>{t('campaigns.action.confirm')}</Button>}
-          {allowed.decide && <Button size="sm" variant="outline" disabled={busy} onClick={() => void run('reject')}>{t('campaigns.action.reject')}</Button>}
-          {allowed.pause && <Button size="sm" variant="outline" disabled={busy} onClick={() => void run('pause')}>{t('campaigns.action.pause')}</Button>}
-          {allowed.resume && <Button size="sm" variant="outline" disabled={busy} onClick={() => void run('resume')}>{t('campaigns.action.resume')}</Button>}
-          {allowed.extend && <Button size="sm" variant="outline" disabled={busy} onClick={() => setExtending(true)}>{t('campaigns.action.extend')}</Button>}
-          {allowed.stop && (
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run('stop')} className="text-[var(--color-danger)] hover:text-[var(--color-danger)]">
-              {t('campaigns.action.stop')}
-            </Button>
+      </WorkPanelHeader>
+      <article data-testid={`campaign-card-${campaign.id}`} aria-label={campaign.title} className="grid min-w-0 gap-4 p-3 text-caption">
+        <div className="grid min-w-0 gap-1 px-2">
+          <p className="font-semibold [overflow-wrap:anywhere]">{campaign.title}</p>
+          <p data-testid="campaign-score" className="min-w-0 text-[var(--color-foreground-muted)] [overflow-wrap:anywhere]">
+            {standing && best && <span className="mr-1.5 text-body font-semibold tabular-nums text-[var(--color-foreground)]">{standing}</span>}
+            {campaign.metric.name}
+            {!best && <> · {t('campaigns.score.none')}</>}
+            {unverified && <> {t('campaigns.score.unverified')}</>}
+            {criterion && <> · {criterion}</>}
+          </p>
+          <p data-testid="campaign-budget" className="text-[var(--color-foreground-muted)]">
+            {percent == null
+              ? t('campaigns.budget.tokensUsed', { count: formatNumber(campaign.tokens_used) })
+              : t('campaigns.budget.used', { percent })}
+            {campaign.deadline_at && !ended && <> · {timeLeft(campaign.deadline_at, now)}</>}
+          </p>
+          {campaign.status_detail && (
+            <p className="text-[var(--color-foreground-muted)] [overflow-wrap:anywhere]">{campaignStatusDetail(t, campaign.status_detail)}</p>
           )}
         </div>
-      )}
-    </article>
-  )
-}
 
-interface CampaignSectionProps {
-  roomId: string
-  room: Room | null
-  /** The room's roster; the viewer's role there gates starting one. */
-  participants?: Record<string, Participant>
-}
-
-/** "time left" is relative to now: re-render once a minute. */
-function useMinuteClock(active: boolean): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!active) return
-    setNow(Date.now())
-    const timer = setInterval(() => setNow(Date.now()), 60_000)
-    return () => clearInterval(timer)
-  }, [active])
-  return now
-}
-
-/**
- * Right-rail campaigns (#930 §3.9). Renders only when the room has
- * campaigns or can host one (a project room with a lead agent). Changes
- * are offered to the campaign's owner and admins; others see state only.
- */
-export default function CampaignSection({ roomId, room, participants = {} }: CampaignSectionProps) {
-  const { t } = useLocale()
-  const { notify } = useFeedback()
-  const { user } = useAuth()
-  const { campaigns, attempts, loading, error, create, act, extend } = useRoomCampaigns(roomId)
-  const [formOpen, setFormOpen] = useState(false)
-  // The evaluator rule (machine owner) is not known here; the form explains it.
-  const canCreate = canStartCampaign(room, participants, user)
-  const now = useMinuteClock(campaigns.some(c => c.deadline_at && campaignActions(c.status).stop))
-
-  if (!canCreate && campaigns.length === 0 && !error) return null
-
-  const report = (e: unknown) => notify({ message: campaignErrorMessage(t, e, 'change'), tone: 'error' })
-
-  return (
-    <section className="flex min-w-0 flex-col border-t border-[var(--color-border)]" data-testid="campaign-section" aria-labelledby="campaign-section-title">
-      <header className="flex items-center justify-between gap-2 px-3 py-2">
-        <h3 id="campaign-section-title" className="text-caption font-semibold text-[var(--color-foreground)]">{t('campaigns.title')}</h3>
-        {canCreate && (
-          <Button variant="ghost" size="icon" type="button" aria-label={t('campaigns.new')} title={t('campaigns.new')} onClick={() => setFormOpen(true)} className="text-[var(--color-foreground-muted)]">
-            <Plus />
-          </Button>
+        {allowed.decide && (
+          <div className="grid min-w-0 gap-2 px-2">
+            <p>{t('campaigns.confirmPrompt')}</p>
+            {campaign.confirm_advice && <ConfirmAdvice advice={campaign.confirm_advice} />}
+            {canManage && <div className="flex flex-wrap gap-2">
+              <Button size="sm" disabled={busy} onClick={() => void run('confirm')}>{t('campaigns.action.confirm')}</Button>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => void run('reject')}>{t('campaigns.action.reject')}</Button>
+            </div>}
+          </div>
         )}
-      </header>
-      <div className="flex min-w-0 flex-col gap-1 px-1 pb-2">
-        {error && <p role="alert" className="px-2 text-caption font-medium text-[var(--color-danger)]">{t('campaigns.loadFailed')} {error}</p>}
-        {loading && campaigns.length === 0 && <p className="px-2 text-caption font-medium text-[var(--color-foreground-muted)]">{t('common.loading')}</p>}
-        {!loading && !error && campaigns.length === 0 && (
-          <p className="px-2 py-2 text-caption font-medium text-[var(--color-foreground-subtle)]">{t('campaigns.empty')}</p>
+        {canManage && allowed.extend && (extending
+          ? <ExtendForm campaign={campaign} onCancel={() => setExtending(false)} onExtend={async input => { await api.extend(campaign.id, input); setExtending(false) }} />
+          : <div className="px-2"><Button size="sm" variant="outline" disabled={busy} onClick={() => setExtending(true)}>{t('campaigns.action.extend')}</Button></div>)}
+
+        {tasks.length > 0 && (
+          <section className="min-w-0">
+            <h3 className="px-2 pb-1 text-caption font-semibold">{t('chat.tasks')}</h3>
+            {tasks.map(task => <TaskRow key={task.id} task={task} participants={participants} now={now} onOpen={onOpen} />)}
+          </section>
         )}
-        {campaigns.map(campaign => (
-          <CampaignCard
-            key={campaign.id}
-            campaign={campaign}
-            attempts={attempts[campaign.id] ?? []}
-            canManage={Boolean(user && (user.is_admin || user.id === campaign.owner_id))}
-            now={now}
-            onAction={action => act(campaign.id, action).catch(report)}
-            onExtend={input => extend(campaign.id, input)}
-          />
-        ))}
-      </div>
-      {canCreate && (
-        <CampaignForm
-          open={formOpen}
-          onOpenChange={setFormOpen}
-          onSubmit={create}
-          onCreated={() => notify({ message: t('campaigns.form.created') })}
-        />
-      )}
-    </section>
+        <section className="min-w-0 px-2">
+          <h3 className="pb-1 text-caption font-semibold">{t('campaigns.attempts.summary')}</h3>
+          {attempts.length === 0
+            ? <p className="text-[var(--color-foreground-muted)]">{t('campaigns.attempts.empty')}</p>
+            : <ul className="divide-y divide-[var(--color-border)]">{attempts.map(a => <AttemptRow key={a.id} attempt={a} />)}</ul>}
+        </section>
+      </article>
+    </>
   )
 }

@@ -2262,8 +2262,10 @@ class TestAgentCausalLink:
             stored = await db.get(Message, message_id)
             assert stored.extra_metadata["reply_to_request_id"] == proof["request_id"]
             assert "request_id" not in stored.extra_metadata
+            assert "retry_message_id" not in stored.extra_metadata
             assert not {"turn_attempt", "turn_generation", "turn_lease"} & stored.extra_metadata.keys()
 
+    @pytest.mark.req("ROOM-24")
     @pytest.mark.asyncio
     @pytest.mark.req("ENG-17")
     @pytest.mark.parametrize("outcome", ["failed", "timeout", "retry_exhausted", "rejected"])
@@ -2287,6 +2289,7 @@ class TestAgentCausalLink:
                 "turn_generation": attempt.generation,
                 "turn_lease": attempt.lease_token,
                 "turn_outcome": outcome,
+                "retry_message_id": "forged",
             }
             await db.commit()
         message_id = self._agent_send(
@@ -2296,7 +2299,10 @@ class TestAgentCausalLink:
             turn = (await db.scalars(select(AgentTurn))).one()
             assert (turn.state, turn.terminal_reason) == ("failed", outcome)
             assert turn.accepted_message_id == message_id
-            assert (await db.get(Message, message_id)).content == "It failed"
+            notice = await db.get(Message, message_id)
+            assert notice.content == "It failed"
+            # ROOM-24 — the room can offer the request behind it again.
+            assert notice.extra_metadata["retry_message_id"] == trigger.id
             events = (await db.scalars(select(ActivityLog.event_type).where(
                 ActivityLog.request_id == turn.request_id))).all()
             assert events.count("response_failed") == 1

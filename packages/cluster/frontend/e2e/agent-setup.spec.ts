@@ -221,7 +221,7 @@ test('[AGT-14] an agent made from a room on a phone leaves that room in view', a
   const server = await firstRun(page)
   await page.goto('/rooms/r-setup')
   await page.getByRole('main').getByRole('button', { name: '사이드바 열기' }).click()
-  await page.getByRole('button', { name: '에이전트 추가' }).click()
+  await page.getByTestId('sidebar-root').getByRole('button', { name: '에이전트 추가' }).click()
   await expect(page.getByTestId('create-agent-summary')).toContainText('#Planning')
   await page.getByRole('textbox', { name: '이름' }).fill(agent.name)
   await page.getByRole('button', { name: '만들고 대화하기' }).click()

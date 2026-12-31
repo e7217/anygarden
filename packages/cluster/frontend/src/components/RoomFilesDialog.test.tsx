@@ -2,7 +2,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
-import RoomArtifactsDialog from './RoomArtifactsDialog'
+import RoomFilesDialog from './RoomFilesDialog'
+// The shared half of the dialog has its own data and tests.
+vi.mock('./SharedFiles', () => ({ default: () => <div data-testid="shared-files" /> }))
 import type { RoomArtifact } from '@/lib/roomArtifacts'
 
 vi.mock('@/components/feedback/FeedbackProvider', () => ({ useFeedback: () => ({ confirm: vi.fn().mockResolvedValue(true) }) }))
@@ -33,7 +35,7 @@ afterEach(() => {
 })
 
 it('downloads authenticated artifact bytes with the original filename and releases the blob URL', async () => {
-  render(<RoomArtifactsDialog {...props} />)
+  render(<RoomFilesDialog {...props} />)
   await screen.findByText('resume.md')
   vi.useFakeTimers()
   let downloaded: { href: string; filename: string } | undefined
@@ -53,14 +55,14 @@ it('downloads authenticated artifact bytes with the original filename and releas
 })
 
 it('shows the artifact producer and content fingerprint for result review', async () => {
-  render(<RoomArtifactsDialog {...props} />)
+  render(<RoomFilesDialog {...props} />)
   expect(await screen.findByText(/career-writer/)).toBeInTheDocument()
   expect(screen.getByTitle(artifact.sha256)).toHaveTextContent('SHA-256')
 })
 
 it('reports download failure and allows retry without opening an unauthenticated link', async () => {
   vi.mocked(fetch).mockImplementation(async (url) => String(url).endsWith('/artifacts') ? json([artifact]) : new Response('', { status: 403 }))
-  render(<RoomArtifactsDialog {...props} />)
+  render(<RoomFilesDialog {...props} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Download' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Download failed (HTTP 403)')
   expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled()
@@ -72,8 +74,8 @@ it('rejects a late list response from the previously selected project room', asy
   vi.mocked(fetch).mockImplementation(async (url) => String(url).includes('career-room')
     ? new Promise<Response>(resolve => { resolveCareer = resolve })
     : json([{ ...artifact, room_id: 'garden-room', filename: 'release-plan.md' }]))
-  const view = render(<RoomArtifactsDialog {...props} />)
-  view.rerender(<RoomArtifactsDialog {...props} roomId="garden-room" />)
+  const view = render(<RoomFilesDialog {...props} />)
+  view.rerender(<RoomFilesDialog {...props} roomId="garden-room" />)
   await screen.findByText('release-plan.md')
   await act(async () => { resolveCareer(json([artifact])) })
   expect(screen.queryByText('resume.md')).not.toBeInTheDocument()
@@ -85,10 +87,10 @@ it('discards a download that finishes after navigation to another project room',
   vi.mocked(fetch).mockImplementation(async (url) => String(url).endsWith('/artifacts')
     ? json(String(url).includes('career-room') ? [artifact] : [])
     : new Promise<Response>(resolve => { resolveDownload = resolve }))
-  const view = render(<RoomArtifactsDialog {...props} />)
+  const view = render(<RoomFilesDialog {...props} />)
   fireEvent.click(await screen.findByRole('button', { name: 'Download' }))
   await waitFor(() => expect(resolveDownload).toBeDefined())
-  view.rerender(<RoomArtifactsDialog {...props} roomId="garden-room" />)
+  view.rerender(<RoomFilesDialog {...props} roomId="garden-room" />)
   await act(async () => { resolveDownload(new Response('# Old project resume')) })
   expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled()
   expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:test-artifact')
@@ -97,7 +99,14 @@ it('discards a download that finishes after navigation to another project room',
 
 it('marks an artifact that expired with its archived room and offers no download [ROOM-15]', async () => {
   vi.mocked(fetch).mockImplementation(async () => json([{ ...artifact, purged_at: '2026-11-01T00:00:00Z' }]))
-  render(<RoomArtifactsDialog {...props} />)
+  render(<RoomFilesDialog {...props} />)
   expect(await screen.findByText('Removed after the room stayed archived')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Download' })).not.toBeInTheDocument()
+})
+
+it('[ROOM-21] shows shared files and files from the conversation in one dialog', async () => {
+  render(<RoomFilesDialog {...props} />)
+  expect(await screen.findByText('resume.md')).toBeInTheDocument()
+  expect(screen.getByTestId('shared-files')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'From the conversation' })).toBeInTheDocument()
 })

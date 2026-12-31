@@ -9,15 +9,12 @@ import {
   type ReactNode,
 } from 'react'
 
-// Right context rail collapse state (#302, #329). Mirrors
-// useSidebarLayout (#117) for the storage/persist contract; the
-// no-localStorage default is viewport-driven so the rail expands by
-// default on lg+ screens (where there is room for both sidebar and
-// rail) and collapses by default below 1024px (where the conversation
-// otherwise gets squeezed). Persisted user choice always wins.
-const STORAGE_KEY = 'anygarden_right_sidebar_collapsed'
+// Whether the room's work list is open on desktop. It starts closed so a
+// room shows the conversation, and reopens only for someone who left it
+// open. The older ``anygarden_right_sidebar_collapsed`` key is ignored on
+// purpose: it was written on every visit, so it never recorded a choice.
+const STORAGE_KEY = 'anygarden_room_work_open'
 const WIDTH_STORAGE_KEY = 'anygarden_right_sidebar_width'
-const LG_BREAKPOINT_QUERY = '(min-width: 1024px)'
 
 // Desktop width of the right-hand slot (#760), shared by the context
 // rail and the thread panel so swapping one for the other never moves
@@ -52,15 +49,7 @@ const RightSidebarLayoutContext =
 
 function readInitial(): boolean {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw !== null) return raw === 'true'
-    // No persisted preference — fall back to viewport policy. ≥1024px
-    // (lg) starts expanded; below that the rail is collapsed so the
-    // conversation isn't squeezed (#329).
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-      return !window.matchMedia(LG_BREAKPOINT_QUERY).matches
-    }
-    return true
+    return localStorage.getItem(STORAGE_KEY) !== 'true'
   } catch {
     return true
   }
@@ -82,14 +71,6 @@ export function RightSidebarLayoutProvider({ children }: { children: ReactNode }
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, String(collapsed))
-    } catch {
-      /* ignore */
-    }
-  }, [collapsed])
-
-  useEffect(() => {
-    try {
       localStorage.setItem(WIDTH_STORAGE_KEY, String(width))
     } catch {
       /* ignore */
@@ -106,11 +87,14 @@ export function RightSidebarLayoutProvider({ children }: { children: ReactNode }
 
   const setCollapsed = useCallback((next: boolean) => {
     setCollapsedState(next)
+    try {
+      localStorage.setItem(STORAGE_KEY, String(!next))
+    } catch {
+      /* ignore */
+    }
   }, [])
 
-  const toggleCollapsed = useCallback(() => {
-    setCollapsedState(prev => !prev)
-  }, [])
+  const toggleCollapsed = useCallback(() => setCollapsed(!collapsed), [collapsed, setCollapsed])
 
   const value = useMemo<RightSidebarLayoutValue>(
     () => ({ collapsed, toggleCollapsed, setCollapsed, width, setWidth, resetWidth }),

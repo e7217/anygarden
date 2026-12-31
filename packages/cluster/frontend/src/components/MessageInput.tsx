@@ -451,7 +451,7 @@ export default function MessageInput({
         if (dispatch.command === 'task' && dispatch.parsed.ok) {
           const { payload } = dispatch.parsed
           // Fire-and-forget; the WS task fanout will surface the new
-          // row in TaskPanel and the synthetic mention card in chat.
+          // row in the work panel and the synthetic mention card in chat.
           apiFetch(`/api/v1/rooms/${roomId}/tasks`, {
             method: 'POST',
             body: JSON.stringify({

@@ -6,8 +6,7 @@ import SidebarExpandButton from '@/components/SidebarExpandButton'
 import RoomHeader from '@/components/RoomHeader'
 import ChatArea from '@/components/ChatArea'
 import MessageInput, { type ComposerPrefill } from '@/components/MessageInput'
-import RoomArtifactsDialog from '@/components/RoomArtifactsDialog'
-import RoomActivityDialog from '@/components/RoomActivityDialog'
+import RoomFilesDialog from '@/components/RoomFilesDialog'
 import ManageRoomAgentsDialog from '@/components/ManageRoomAgentsDialog'
 import CreateSubRoomDialog from '@/components/CreateSubRoomDialog'
 import SlashFormDialog from '@/components/slash/SlashFormDialog'
@@ -34,9 +33,13 @@ import { useElementHeightVar } from '@/hooks/useElementHeightVar'
 import WorkspaceAttachmentBanner from '@/components/WorkspaceAttachmentBanner'
 import RightRailToggle from '@/components/right-rail/RightRailToggle'
 import { Button } from '@/components/ui/button'
-import { useWebSocket } from '@/hooks/useWebSocket'
+import { useWebSocket, type ChatMessage } from '@/hooks/useWebSocket'
+import { retryRequest } from '@/lib/retryMessage'
 import { useParticipantPresence } from '@/hooks/useParticipantPresence'
 import { useRoomParticipants } from '@/hooks/useRoomParticipants'
+import { useRoomWork } from '@/hooks/useRoomWork'
+import { useRoomWorkspaces } from '@/hooks/useRoomWorkspaces'
+import { runsPath } from '@/hooks/useAgentRuns'
 import { useRooms, type Room } from '@/hooks/useRooms'
 import { useAuth } from '@/hooks/useAuth'
 import type { ComposerFocusState } from '@/hooks/useOpenCreatedAgent'
@@ -122,6 +125,7 @@ function LocalChatPage() {
   // Thread grouping is derived once here so the timeline and the side
   // panel can never disagree about which messages are replies.
   const threadIndex = useMemo(() => indexThreads(messages), [messages])
+  const work = useRoomWork(selectedRoom)
   const { turns: openTurns, cancel: cancelTurns } = useOpenTurns(selectedRoom, typingUsers)
   // #1006 — agent question chains: progress cards and the thread's call tree.
   const { chains: peerChains, cancel: cancelPeerChain } = usePeerChains(selectedRoom, messages, typingUsers)
@@ -152,7 +156,7 @@ function LocalChatPage() {
   // an explicitly closed thread is a discarded one; a *layout switch*
   // keeps it, which is the case the draft store exists for.
   const dismissedFocusLocationRef = useRef<string | null>(null)
-  const closeThread = useCallback(() => {
+  const closeThread = useCallback((keepDraft = false) => {
     const id = threadRootId
     dismissedFocusLocationRef.current = location.key
     setThread(null)
@@ -162,20 +166,25 @@ function LocalChatPage() {
       navigate({ pathname: location.pathname, search: nextSearch.toString() }, { replace: true })
     }
     if (!id) return
+    if (keepDraft) return
     if (selectedRoom) clearDraft(threadDraftKey(selectedRoom, id))
     // Rendered by ChatArea, so query rather than thread a ref through
     // the timeline for a control that may not exist after a reflow.
     const opener = branchTrigger.current
     branchTrigger.current = null
     requestAnimationFrame(() => {
-      const trigger = document.querySelector<HTMLElement>(
-        `[data-thread-trigger="${id}"]`,
-      )
+      // Touch hides the hover control; its message menu opened the thread.
+      const trigger = [`[data-thread-trigger="${id}"]`, `[data-message-actions="${id}"]`]
+        .flatMap(selector => Array.from(document.querySelectorAll<HTMLElement>(selector)))
+        .find(element => element.offsetParent !== null)
       const target = opener?.isConnected && opener.closest('[data-message-id]')?.getAttribute('data-message-id') === id
         ? opener : trigger
       target?.focus({ preventScroll: true })
     })
   }, [threadRootId, selectedRoom, focusMessageId, searchParams, navigate, location.pathname, location.key])
+
+  // Switching to the work list is not closing: the draft stays (ROOM-19).
+  const leaveThread = useCallback(() => closeThread(true), [closeThread])
 
   // Close the panel when the room changes, and when the open root
   // leaves the loaded window (history is capped, so a long-lived
@@ -223,8 +232,7 @@ function LocalChatPage() {
   }, [focusMessageId, selectedRoom, messages, threadIndex, threadRootId, location.key])
   const [agentDialogOpen, setAgentDialogOpen] = useState(false)
   const [subRoomDialogOpen, setSubRoomDialogOpen] = useState(false)
-  const [artifactsOpen, setArtifactsOpen] = useState(false)
-  const [roomActivityOpen, setRoomActivityOpen] = useState(false)
+  const [filesOpen, setFilesOpen] = useState(false)
   const [roomEditOpen, setRoomEditOpen] = useState(false)
   const [roomInvitesOpen, setRoomInvitesOpen] = useState(false)
   const [workspaceRoomId, setWorkspaceRoomId] = useState<string | null>(null)
@@ -490,6 +498,29 @@ function LocalChatPage() {
     return myRole === 'admin' || myRole === 'owner'
   }, [user, myParticipantId, participants])
 
+  // The server refuses to let a room lose its last admin (ROOM-05), so an
+  // entry that could only fail is not offered.
+  const canLeave = useMemo(() => {
+    if (isDm || !myParticipantId) return false
+    const myRole = participants[myParticipantId]?.role
+    if (myRole !== 'admin' && myRole !== 'owner') return true
+    return Object.values(participants).some(p => (p.role === 'admin' || p.role === 'owner') && p.id !== myParticipantId && p.user_id !== user?.id)
+  }, [isDm, myParticipantId, participants, user])
+  // Everyone's roster holds at least the viewer, so an empty one is loading.
+  const noAgents = !isDm && Boolean(user?.is_admin) && Object.keys(members).length > 0
+    && !Object.values(members).some(p => p.kind === 'agent')
+  const taskByMessage = useMemo(
+    () => Object.fromEntries(work.tasks.tasks.filter(task => task.source_message_id).map(task => [task.source_message_id!, task])),
+    [work.tasks.tasks],
+  )
+  // ROOM-24 — a failed answer names the message it was for. Only its author
+  // may send that again; an agent's question is retried by the agent.
+  const retryFor = useCallback((message: ChatMessage) => {
+    const request = connected ? retryRequest(message, messages, myParticipantId) : null
+    return request ? () => send(request.content, request.metadata, request.rootMessageId) : undefined
+  }, [messages, myParticipantId, connected, send])
+  const workspaces = useRoomWorkspaces(selectedRoom, !isDm && canRemoveParticipants)
+
   const handleRemoveParticipant = useCallback(
     async (participantId: string) => {
       if (!selectedRoom) return
@@ -702,49 +733,16 @@ function LocalChatPage() {
                 parentBreadcrumb={parentBreadcrumb}
                 isDm={currentRoom.is_dm}
                 dmAgent={currentRoom.is_dm ? dmAgent : undefined}
-                // #116 — Sub-room / Edit room / Invite links / Manage
-                // agents are structurally meaningless (sub-rooms of a
-                // DM, inviting a third party) or redundant (managing
-                // the sole agent) in DM rooms. Drop the handlers so
-                // RoomSettingsMenu hides those menu items via its
-                // existing "undefined ⇒ omit" contract.
-                onManageAgents={
-                  isDm
-                    ? undefined
-                    : user?.is_admin
-                      ? () => setAgentDialogOpen(true)
-                      : undefined
-                }
+                // #116 — sub-rooms, editing and folder access mean nothing
+                // in a 1:1 chat; an omitted handler hides its entry.
                 onCreateSubRoom={
                   isDm ? undefined : () => setSubRoomDialogOpen(true)
                 }
-                onManageWorkspaces={
-                  !isDm && (user?.is_admin || (myParticipantId && ['admin', 'owner'].includes(participants[myParticipantId]?.role ?? '')))
-                    ? () => setWorkspaceRoomId(selectedRoom)
-                    : undefined
-                }
+                onManageWorkspaces={workspaces.present ? () => setWorkspaceRoomId(selectedRoom) : undefined}
+                onOpenMenu={workspaces.refresh}
                 onEditRoom={isDm ? undefined : () => setRoomEditOpen(true)}
-                onManageInvites={
-                  isDm
-                    ? undefined
-                    : // Match the server's auth rule in invites.py: global
-                      // admin OR a room-level admin/owner Participant.
-                      // The backend stays the sole authority — hiding the
-                      // button is purely to avoid leading non-privileged
-                      // users to a 403.
-                      (() => {
-                        if (user?.is_admin) return () => setRoomInvitesOpen(true)
-                        const myRole = myParticipantId
-                          ? participants[myParticipantId]?.role
-                          : undefined
-                        if (myRole === 'admin' || myRole === 'owner') {
-                          return () => setRoomInvitesOpen(true)
-                        }
-                        return undefined
-                      })()
-                }
                 onStopAllAgents={user?.is_admin ? handleStopAllAgents : undefined}
-                onLeaveRoom={!isDm && myParticipantId ? handleLeaveRoom : undefined}
+                onLeaveRoom={canLeave ? handleLeaveRoom : undefined}
                 onDeleteRoom={canRemoveParticipants ? handleDeleteRoom : undefined}
                 onOpenSidebar={() => setSidebarOpen(true)}
                 onToggleParticipants={
@@ -771,15 +769,16 @@ function LocalChatPage() {
                     : undefined
                 }
                 onSearch={() => setSearchOpen(true)}
-                onShowArtifacts={() => setArtifactsOpen(true)}
-                onShowRoomActivity={
-                  user?.is_admin ? () => setRoomActivityOpen(true) : undefined
-                }
+                onShowFiles={() => setFilesOpen(true)}
+                onShowRuns={user?.is_admin ? () => navigate(runsPath(undefined, undefined, selectedRoom)) : undefined}
                 rightRailSlot={
                   <RightRailToggle
-                    roomId={selectedRoom}
+                    count={work.list.openCount}
+                    waiting={work.waiting}
                     mobileOpen={rightRailOpen}
                     onMobileOpen={() => setRightRailOpen(value => !value)}
+                    threadOpen={!!threadRoot}
+                    onLeaveThread={leaveThread}
                   />
                 }
               />
@@ -799,6 +798,9 @@ function LocalChatPage() {
                   // everyone sees who it is, admins may change it.
                   representativeAgentId={currentRoom.representative_agent_id}
                   onSetRepresentative={user?.is_admin ? handleSetRepresentative : undefined}
+                  onManageAgents={user?.is_admin ? () => setAgentDialogOpen(true) : undefined}
+                  // Same rule as invites.py: a global admin, or this room's.
+                  onManageInvites={canRemoveParticipants ? () => setRoomInvitesOpen(true) : undefined}
                 />
               )}
             </div>
@@ -826,6 +828,9 @@ function LocalChatPage() {
               threadIndex={threadIndex}
               activeThreadRootId={threadRootId}
               selectedBranch={thread?.branch}
+              onAddAgent={noAgents ? () => setAgentDialogOpen(true) : undefined}
+              taskByMessage={taskByMessage}
+              retryFor={retryFor}
               onOpenThread={(id, branch) => {
                 // Return to all replies before treating a second click as a close.
                 if (!branch && id === threadRootId && !thread?.branch) return closeThread()
@@ -864,18 +869,7 @@ function LocalChatPage() {
                 onChange={refreshParticipants}
               />
             )}
-            <RoomArtifactsDialog
-              roomId={selectedRoom}
-              open={artifactsOpen}
-              onOpenChange={setArtifactsOpen}
-            />
-            {user?.is_admin && (
-              <RoomActivityDialog
-                roomId={selectedRoom}
-                open={roomActivityOpen}
-                onOpenChange={setRoomActivityOpen}
-              />
-            )}
+            <RoomFilesDialog roomId={selectedRoom} open={filesOpen} onOpenChange={setFilesOpen} />
             <CreateSubRoomDialog
               parentRoomId={selectedRoom}
               parentRoomName={currentRoom.name}
@@ -1014,21 +1008,23 @@ function LocalChatPage() {
           mentionRooms={mentionRooms}
           onSend={(content, metadata) => send(content, metadata, threadRoot.id)}
           onTyping={sendTyping}
-          onClose={closeThread}
+          onClose={() => closeThread()}
           workers={threadWorkers}
           onCancelTurns={cancelTurns}
           peerChains={peerChains}
           onCancelPeerChain={cancelPeerChain}
+          retryFor={retryFor}
         />
-      ) : (
+      ) : selectedRoom ? (
         <RightContextRail
+          key={selectedRoom}
           roomId={selectedRoom}
           participants={participants}
-          room={currentRoom}
+          work={work}
           open={rightRailOpen}
           onClose={() => setRightRailOpen(false)}
         />
-      )}
+      ) : null}
     </div>
     </AgentActionsContext.Provider>
   )

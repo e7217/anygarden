@@ -56,3 +56,16 @@ export function formatStamp(
     ? formatDate(at, { hour: 'numeric', minute: '2-digit' })
     : formatDate(at, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 }
+
+/** When a routine runs next, as short as it stays clear: "17:00", "Fri 17:00", "Jan 9". */
+export function formatNext(
+  formatDate: (value: Date, options?: Intl.DateTimeFormatOptions) => string,
+  iso: string,
+  now: number,
+): string {
+  const at = new Date(iso)
+  const time = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const
+  if (at.toDateString() === new Date(now).toDateString()) return formatDate(at, time)
+  if (at.getTime() - now < 7 * DAY) return `${formatDate(at, { weekday: 'short' })} ${formatDate(at, time)}`
+  return formatDate(at, { month: 'short', day: 'numeric' })
+}
