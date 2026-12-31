@@ -384,6 +384,40 @@ test.describe('room work list', () => {
     await expect(rail(page)).toBeVisible()
   })
 
+  test('[ROOM-22] stays at the newest message when task marks arrive after it', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const long = Array.from({ length: 30 }, (_, i) => ({ ...HISTORY[0], id: `long-${i}`, seq: i + 1, content: i ? `message ${i}` : HISTORY[0].content }))
+    let release!: () => void
+    const held = new Promise<void>(resolve => { release = resolve })
+    await page.route(`**/api/v1/rooms/${ROOM_ID}/messages*`, route => fulfillJson(route, 200, long))
+    await page.route(`**/api/v1/rooms/${ROOM_ID}/tasks*`, async route => {
+      await held
+      await fulfillJson(route, 200, [28, 29].map(i => ({ ...TASK, id: `task-${i}`, source_message_id: `long-${i}` })))
+    })
+    await openRoom(page)
+    const below = () => page.getByTestId('chat-column').evaluate(column => {
+      const viewport = column.closest('[data-radix-scroll-area-viewport]')!
+      return viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop
+    })
+    await expect(page.getByText('message 29')).toBeVisible()
+    await expect.poll(below).toBeLessThan(24)
+    release()
+    await expect(page.locator('[data-thread-trigger="long-29"]')).toHaveAccessibleName(/Fix the login message/)
+    await page.waitForTimeout(500)
+    expect(await below()).toBeLessThan(24)
+    // Anything else that loads late is followed too, until the reader acts:
+    // opening something at the end must not scroll it away.
+    const grow = () => page.getByTestId('chat-column').evaluate(column => {
+      column.append(Object.assign(document.createElement('div'), { style: 'height: 120px; flex-shrink: 0' }))
+    })
+    await grow()
+    await expect.poll(below).toBeLessThan(24)
+    await page.getByText('message 29').click()
+    await grow()
+    await page.waitForTimeout(500)
+    expect(await below()).toBeGreaterThan(100)
+  })
+
   test('[ROOM-19] the header button swaps an open thread for the list', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await openRoom(page)

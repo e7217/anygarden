@@ -37,6 +37,10 @@ asked for, without removing anything people could do before.
   vanished at once, Tab stopped at the last control of a detail in a drawer,
   and cards had no way to start a thread on touch.
 
+- Keep a room that was just opened at its newest message while names, work
+  traces and task marks load. Comparing screens with 0.33.0 showed it stopping
+  up to 73px short.
+
 ## Result
 
 The menu has six entries on a desktop and seven on a phone when working alone.

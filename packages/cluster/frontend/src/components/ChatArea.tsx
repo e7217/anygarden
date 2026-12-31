@@ -325,13 +325,31 @@ export default function ChatArea({
   // A reader inspecting an older request should not be pulled to the
   // latest answer when a branch or its parent finishes.
   const followLatest = useRef(true)
+  const lastTop = useRef(0)
+  // Names, work traces and task marks load after the messages and make them
+  // taller. Until the reader does something, a room just opened keeps to its
+  // end; later growth, such as a disclosure being opened, must not scroll.
+  const opening = useRef(true)
+  const focusedRef = useRef(focusedMessageId)
+  focusedRef.current = focusedMessageId
   useEffect(() => {
     followLatest.current = true
+    opening.current = true
   }, [currentRoomId])
+  const settle = () => { opening.current = false }
+  const columnRef = useCallback((column: HTMLDivElement | null) => {
+    if (!column || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      if (opening.current && followLatest.current && !focusedRef.current) scrollToEnd(column)
+    })
+    observer.observe(column)
+    return () => observer.disconnect()
+  }, [])
   useEffect(() => {
     if (focusedMessageId || !followLatest.current) return
     scrollToEnd(bottomRef.current)
-  }, [messages, typingNames.length, focusedMessageId])
+    // A message that becomes a task gains a row.
+  }, [messages, typingNames.length, focusedMessageId, taskByMessage])
 
   // Screen readers hear each finished message that arrives while the room
   // is open — not the history loaded on entry, older pages, or one's own
@@ -400,14 +418,21 @@ export default function ChatArea({
       <ScrollArea
         className="flex-1 bg-[var(--color-surface)]"
         ref={scrollRootRef}
+        onPointerDownCapture={settle}
+        onWheelCapture={settle}
+        onKeyDownCapture={settle}
         onScrollCapture={event => {
           const viewport = getViewport()
           if (viewport && event.target === viewport) {
-            followLatest.current = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop < 24
+            // Only going up means reading back; a smooth scroll to the end
+            // passes through the middle too.
+            if (viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop < 24) followLatest.current = true
+            else if (viewport.scrollTop < lastTop.current) followLatest.current = false
+            lastTop.current = viewport.scrollTop
           }
         }}
       >
-        <div data-testid="chat-column" className="chat-column flex flex-col gap-5 py-4">
+        <div ref={columnRef} data-testid="chat-column" className="chat-column flex flex-col gap-5 py-4">
           {/* With a thread index, only top-level messages appear here —
               replies live in the panel. ``roots`` preserves stream order
               and keeps orphaned replies (root outside the loaded
