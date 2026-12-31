@@ -1896,6 +1896,9 @@ class MachineDaemon:
         its managed copy, which is what detection looks for (#688).
         """
         await ensure_managed_pi()
+        await self._report_engines()
+
+    async def _report_engines(self) -> None:
         capabilities = _engine_capabilities(await detect_engines())
         await self._send(EnginesReportFrame(capabilities=capabilities).model_dump())
 

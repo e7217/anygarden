@@ -42,6 +42,7 @@ def offline(monkeypatch):
     ):
         monkeypatch.setenv("ANYGARDEN_" + key, "0")
     monkeypatch.delenv("WEB_CONCURRENCY", raising=False)
+    monkeypatch.setenv("ANYGARDEN_MANAGED_PI", "0")  # never run npm from a test
     monkeypatch.setattr(
         "anygarden.machine.daemon.detect_engines",
         AsyncMock(
@@ -1969,3 +1970,98 @@ dispatch()
             if process.poll() is None:
                 process.kill()
                 process.wait(timeout=5)
+
+
+def _provisioning_backend(tmp_path, monkeypatch, *, installed, previous, provision):
+    """A backend whose engine provisioning is *provision*, before registration."""
+    from anygarden.node import execution
+
+    monkeypatch.setattr(execution, "managed_pi_executable", lambda: installed)
+    monkeypatch.setattr(execution, "previous_managed_pi", lambda: previous)
+    monkeypatch.setattr(execution, "ensure_managed_pi", provision)
+    owner = SimpleNamespace(
+        identity={"machine_id": "m1", "node_id": "n1"}, data_dir=tmp_path
+    )
+    app = SimpleNamespace(
+        state=SimpleNamespace(
+            config=SimpleNamespace(
+                cluster_external_url_or_default=lambda: "http://127.0.0.1:1"
+            )
+        )
+    )
+    return LocalExecutionBackend(app, owner)
+
+
+@pytest.mark.req("ENG-07")
+async def test_upgraded_node_installs_the_new_pi_before_its_agents_start(
+    tmp_path, monkeypatch
+):
+    """An integrated node never provisioned Pi, so a new pinned version left
+    its Pi agents without an engine after an upgrade."""
+    finish = asyncio.Event()
+
+    async def provision():
+        await finish.wait()
+        return Path("pi")
+
+    backend = _provisioning_backend(
+        tmp_path, monkeypatch, installed=None, previous=True, provision=provision
+    )
+    backend._start_provisioning()
+    assert backend._waiting_for_engines()  # registration would start agents
+    await backend.ensure_registered()
+    assert not backend.ready
+
+    finish.set()
+    await asyncio.wait_for(backend.daemon._rescan_task, 5)
+    assert not backend._waiting_for_engines()
+
+
+@pytest.mark.req("ENG-07")
+async def test_a_slow_or_failed_pi_install_does_not_hold_the_node(tmp_path, monkeypatch):
+    async def broken():
+        raise RuntimeError("npm")
+
+    backend = _provisioning_backend(
+        tmp_path, monkeypatch, installed=None, previous=True, provision=broken
+    )
+    backend._start_provisioning()
+    await asyncio.wait_for(backend.daemon._rescan_task, 5)
+    assert not backend._waiting_for_engines()
+
+    async def endless():
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(LocalExecutionBackend, "ENGINE_WAIT_SECONDS", 0.05)
+    backend = _provisioning_backend(
+        tmp_path, monkeypatch, installed=None, previous=True, provision=endless
+    )
+    backend._start_provisioning()
+    assert backend._waiting_for_engines()
+    await asyncio.sleep(0.1)
+    assert not backend._waiting_for_engines()
+    backend.daemon._rescan_task.cancel()
+
+
+@pytest.mark.req("ENG-07")
+async def test_a_first_pi_install_reports_the_engine_without_holding_the_node(
+    tmp_path, monkeypatch
+):
+    provision = AsyncMock(return_value=Path("pi"))
+    backend = _provisioning_backend(
+        tmp_path, monkeypatch, installed=None, previous=False, provision=provision
+    )
+    reports = AsyncMock()
+    monkeypatch.setattr(backend.daemon, "_report_engines", reports)
+    backend._start_provisioning()
+    assert not backend._waiting_for_engines()
+    backend.ready = True  # the first sign-up came before npm finished
+    await asyncio.wait_for(backend.daemon._rescan_task, 5)
+    reports.assert_awaited_once()
+
+    # Nothing to do when the pinned version is there.
+    backend = _provisioning_backend(
+        tmp_path, monkeypatch, installed=Path("pi"), previous=False, provision=provision
+    )
+    backend._start_provisioning()
+    assert backend.daemon._rescan_task is None
