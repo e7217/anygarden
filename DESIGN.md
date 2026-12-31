@@ -1,6 +1,6 @@
 # Anygarden design system
 
-This document describes the current product UI. The working design decision and responsive acceptance criteria are in [the approved redesign plan](docs/plans/2026-09-26-product-ui-ux-redesign-design.md).
+This document describes the current product UI. [PRODUCT.md](PRODUCT.md) records who the product is for and the principles behind these rules. The working design decision and responsive acceptance criteria are in [the approved redesign plan](docs/plans/2026-09-26-product-ui-ux-redesign-design.md).
 
 ## 1. Product character
 
