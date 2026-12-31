@@ -762,6 +762,14 @@ class MachineDaemon:
                 generation=frame.generation,
                 desired_state=frame.desired_state,
             )
+            if frame.desired_state == "running" and frame.generation == current.generation:
+                # Not a late frame: the server still wants the start this
+                # machine gave up on, because the notice never reached it.
+                await self._send_gave_up(
+                    frame.agent_id,
+                    frame.generation,
+                    "The machine had already stopped restarting this agent",
+                )
         return accepted
 
     def _persist_stop_tombstone(self, agent_id: str) -> None:
@@ -1187,31 +1195,33 @@ class MachineDaemon:
                 agent_id=agent_id,
                 crash_count=budget.crash_count,
             )
-            if manifest.restart_policy == "restart_anywhere":
-                # Ask server to reschedule on another machine
-                replacement = RequestReplacementFrame(
-                    agent_id=agent_id,
-                    generation=manifest.generation,
-                    reason=f"Crash budget exhausted ({budget.crash_count} "
-                    f"crashes in {manifest.restart_window_seconds}s)",
-                )
-                await self._send(replacement.model_dump())
-                # Mirror the restart_on_same_machine branch below: relinquish
-                # local responsibility by marking the manifest stopped. Without
-                # this, a daemon restart would ``load_all_running()`` the same
-                # manifest and re-spawn an agent the server has already placed
-                # elsewhere — split-brain ghost (#182).
-                try:
-                    self._manifest_store.update_desired_state(agent_id, "stopped")
-                except FileNotFoundError:
-                    pass
-            else:
-                # restart_on_same_machine but budget exhausted — stop
-                try:
-                    self._manifest_store.update_desired_state(agent_id, "stopped")
-                except FileNotFoundError:
-                    pass
+            # Tell the server first: the report below no longer lists this
+            # agent, and only this frame says why (#1114). The server keeps the
+            # placement and stops the agent there.
+            last_line = next(
+                (line.strip() for line in reversed(stderr_tail.splitlines()) if line.strip()), ""
+            )
+            await self._send_gave_up(
+                agent_id,
+                manifest.generation,
+                f"Crash budget exhausted ({budget.crash_count} "
+                f"crashes in {manifest.restart_window_seconds}s)"
+                + (f": {last_line[:300]}" if last_line else ""),
+            )
+            # Mark the manifest stopped too. Without this, a daemon restart
+            # would ``load_all_running()`` it and re-spawn the agent (#182).
+            try:
+                self._manifest_store.update_desired_state(agent_id, "stopped")
+            except FileNotFoundError:
+                pass
             await self._report_actual_state()
+
+    async def _send_gave_up(self, agent_id: str, generation: int, reason: str) -> None:
+        """Tell the server this machine stopped restarting an agent."""
+        frame = RequestReplacementFrame(
+            agent_id=agent_id, generation=generation, reason=reason
+        )
+        await self._send(frame.model_dump())
 
     # ── Report actual state ────────────────────────────────────────────
 

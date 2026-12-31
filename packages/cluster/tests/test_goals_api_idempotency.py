@@ -131,7 +131,17 @@ async def test_completed_run_survives_replay_and_queue_cleanup(goals_env, materi
 
 @pytest.mark.req("EXE-02")
 @pytest.mark.asyncio
-async def test_manual_run_twice_same_minute_is_idempotent(goals_env):
+async def test_manual_run_twice_same_minute_is_idempotent(goals_env, monkeypatch):
+    # Hold the clock: the key is per minute, and on a slow machine the minute
+    # can turn between the two calls.
+    started = datetime.now(UTC)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return started
+
+    monkeypatch.setattr("anygarden.api.v1.goals.datetime", Clock)
     client = goals_env["client"]
     agent_id = goals_env["agent_id"]
     room_id = goals_env["room_id"]

@@ -109,6 +109,10 @@
 
 ### Fixed
 
+- An agent that keeps failing to start is shown as stopped, with the reason
+  (#1114). It was shown as running: its machine gave up on it without telling
+  the server. Agents already in that state are corrected when their machine
+  runs this version.
 - A node started with `anygarden start` installs a newly pinned Pi by itself
   when an earlier managed Pi is present (#1111). Before, only machine daemons
   did, so Pi agents stopped answering after an upgrade.

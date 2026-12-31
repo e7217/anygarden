@@ -1870,6 +1870,22 @@ class TestStickyPlacement:
             ).scalars().all()
             assert "agent_crash_loop_stopped" in logs
 
+        # #1114 — the machine's next report no longer lists the agent. That is
+        # not a requested stop, and must not erase why it stopped.
+        await lifecycle.handle_report_actual_state(machine.id, [])
+        async with factory() as db:
+            agent = await db.get(Agent, agent_id)
+            assert agent.actual_state == "crashed"
+            assert agent.unavailable_code == "crash_loop"
+
+        # A stop someone asks for is an ordinary one again.
+        await lifecycle.request_stop(agent_id)
+        await lifecycle.handle_report_actual_state(machine.id, [])
+        async with factory() as db:
+            agent = await db.get(Agent, agent_id)
+            assert agent.actual_state == "stopped"
+            assert agent.unavailable_code is None
+
     @pytest.mark.asyncio
     async def test_start_waits_when_placed_machine_is_full(self, lifecycle_env) -> None:
         """A full placed machine keeps the placement instead of releasing it."""
